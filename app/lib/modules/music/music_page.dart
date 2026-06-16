@@ -1283,7 +1283,7 @@ class _MusicPageState extends State<MusicPage> {
             ]),
             if (_mixPresets.isNotEmpty) ...[
               const SizedBox(height: 8),
-              _label(tr('Saved tracks')),
+              _label(tr('Saved settings')),
               Wrap(spacing: 8, runSpacing: 4, children: [
                 for (int i = 0; i < _mixPresets.length; i++)
                   InputChip(label: Text(_mixPresets[i].name), selected: _activeEq == 'm:$i',
@@ -1332,10 +1332,10 @@ class _MusicPageState extends State<MusicPage> {
             VolumeBar(value: _volume, onChanged: (v) { setState(() => _volume = v); _engine?.volumeLevel = v; _markMixDirty(); }),
 
             const Divider(height: 24),
-            _label(tr('Save this track')),
+            _label(tr('Save this setting')),
             Row(children: [
               Expanded(child: TextField(controller: _eqNameController,
-                  decoration: InputDecoration(hintText: tr('Name this track…'), isDense: true, border: const OutlineInputBorder()),
+                  decoration: InputDecoration(hintText: tr('Name this setting…'), isDense: true, border: const OutlineInputBorder()),
                   onSubmitted: (_) => _saveMixPreset())),
               const SizedBox(width: 8),
               FilledButton.tonal(onPressed: _saveMixPreset, child: Text(tr('Save'))),
