@@ -1,0 +1,21 @@
+=== 2026-07-27  (day 43) ===
+
+VIDEO  -> post to: TikTok, Instagram Reels, YouTube Shorts, Facebook Reels  (two styles per slot — pick one)
+   - vid-01-contrarian-stop-renting-calm.mp4   (narrated; caption in vid-01-contrarian-stop-renting-calm.txt)
+   - vid-01-contrarian-stop-renting-calm-motion.mp4   (animated; caption in vid-01-contrarian-stop-renting-calm-motion.txt)
+   - vid-02-demo-playground-binaural.mp4   (narrated; caption in vid-02-demo-playground-binaural.txt)
+   - vid-02-demo-playground-binaural-motion.mp4   (animated; caption in vid-02-demo-playground-binaural-motion.txt)
+
+X (Twitter):
+   - x-01.txt
+   - x-02.txt
+   - x-03.txt
+
+PINTEREST  (upload the .png, paste the .txt as title/description, set the link):
+   - pin-01-customize-vibe.png  (caption in pin-01-customize-vibe.txt)
+   - pin-02-own-the-studio.png  (caption in pin-02-own-the-studio.txt)
+   - pin-03-mp3-export.png  (caption in pin-03-mp3-export.txt)
+   - pin-04-soundscapes.png  (caption in pin-04-soundscapes.txt)
+
+INSTAGRAM  (feed post — square image; link in bio):
+   - ig-01-music-player.png  (caption in ig-01-music-player.txt)

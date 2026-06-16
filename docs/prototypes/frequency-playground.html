@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Frequency Playground — Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0c0e13;
+    --ink-2:#12151d;
+    --panel:#161a24;
+    --panel-2:#1c2130;
+    --line:#2a3140;
+    --text:#eef1f6;
+    --muted:#9aa3b4;
+    --faint:#6b7385;
+    --amber:#f0c27b;
+    --amber-deep:#e8a94e;
+    --teal:#6fd6c4;
+    --teal-deep:#3fb8a4;
+    --danger:#e7886b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--ink);color:var(--text);font-family:"Hanken Grotesk",sans-serif;-webkit-font-smoothing:antialiased}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(900px 500px at 78% -8%, rgba(240,194,123,.10), transparent 60%),
+      radial-gradient(700px 600px at -5% 110%, rgba(111,214,196,.08), transparent 55%),
+      var(--ink);
+    padding:clamp(16px,4vw,44px);
+  }
+  .grain{position:fixed;inset:0;pointer-events:none;opacity:.035;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+  .wrap{max-width:980px;margin:0 auto;position:relative}
+
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:6px}
+  .brand .eyebrow{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--amber-deep)}
+  .brand h1{font-family:"Instrument Serif",serif;font-weight:400;font-size:clamp(38px,6vw,62px);line-height:.95;margin-top:4px;letter-spacing:.5px}
+  .brand h1 em{color:var(--amber);font-style:italic}
+  .tagline{color:var(--muted);font-size:14px;max-width:42ch;margin-top:10px}
+  .badge{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:7px 13px;white-space:nowrap}
+
+  .console{margin-top:24px;background:linear-gradient(180deg,var(--panel),var(--ink-2));border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 30px 70px -30px rgba(0,0,0,.8)}
+
+  /* viz */
+  .viz{position:relative;height:190px;background:radial-gradient(120% 140% at 50% 0%, rgba(240,194,123,.06), transparent 60%), var(--ink);border-bottom:1px solid var(--line)}
+  canvas{display:block;width:100%;height:100%}
+  .readout{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:clamp(18px,6vw,70px);pointer-events:none;flex-wrap:wrap;padding:0 18px}
+  .ro{text-align:center}
+  .ro .k{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint)}
+  .ro .v{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:clamp(22px,4vw,30px);color:var(--text);margin-top:3px}
+  .ro .v small{font-size:13px;color:var(--muted);font-weight:400}
+  .ro.beat .v{color:var(--amber)}
+  .ro.band .v{color:var(--teal);font-family:"Hanken Grotesk";font-weight:600;font-size:clamp(16px,3vw,20px);letter-spacing:.01em}
+  .band-assoc{font-size:11px;color:var(--faint);margin-top:2px;font-family:"Hanken Grotesk"}
+
+  .body{display:grid;grid-template-columns:1.15fr .85fr;gap:0}
+  @media(max-width:760px){.body{grid-template-columns:1fr}}
+  .col{padding:clamp(18px,3vw,26px)}
+  .col.left{border-right:1px solid var(--line)}
+  @media(max-width:760px){.col.left{border-right:none;border-bottom:1px solid var(--line)}}
+
+  .moderow{display:flex;gap:8px;margin-bottom:22px}
+  .seg{flex:1;background:var(--ink);border:1px solid var(--line);color:var(--muted);border-radius:11px;padding:11px 10px;cursor:pointer;font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;transition:.18s}
+  .seg .sub{display:block;font-size:9px;letter-spacing:.1em;color:var(--faint);margin-top:3px;text-transform:none}
+  .seg.on{border-color:var(--amber-deep);color:var(--text);background:linear-gradient(180deg,rgba(240,194,123,.14),rgba(240,194,123,.03))}
+  .seg.on .sub{color:var(--amber)}
+
+  .ctrl{margin-bottom:20px}
+  .ctrl .lab{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}
+  .ctrl .lab .name{font-size:13px;color:var(--muted);font-weight:500}
+  .ctrl .lab .num{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--text)}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:99px;background:var(--line);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%, #fff, var(--amber) 45%, var(--amber-deep));cursor:pointer;box-shadow:0 0 0 4px rgba(240,194,123,.14),0 2px 6px rgba(0,0,0,.5)}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border:none;border-radius:50%;background:var(--amber);cursor:pointer}
+  input[type=range].teal::-webkit-slider-thumb{background:radial-gradient(circle at 35% 30%, #fff, var(--teal) 45%, var(--teal-deep));box-shadow:0 0 0 4px rgba(111,214,196,.14),0 2px 6px rgba(0,0,0,.5)}
+  .twocol{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .channel-note{font-size:11px;color:var(--faint);margin-top:-8px;margin-bottom:16px}
+
+  .waves{display:flex;gap:7px;margin-bottom:4px}
+  .wbtn{flex:1;background:var(--ink);border:1px solid var(--line);border-radius:9px;padding:9px 4px;cursor:pointer;color:var(--faint);transition:.15s}
+  .wbtn.on{border-color:var(--teal-deep);color:var(--teal);background:rgba(111,214,196,.07)}
+  .wbtn svg{display:block;margin:0 auto;width:30px;height:14px}
+
+  h3.section{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--faint);margin:2px 0 13px}
+  .presets{display:flex;flex-direction:column;gap:8px;margin-bottom:24px}
+  .preset{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:11px 14px;cursor:pointer;color:var(--text);transition:.16s}
+  .preset:hover{border-color:var(--amber-deep);transform:translateX(2px)}
+  .preset .dot{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 10px currentColor}
+  .preset .ptxt{flex:1}
+  .preset .ptitle{font-size:13.5px;font-weight:600}
+  .preset .pmeta{font-size:11px;color:var(--faint);font-family:"JetBrains Mono",monospace;margin-top:1px}
+
+  .saverow{display:flex;gap:8px;margin-bottom:12px}
+  .saverow input{flex:1;background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--text);font-family:"Hanken Grotesk";font-size:13px}
+  .saverow input:focus{outline:none;border-color:var(--amber-deep)}
+  .saverow button{background:var(--panel-2);border:1px solid var(--line);color:var(--amber);border-radius:10px;padding:0 16px;cursor:pointer;font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.1em}
+  .saved{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{display:inline-flex;align-items:center;gap:8px;background:rgba(111,214,196,.06);border:1px solid var(--teal-deep);color:var(--teal);border-radius:999px;padding:6px 6px 6px 12px;font-size:12px;cursor:pointer}
+  .chip .x{width:17px;height:17px;border-radius:50%;background:rgba(255,255,255,.07);display:grid;place-items:center;font-size:11px;color:var(--muted)}
+  .chip .x:hover{background:var(--danger);color:#fff}
+  .empty{font-size:12px;color:var(--faint);font-style:italic}
+
+  .transport{display:flex;align-items:center;gap:16px;padding:clamp(16px,3vw,22px) clamp(18px,3vw,26px);border-top:1px solid var(--line);background:var(--ink-2)}
+  .play{display:inline-flex;align-items:center;gap:12px;background:linear-gradient(180deg,var(--amber),var(--amber-deep));color:#1a1206;border:none;border-radius:13px;padding:14px 26px;font-weight:600;font-size:15px;cursor:pointer;font-family:"Hanken Grotesk";box-shadow:0 10px 26px -10px rgba(240,194,123,.6);transition:.15s}
+  .play:hover{transform:translateY(-1px)}
+  .play.playing{background:linear-gradient(180deg,#3a4150,#2a3140);color:var(--text);box-shadow:none}
+  .play .ic{width:14px;height:14px;display:inline-block}
+  .master{flex:1;display:flex;align-items:center;gap:12px}
+  .master .lab{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
+  .status{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--faint);white-space:nowrap}
+  .status b{color:var(--teal)}
+
+  .notice{display:flex;gap:11px;align-items:flex-start;margin-top:18px;background:rgba(231,136,107,.06);border:1px solid rgba(231,136,107,.28);border-radius:13px;padding:13px 15px}
+  .notice svg{flex:none;margin-top:1px}
+  .notice p{font-size:12.5px;color:#e9c4b6;line-height:1.5}
+  .hp{display:inline-flex;align-items:center;gap:7px;margin-top:14px;font-size:12px;color:var(--muted);font-family:"JetBrains Mono",monospace}
+
+  footer{margin-top:22px;border:1px solid var(--line);border-radius:14px;padding:15px 18px;background:var(--ink-2)}
+  footer p{font-size:11.5px;color:var(--faint);line-height:1.55}
+  footer p strong{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="eyebrow">Sound App · Module 2.1 · Prototype</div>
+      <h1>Frequency <em>Playground</em></h1>
+      <p class="tagline">Generate, tune, and explore tones in real time. For entertainment and personal experimentation.</p>
+    </div>
+    <div class="badge">Web Audio · Proof of concept</div>
+  </header>
+
+  <div class="console">
+    <div class="viz">
+      <canvas id="cv"></canvas>
+      <div class="readout">
+        <div class="ro"><div class="k">Left</div><div class="v" id="roL">—<small> Hz</small></div></div>
+        <div class="ro beat"><div class="k">Center beat</div><div class="v" id="roBeat">—<small> Hz</small></div></div>
+        <div class="ro"><div class="k">Right</div><div class="v" id="roR">—<small> Hz</small></div></div>
+        <div class="ro band"><div class="k">Range</div><div class="v" id="roBand">—</div><div class="band-assoc" id="roAssoc"></div></div>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="col left">
+        <div class="moderow">
+          <button class="seg on" data-mode="binaural" id="segBin">Binaural<span class="sub">two tones · headphones</span></button>
+          <button class="seg" data-mode="isochronic" id="segIso">Isochronic<span class="sub">one pulsing tone · speakers ok</span></button>
+        </div>
+
+        <div class="ctrl">
+          <div class="lab"><span class="name">Carrier frequency</span><span class="num"><span id="nCar">200</span> Hz</span></div>
+          <input type="range" id="car" min="40" max="600" value="200" step="1">
+        </div>
+
+        <div class="ctrl">
+          <div class="lab"><span class="name" id="beatName">Beat rate (L/R difference)</span><span class="num"><span id="nBeat">10.0</span> Hz</span></div>
+          <input type="range" class="teal" id="beat" min="0.5" max="45" value="10" step="0.5">
+        </div>
+
+        <div class="twocol" id="chanWrap">
+          <div class="ctrl" style="margin-bottom:6px">
+            <div class="lab"><span class="name">Left vol</span><span class="num"><span id="nVL">50</span></span></div>
+            <input type="range" id="vL" min="0" max="100" value="50">
+          </div>
+          <div class="ctrl" style="margin-bottom:6px">
+            <div class="lab"><span class="name">Right vol</span><span class="num"><span id="nVR">50</span></span></div>
+            <input type="range" id="vR" min="0" max="100" value="50">
+          </div>
+        </div>
+        <div class="channel-note" id="chanNote">Independent per-channel level. Binaural needs the two channels balanced and separated — use headphones.</div>
+
+        <h3 class="section">Waveform</h3>
+        <div class="waves" id="waves"></div>
+      </div>
+
+      <div class="col right">
+        <h3 class="section">Brainwave-range presets</h3>
+        <div class="presets" id="presets"></div>
+
+        <h3 class="section">Save current as preset</h3>
+        <div class="saverow">
+          <input type="text" id="presetName" placeholder="Name this setting…" maxlength="28">
+          <button id="saveBtn">Save</button>
+        </div>
+        <div class="saved" id="saved"><span class="empty">No saved presets yet — they live for this session.</span></div>
+      </div>
+    </div>
+
+    <div class="transport">
+      <button class="play" id="play">
+        <span class="ic" id="playIc"></span><span id="playLabel">Play</span>
+      </button>
+      <div class="master">
+        <span class="lab">Master</span>
+        <input type="range" id="master" min="0" max="100" value="55">
+      </div>
+      <div class="status">Status: <b id="statusTxt">stopped</b></div>
+    </div>
+  </div>
+
+  <div class="notice">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e7886b" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/></svg>
+    <p>Consult a qualified professional before use if you have epilepsy or a seizure disorder, are pregnant, have a pacemaker or other implanted device, or any condition that could be affected by audio or light. Keep the volume at a comfortable level.</p>
+  </div>
+  <div class="hp">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9aa3b4" stroke-width="2"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2" y="14" width="4" height="7" rx="1.5"/><rect x="18" y="14" width="4" height="7" rx="1.5"/></svg>
+    Binaural mode needs stereo headphones — each ear receives its own tone. Isochronic mode works on speakers.
+  </div>
+
+  <footer>
+    <p><strong>For entertainment and personal experimentation only.</strong> This prototype produces sounds and tones. It is not a medical device, does not diagnose, treat, cure, or prevent any condition, and is not a substitute for professional medical, psychological, or other advice. Range names describe frequency bands people commonly explore — they are not promises of any effect.</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  // ---------- state ----------
+  var S = { mode:"binaural", carrier:200, beat:10, wave:"sine", vL:50, vR:50, master:55, playing:false };
+
+  var BANDS = [
+    {name:"Delta range", lo:0.5, hi:4,  assoc:"often explored for sleep & deep rest",      color:"#7c8cff"},
+    {name:"Theta range", lo:4,   hi:8,  assoc:"often explored for meditation & creativity", color:"#6fd6c4"},
+    {name:"Alpha range", lo:8,   hi:13, assoc:"often explored for relaxation & calm focus", color:"#9ad96f"},
+    {name:"Beta range",  lo:13,  hi:30, assoc:"often explored for focus & alertness",        color:"#f0c27b"},
+    {name:"Gamma range", lo:30,  hi:80, assoc:"often explored for peak attention",           color:"#e7886b"}
+  ];
+  function bandFor(b){ for(var i=0;i<BANDS.length;i++){ if(b>=BANDS[i].lo && b<BANDS[i].hi) return BANDS[i]; } return BANDS[BANDS.length-1]; }
+
+  var PRESETS = [
+    {title:"Delta · sleep & rest",        band:"Delta range", carrier:110, beat:2,  color:"#7c8cff"},
+    {title:"Theta · meditation",          band:"Theta range", carrier:170, beat:6,  color:"#6fd6c4"},
+    {title:"Alpha · calm focus",          band:"Alpha range", carrier:200, beat:10, color:"#9ad96f"},
+    {title:"Beta · alert focus",          band:"Beta range",  carrier:240, beat:18, color:"#f0c27b"},
+    {title:"Gamma · peak attention",      band:"Gamma range", carrier:300, beat:40, color:"#e7886b"}
+  ];
+
+  var WAVES = ["sine","triangle","square","sawtooth"];
+  var WAVE_PATHS = {
+    sine:"M0 7 Q7.5 -3 15 7 T30 7",
+    triangle:"M0 12 L7.5 2 L15 12 L22.5 2 L30 12",
+    square:"M0 12 L0 2 L10 2 L10 12 L20 12 L20 2 L30 2",
+    sawtooth:"M0 12 L8 2 L8 12 L16 2 L16 12 L24 2 L24 12 L30 2"
+  };
+
+  // ---------- dom ----------
+  var $ = function(id){ return document.getElementById(id); };
+  var savedPresets = [];
+
+  // ---------- audio ----------
+  var ctx=null, nodes=null, raf=null;
+  function ensureCtx(){ if(!ctx){ ctx = new (window.AudioContext||window.webkitAudioContext)(); } if(ctx.state==="suspended") ctx.resume(); }
+
+  function buildGraph(){
+    teardown();
+    var master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    if(S.mode==="binaural"){
+      var merger = ctx.createChannelMerger(2);
+      var oL=ctx.createOscillator(), oR=ctx.createOscillator();
+      var gL=ctx.createGain(), gR=ctx.createGain();
+      oL.type=S.wave; oR.type=S.wave;
+      oL.frequency.value = leftFreq(); oR.frequency.value = rightFreq();
+      gL.gain.value = (S.vL/100)*0.5; gR.gain.value=(S.vR/100)*0.5;
+      oL.connect(gL).connect(merger,0,0);
+      oR.connect(gR).connect(merger,0,1);
+      merger.connect(master);
+      oL.start(); oR.start();
+      nodes={master:master, oL:oL, oR:oR, gL:gL, gR:gR, oscs:[oL,oR]};
+    } else {
+      var o=ctx.createOscillator(); o.type=S.wave; o.frequency.value=S.carrier;
+      var gate=ctx.createGain(); gate.gain.value=0; // modulated 0..1
+      var lfo=ctx.createOscillator(); lfo.type="sine"; lfo.frequency.value=S.beat;
+      var lfoDepth=ctx.createGain(); lfoDepth.gain.value=0.5;
+      var offset=ctx.createConstantSource(); offset.offset.value=0.5;
+      lfo.connect(lfoDepth).connect(gate.gain);
+      offset.connect(gate.gain);
+      o.connect(gate).connect(master);
+      o.start(); lfo.start(); offset.start();
+      nodes={master:master, o:o, gate:gate, lfo:lfo, offset:offset, oscs:[o,lfo,offset]};
+    }
+    // fade in
+    master.gain.setTargetAtTime((S.master/100)*0.55, ctx.currentTime, 0.04);
+  }
+  function teardown(){
+    if(!nodes) return;
+    try{ nodes.oscs.forEach(function(o){ try{o.stop();}catch(e){} }); }catch(e){}
+    try{ nodes.master.disconnect(); }catch(e){}
+    nodes=null;
+  }
+  function stopAudio(){
+    if(nodes){
+      var m=nodes.master, oscs=nodes.oscs;
+      m.gain.cancelScheduledValues(ctx.currentTime);
+      m.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      setTimeout(function(){ oscs.forEach(function(o){try{o.stop();}catch(e){}}); try{m.disconnect();}catch(e){} }, 200);
+      nodes=null;
+    }
+  }
+  function leftFreq(){ return Math.max(20, S.carrier - S.beat/2); }
+  function rightFreq(){ return S.carrier + S.beat/2; }
+
+  function live(){
+    if(!S.playing || !nodes) return;
+    var t=ctx.currentTime;
+    if(S.mode==="binaural"){
+      nodes.oL.frequency.setTargetAtTime(leftFreq(), t, 0.02);
+      nodes.oR.frequency.setTargetAtTime(rightFreq(), t, 0.02);
+      nodes.gL.gain.setTargetAtTime((S.vL/100)*0.5, t, 0.02);
+      nodes.gR.gain.setTargetAtTime((S.vR/100)*0.5, t, 0.02);
+    } else {
+      nodes.o.frequency.setTargetAtTime(S.carrier, t, 0.02);
+      nodes.lfo.frequency.setTargetAtTime(S.beat, t, 0.02);
+    }
+    nodes.master.gain.setTargetAtTime((S.master/100)*0.55, t, 0.03);
+  }
+
+  // ---------- visualization ----------
+  var cv=$("cv"), g=cv.getContext("2d"), W=0, H=0, ph=0;
+  function size(){ var r=cv.getBoundingClientRect(), d=window.devicePixelRatio||1; cv.width=r.width*d; cv.height=r.height*d; g.setTransform(d,0,0,d,0,0); W=r.width; H=r.height; }
+  window.addEventListener("resize", size);
+  function draw(){
+    g.clearRect(0,0,W,H);
+    var mid=H*0.5, amp=H*0.20;
+    var band=bandFor(S.beat);
+    // visual freqs scaled so beating is visible
+    var base=18, spread=Math.min(10, S.beat*0.45);
+    var fL=base, fR=base+spread;
+    var step=(Math.PI*2)/W;
+    // beat envelope
+    g.beginPath();
+    for(var x=0;x<=W;x++){
+      var env=Math.cos((x*step)*(spread/2) - ph*0.6);
+      var y=mid - Math.abs(env)*amp*1.35;
+      if(x===0) g.moveTo(x,y); else g.lineTo(x,y);
+    }
+    for(var x2=W;x2>=0;x2--){
+      var env2=Math.cos((x2*step)*(spread/2) - ph*0.6);
+      var y2=mid + Math.abs(env2)*amp*1.35;
+      g.lineTo(x2,y2);
+    }
+    g.closePath();
+    g.fillStyle="rgba(240,194,123,0.05)"; g.fill();
+    // left + right traces
+    function trace(f, col, off){
+      g.beginPath();
+      for(var x=0;x<=W;x++){
+        var y=mid + Math.sin(x*step*f - ph + off)*amp*0.55;
+        if(x===0) g.moveTo(x,y); else g.lineTo(x,y);
+      }
+      g.strokeStyle=col; g.lineWidth=1.5; g.globalAlpha=0.7; g.stroke(); g.globalAlpha=1;
+    }
+    if(S.mode==="binaural"){ trace(fL,"#6fd6c4",0); trace(fR,"#f0c27b",0); }
+    else { trace(base,"rgba(240,194,123,0.85)",0); }
+    // beat envelope outline
+    g.beginPath();
+    for(var x=0;x<=W;x++){
+      var env=Math.abs(Math.cos((x*step)*(spread/2) - ph*0.6));
+      var y=mid - env*amp*1.35;
+      if(x===0) g.moveTo(x,y); else g.lineTo(x,y);
+    }
+    g.strokeStyle=band.color; g.lineWidth=1.5; g.globalAlpha=0.5; g.stroke(); g.globalAlpha=1;
+    if(S.playing) ph+=0.06;
+    raf=requestAnimationFrame(draw);
+  }
+
+  // ---------- ui sync ----------
+  function fmt(n){ return (Math.round(n*10)/10).toFixed(1); }
+  function refresh(){
+    $("nCar").textContent=S.carrier;
+    $("nBeat").textContent=fmt(S.beat);
+    $("nVL").textContent=S.vL; $("nVR").textContent=S.vR;
+    var band=bandFor(S.beat);
+    if(S.mode==="binaural"){
+      $("roL").innerHTML=fmt(leftFreq())+"<small> Hz</small>";
+      $("roR").innerHTML=fmt(rightFreq())+"<small> Hz</small>";
+      $("beatName").textContent="Beat rate (L/R difference)";
+      $("chanWrap").style.display=""; $("chanNote").style.display="";
+    } else {
+      $("roL").innerHTML="—"; $("roR").innerHTML="—";
+      $("beatName").textContent="Pulse rate";
+      $("chanWrap").style.display="none"; $("chanNote").style.display="none";
+    }
+    $("roBeat").innerHTML=fmt(S.beat)+"<small> Hz</small>";
+    $("roBand").textContent=band.name;
+    $("roAssoc").textContent=band.assoc;
+    $("segBin").classList.toggle("on",S.mode==="binaural");
+    $("segIso").classList.toggle("on",S.mode==="isochronic");
+  }
+
+  // build waveform buttons
+  (function(){
+    var c=$("waves");
+    WAVES.forEach(function(w){
+      var b=document.createElement("button"); b.className="wbtn"+(w===S.wave?" on":""); b.dataset.w=w;
+      b.innerHTML='<svg viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="'+WAVE_PATHS[w]+'"/></svg>';
+      b.title=w;
+      b.onclick=function(){ S.wave=w; document.querySelectorAll(".wbtn").forEach(function(x){x.classList.remove("on");}); b.classList.add("on");
+        if(S.playing){ var t=ctx.currentTime; if(S.mode==="binaural"){ nodes.oL.type=w; nodes.oR.type=w;} else { nodes.o.type=w; } }
+      };
+      c.appendChild(b);
+    });
+  })();
+
+  // build presets
+  (function(){
+    var c=$("presets");
+    PRESETS.forEach(function(p){
+      var b=document.createElement("button"); b.className="preset";
+      b.innerHTML='<span class="dot" style="background:'+p.color+';color:'+p.color+'"></span><span class="ptxt"><span class="ptitle">'+p.title+'</span><span class="pmeta">carrier '+p.carrier+' Hz · beat '+p.beat+' Hz</span></span>';
+      b.onclick=function(){ S.carrier=p.carrier; S.beat=p.beat; if(S.mode==="isochronic"){} sync(); };
+      c.appendChild(b);
+    });
+  })();
+
+  function sync(){
+    $("car").value=S.carrier; $("beat").value=S.beat; $("vL").value=S.vL; $("vR").value=S.vR; $("master").value=S.master;
+    refresh(); live();
+  }
+
+  // sliders
+  $("car").addEventListener("input",function(e){ S.carrier=+e.target.value; refresh(); live(); });
+  $("beat").addEventListener("input",function(e){ S.beat=+e.target.value; refresh(); live(); });
+  $("vL").addEventListener("input",function(e){ S.vL=+e.target.value; refresh(); live(); });
+  $("vR").addEventListener("input",function(e){ S.vR=+e.target.value; refresh(); live(); });
+  $("master").addEventListener("input",function(e){ S.master=+e.target.value; live(); });
+
+  // mode
+  document.querySelectorAll(".seg").forEach(function(s){
+    s.onclick=function(){ S.mode=s.dataset.mode; refresh(); if(S.playing){ buildGraph(); } };
+  });
+
+  // transport
+  var PLAY_ICON='<svg viewBox="0 0 24 24" fill="#1a1206"><path d="M8 5v14l11-7z"/></svg>';
+  var STOP_ICON='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+  $("playIc").innerHTML=PLAY_ICON;
+  $("play").onclick=function(){
+    if(!S.playing){
+      ensureCtx(); buildGraph(); S.playing=true;
+      $("play").classList.add("playing"); $("playLabel").textContent="Stop"; $("playIc").innerHTML=STOP_ICON;
+      $("statusTxt").textContent="playing"; $("statusTxt").style.color="var(--teal)";
+    } else {
+      stopAudio(); S.playing=false;
+      $("play").classList.remove("playing"); $("playLabel").textContent="Play"; $("playIc").innerHTML=PLAY_ICON;
+      $("statusTxt").textContent="stopped"; $("statusTxt").style.color="";
+    }
+  };
+
+  // save presets
+  function renderSaved(){
+    var c=$("saved");
+    if(!savedPresets.length){ c.innerHTML='<span class="empty">No saved presets yet — they live for this session.</span>'; return; }
+    c.innerHTML="";
+    savedPresets.forEach(function(p,i){
+      var chip=document.createElement("span"); chip.className="chip";
+      chip.innerHTML=p.name+'<span class="x">×</span>';
+      chip.querySelector(".x").onclick=function(ev){ ev.stopPropagation(); savedPresets.splice(i,1); renderSaved(); };
+      chip.onclick=function(){ S.mode=p.mode; S.carrier=p.carrier; S.beat=p.beat; S.wave=p.wave; S.vL=p.vL; S.vR=p.vR;
+        document.querySelectorAll(".wbtn").forEach(function(x){x.classList.toggle("on", x.dataset.w===p.wave);});
+        if(S.playing) buildGraph(); sync(); };
+      c.appendChild(chip);
+    });
+  }
+  $("saveBtn").onclick=function(){
+    var n=$("presetName").value.trim(); if(!n){ $("presetName").focus(); return; }
+    savedPresets.push({name:n, mode:S.mode, carrier:S.carrier, beat:S.beat, wave:S.wave, vL:S.vL, vR:S.vR});
+    $("presetName").value=""; renderSaved();
+  };
+  $("presetName").addEventListener("keydown",function(e){ if(e.key==="Enter") $("saveBtn").click(); });
+
+  // init
+  size(); refresh(); draw();
+})();
+</script>
+</body>
+</html>

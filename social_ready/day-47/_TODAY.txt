@@ -1,0 +1,21 @@
+=== 2026-07-31  (day 47) ===
+
+VIDEO  -> post to: TikTok, Instagram Reels, YouTube Shorts, Facebook Reels  (two styles per slot — pick one)
+   - vid-01-feature-voice-affirmations.mp4   (narrated; caption in vid-01-feature-voice-affirmations.txt)
+   - vid-01-feature-voice-affirmations-motion.mp4   (animated; caption in vid-01-feature-voice-affirmations-motion.txt)
+   - vid-02-angle-offline-privacy.mp4   (narrated; caption in vid-02-angle-offline-privacy.txt)
+   - vid-02-angle-offline-privacy-motion.mp4   (animated; caption in vid-02-angle-offline-privacy-motion.txt)
+
+X (Twitter):
+   - x-01.txt
+   - x-02.txt
+   - x-03.txt
+
+PINTEREST  (upload the .png, paste the .txt as title/description, set the link):
+   - pin-01-sleep-timer.png  (caption in pin-01-sleep-timer.txt)
+   - pin-02-solfeggio-chakra.png  (caption in pin-02-solfeggio-chakra.txt)
+   - pin-03-voice-affirmations.png  (caption in pin-03-voice-affirmations.txt)
+   - pin-04-offline-private.png  (caption in pin-04-offline-private.txt)
+
+INSTAGRAM  (feed post — square image; link in bio):
+   - ig-01-schumann.png  (caption in ig-01-schumann.txt)

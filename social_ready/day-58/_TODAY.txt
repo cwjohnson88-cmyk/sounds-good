@@ -1,0 +1,21 @@
+=== 2026-08-11  (day 58) ===
+
+VIDEO  -> post to: TikTok, Instagram Reels, YouTube Shorts, Facebook Reels  (two styles per slot — pick one)
+   - vid-01-relatable-unused-subscriptions.mp4   (narrated; caption in vid-01-relatable-unused-subscriptions.txt)
+   - vid-01-relatable-unused-subscriptions-motion.mp4   (animated; caption in vid-01-relatable-unused-subscriptions-motion.txt)
+   - vid-02-tutorial-10min-sleep-mix.mp4   (narrated; caption in vid-02-tutorial-10min-sleep-mix.txt)
+   - vid-02-tutorial-10min-sleep-mix-motion.mp4   (animated; caption in vid-02-tutorial-10min-sleep-mix-motion.txt)
+
+X (Twitter):
+   - x-01.txt
+   - x-02.txt
+   - x-03.txt
+
+PINTEREST  (upload the .png, paste the .txt as title/description, set the link):
+   - pin-01-customize-vibe.png  (caption in pin-01-customize-vibe.txt)
+   - pin-02-own-the-studio.png  (caption in pin-02-own-the-studio.txt)
+   - pin-03-mp3-export.png  (caption in pin-03-mp3-export.txt)
+   - pin-04-soundscapes.png  (caption in pin-04-soundscapes.txt)
+
+INSTAGRAM  (feed post — square image; link in bio):
+   - ig-01-offline-private.png  (caption in ig-01-offline-private.txt)

@@ -1,0 +1,73 @@
+import '../../audio/sg_audio_ffi.dart';
+
+/// A saved Playground configuration. Mirrors the engine's controllable surface.
+/// (Forerunner of the on-device Preset data model in architecture spec §6.)
+class SgPreset {
+  const SgPreset({
+    required this.name,
+    required this.mode,
+    required this.carrier,
+    required this.beat,
+    required this.waveform,
+    required this.volL,
+    required this.volR,
+    required this.volume,
+    this.spatial = false,
+    this.spatialMovement = 0.5,
+  });
+
+  final String name;
+  final SgMode mode;
+  final double carrier;
+  final double beat;
+  final SgWaveform waveform;
+  final double volL;
+  final double volR;
+  final int volume;
+  final bool spatial;
+  final double spatialMovement;
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'mode': mode.index,
+        'carrier': carrier,
+        'beat': beat,
+        'waveform': waveform.index,
+        'volL': volL,
+        'volR': volR,
+        'volume': volume,
+        'spatial': spatial,
+        'spatialMovement': spatialMovement,
+      };
+
+  factory SgPreset.fromJson(Map<String, dynamic> j) => SgPreset(
+        name: j['name'] as String,
+        mode: SgMode.values[j['mode'] as int],
+        carrier: (j['carrier'] as num).toDouble(),
+        beat: (j['beat'] as num).toDouble(),
+        waveform: SgWaveform.values[j['waveform'] as int],
+        volL: (j['volL'] as num).toDouble(),
+        volR: (j['volR'] as num).toDouble(),
+        volume: j['volume'] as int,
+        spatial: j['spatial'] as bool? ?? false,                       // back-compat
+        spatialMovement: (j['spatialMovement'] as num?)?.toDouble() ?? 0.5,
+      );
+}
+
+/// Curated starting points, organized by band x neutral use-case (research §7).
+/// Wording describes the range/experience only — never a claimed effect.
+const List<SgPreset> kCuratedPresets = [
+  SgPreset(name: 'Delta · deep rest', mode: SgMode.binaural, carrier: 110, beat: 2,
+      waveform: SgWaveform.sine, volL: 0.5, volR: 0.5, volume: 6),
+  SgPreset(name: 'Theta · meditation', mode: SgMode.binaural, carrier: 170, beat: 6,
+      waveform: SgWaveform.sine, volL: 0.5, volR: 0.5, volume: 6),
+  // Center 203.915 so the ears land exactly on 200.0 L / 207.83 R (beat 7.83).
+  SgPreset(name: 'Schumann · 7.83 Hz', mode: SgMode.binaural, carrier: 203.915, beat: 7.83,
+      waveform: SgWaveform.sine, volL: 0.5, volR: 0.5, volume: 6),
+  SgPreset(name: 'Alpha · calm focus', mode: SgMode.binaural, carrier: 200, beat: 10,
+      waveform: SgWaveform.sine, volL: 0.5, volR: 0.5, volume: 7),
+  SgPreset(name: 'Beta · alert focus', mode: SgMode.binaural, carrier: 240, beat: 18,
+      waveform: SgWaveform.sine, volL: 0.5, volR: 0.5, volume: 7),
+  SgPreset(name: 'Gamma · peak attention', mode: SgMode.binaural, carrier: 300, beat: 40,
+      waveform: SgWaveform.sine, volL: 0.5, volR: 0.5, volume: 7),
+];

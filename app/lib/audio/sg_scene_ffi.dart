@@ -1,0 +1,159 @@
+// Dart FFI bindings for the native SceneEngine (capi.h sg_scene_*).
+import 'dart:ffi' as ffi;
+import 'dart:io' show Platform;
+import 'package:ffi/ffi.dart';
+
+typedef _CreateC = ffi.Pointer<ffi.Void> Function(ffi.Double);
+typedef _CreateD = ffi.Pointer<ffi.Void> Function(double);
+typedef _VoidC = ffi.Void Function(ffi.Pointer<ffi.Void>);
+typedef _VoidD = void Function(ffi.Pointer<ffi.Void>);
+typedef _AddToneC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Double, ffi.Float);
+typedef _AddToneD = int Function(ffi.Pointer<ffi.Void>, double, double);
+typedef _AddBinC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Double, ffi.Double, ffi.Float);
+typedef _AddBinD = int Function(ffi.Pointer<ffi.Void>, double, double, double);
+typedef _AddElemC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Float);
+typedef _AddElemD = int Function(ffi.Pointer<ffi.Void>, int, double);
+typedef _BinC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Double, ffi.Double);
+typedef _BinD = void Function(ffi.Pointer<ffi.Void>, int, double, double);
+typedef _AddScapeC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Float);
+typedef _AddScapeD = int Function(ffi.Pointer<ffi.Void>, int, double);
+typedef _AddFileC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Pointer<Utf8>, ffi.Int32, ffi.Float);
+typedef _AddFileD = int Function(ffi.Pointer<ffi.Void>, ffi.Pointer<Utf8>, int, double);
+typedef _LevelC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Float);
+typedef _LevelD = void Function(ffi.Pointer<ffi.Void>, int, double);
+typedef _PosC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Double, ffi.Double, ffi.Double);
+typedef _PosD = void Function(ffi.Pointer<ffi.Void>, int, double, double, double);
+typedef _SpatC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Int32);
+typedef _SpatD = void Function(ffi.Pointer<ffi.Void>, int, int);
+typedef _OrbitC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Int32, ffi.Double);
+typedef _OrbitD = void Function(ffi.Pointer<ffi.Void>, int, int, double);
+typedef _FloatC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Float);
+typedef _FloatD = void Function(ffi.Pointer<ffi.Void>, double);
+typedef _IdC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Int32);
+typedef _IdD = void Function(ffi.Pointer<ffi.Void>, int);
+typedef _GetIntC = ffi.Int32 Function(ffi.Pointer<ffi.Void>);
+typedef _GetIntD = int Function(ffi.Pointer<ffi.Void>);
+typedef _SetIntC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Int32);
+typedef _SetIntD = void Function(ffi.Pointer<ffi.Void>, int);
+typedef _ExportC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Pointer<Utf8>, ffi.Double, ffi.Int32);
+typedef _ExportD = int Function(ffi.Pointer<ffi.Void>, ffi.Pointer<Utf8>, double, int);
+typedef _SchedC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Double, ffi.Double, ffi.Double, ffi.Double);
+typedef _SchedD = void Function(ffi.Pointer<ffi.Void>, int, double, double, double, double);
+typedef _GetDblC = ffi.Double Function(ffi.Pointer<ffi.Void>);
+typedef _GetDblD = double Function(ffi.Pointer<ffi.Void>);
+typedef _SeekC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Double);
+typedef _SeekD = void Function(ffi.Pointer<ffi.Void>, double);
+
+ffi.DynamicLibrary _open() {
+  if (Platform.isWindows) return ffi.DynamicLibrary.open('sg_audio_core_ffi.dll');
+  if (Platform.isMacOS) return ffi.DynamicLibrary.open('libsg_audio_core_ffi.dylib');
+  if (Platform.isIOS) return ffi.DynamicLibrary.process();
+  return ffi.DynamicLibrary.open('libsg_audio_core_ffi.so');
+}
+
+class SgSceneEngine {
+  SgSceneEngine({double sampleRate = 48000.0}) : _lib = _open() {
+    _create = _lib.lookupFunction<_CreateC, _CreateD>('sg_scene_create');
+    _destroy = _lib.lookupFunction<_VoidC, _VoidD>('sg_scene_destroy');
+    _addTone = _lib.lookupFunction<_AddToneC, _AddToneD>('sg_scene_add_tone');
+    _addBin = _lib.lookupFunction<_AddBinC, _AddBinD>('sg_scene_add_binaural');
+    _addElem = _lib.lookupFunction<_AddElemC, _AddElemD>('sg_scene_add_element');
+    _setBin = _lib.lookupFunction<_BinC, _BinD>('sg_scene_set_layer_binaural');
+    _addScape = _lib.lookupFunction<_AddScapeC, _AddScapeD>('sg_scene_add_soundscape');
+    _addFile = _lib.lookupFunction<_AddFileC, _AddFileD>('sg_scene_add_file');
+    _setLevel = _lib.lookupFunction<_LevelC, _LevelD>('sg_scene_set_layer_level');
+    _setPos = _lib.lookupFunction<_PosC, _PosD>('sg_scene_set_layer_position');
+    _setSpat = _lib.lookupFunction<_SpatC, _SpatD>('sg_scene_set_layer_spatial');
+    _setOrbit = _lib.lookupFunction<_OrbitC, _OrbitD>('sg_scene_set_layer_orbit');
+    _setSchedule = _lib.lookupFunction<_SchedC, _SchedD>('sg_scene_set_layer_schedule');
+    _position = _lib.lookupFunction<_GetDblC, _GetDblD>('sg_scene_position');
+    _seek = _lib.lookupFunction<_SeekC, _SeekD>('sg_scene_seek');
+    _setLoop = _lib.lookupFunction<_SpatC, _SpatD>('sg_scene_set_layer_loop');
+    _setReverb = _lib.lookupFunction<_FloatC, _FloatD>('sg_scene_set_reverb');
+    _remove = _lib.lookupFunction<_IdC, _IdD>('sg_scene_remove_layer');
+    _clear = _lib.lookupFunction<_VoidC, _VoidD>('sg_scene_clear');
+    _count = _lib.lookupFunction<_GetIntC, _GetIntD>('sg_scene_layer_count');
+    _play = _lib.lookupFunction<_GetIntC, _GetIntD>('sg_scene_play');
+    _stop = _lib.lookupFunction<_VoidC, _VoidD>('sg_scene_stop');
+    _isPlaying = _lib.lookupFunction<_GetIntC, _GetIntD>('sg_scene_is_playing');
+    _setVolume = _lib.lookupFunction<_SetIntC, _SetIntD>('sg_scene_set_volume');
+    _exportMp3 = _lib.lookupFunction<_ExportC, _ExportD>('sg_scene_export_mp3');
+    _handle = _create(sampleRate);
+  }
+
+  final ffi.DynamicLibrary _lib;
+  late final _CreateD _create;
+  late final _VoidD _destroy, _clear, _stop;
+  late final _AddToneD _addTone;
+  late final _AddBinD _addBin;
+  late final _AddElemD _addElem;
+  late final _BinD _setBin;
+  late final _AddScapeD _addScape;
+  late final _AddFileD _addFile;
+  late final _LevelD _setLevel;
+  late final _PosD _setPos;
+  late final _SpatD _setSpat;
+  late final _OrbitD _setOrbit;
+  late final _SchedD _setSchedule;
+  late final _GetDblD _position;
+  late final _SeekD _seek;
+  late final _SpatD _setLoop;
+  late final _FloatD _setReverb;
+  late final _IdD _remove;
+  late final _GetIntD _count, _play, _isPlaying;
+  late final _SetIntD _setVolume;
+  late final _ExportD _exportMp3;
+  late final ffi.Pointer<ffi.Void> _handle;
+  bool _disposed = false;
+
+  int addTone(double hz, double level) => _addTone(_handle, hz, level);
+  /// Add a built-in instrument element (kind 0..7: heartbeat, drum, flute, bell,
+  /// chimes, bowl, harp, wood block). Returns the layer id.
+  int addElement(int kind, double level) => _addElem(_handle, kind, level);
+  /// Add a binaural beat layer (carrier Hz + beat Hz). Headphones; not 3D-placed.
+  int addBinaural(double carrier, double beat, double level) => _addBin(_handle, carrier, beat, level);
+  void setLayerBinaural(int id, double carrier, double beat) => _setBin(_handle, id, carrier, beat);
+  int addSoundscape(int scape, double level) => _addScape(_handle, scape, level);
+  int addFile(String path, bool loop, double level) {
+    final p = path.toNativeUtf8();
+    try { return _addFile(_handle, p, loop ? 1 : 0, level); } finally { malloc.free(p); }
+  }
+  void setLayerLevel(int id, double level) => _setLevel(_handle, id, level);
+  /// Place a layer on the sphere around the head. [azimuth] 0=front, +right;
+  /// [elevation] +pi/2=above, -pi/2=below; [distance] 1=reference (radians).
+  void setLayerPosition(int id, double azimuth, double elevation, double distance) =>
+      _setPos(_handle, id, azimuth, elevation, distance);
+  void setLayerSpatial(int id, bool on) => _setSpat(_handle, id, on ? 1 : 0);
+  /// Auto-orbit a layer around the head (bakes into export). [revsPerSec] e.g. 0.1.
+  void setLayerOrbit(int id, bool on, double revsPerSec) => _setOrbit(_handle, id, on ? 1 : 0, revsPerSec);
+  /// Timeline schedule for a track (shared playhead). stop=0 means "until stopped".
+  void setLayerSchedule(int id, {double start = 0, double fadeIn = 0, double stop = 0, double fadeOut = 0}) =>
+      _setSchedule(_handle, id, start, fadeIn, stop, fadeOut);
+  /// Current shared-playhead position in seconds.
+  double get positionSec => _position(_handle);
+  void seekSec(double sec) => _seek(_handle, sec);
+  void setLayerLoop(int id, bool on) => _setLoop(_handle, id, on ? 1 : 0);
+  /// Room "Space" amount for 3D-placed sounds: 0 = dry, 1 = default, up to ~2 = spacious.
+  set reverbAmount(double amount) => _setReverb(_handle, amount);
+  void removeLayer(int id) => _remove(_handle, id);
+  void clear() => _clear(_handle);
+  int get layerCount => _count(_handle);
+
+  bool play() => _play(_handle) == 1;
+  void stop() => _stop(_handle);
+  bool get isPlaying => _isPlaying(_handle) == 1;
+  set volumeLevel(int level) => _setVolume(_handle, level);
+
+  /// Render the current mix to an MP3 at [path] for [seconds]. Returns true on success.
+  bool exportMp3(String path, double seconds, {int bitrateKbps = 192}) {
+    final p = path.toNativeUtf8();
+    try { return _exportMp3(_handle, p, seconds, bitrateKbps) == 1; } finally { malloc.free(p); }
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _stop(_handle);
+    _destroy(_handle);
+    _disposed = true;
+  }
+}

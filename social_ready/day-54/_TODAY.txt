@@ -1,0 +1,21 @@
+=== 2026-08-07  (day 54) ===
+
+VIDEO  -> post to: TikTok, Instagram Reels, YouTube Shorts, Facebook Reels  (two styles per slot — pick one)
+   - vid-01-list-things-subs-wont.mp4   (narrated; caption in vid-01-list-things-subs-wont.txt)
+   - vid-01-list-things-subs-wont-motion.mp4   (animated; caption in vid-01-list-things-subs-wont-motion.txt)
+   - vid-02-feature-schumann.mp4   (narrated; caption in vid-02-feature-schumann.txt)
+   - vid-02-feature-schumann-motion.mp4   (animated; caption in vid-02-feature-schumann-motion.txt)
+
+X (Twitter):
+   - x-01.txt
+   - x-02.txt
+   - x-03.txt
+
+PINTEREST  (upload the .png, paste the .txt as title/description, set the link):
+   - pin-01-music-player.png  (caption in pin-01-music-player.txt)
+   - pin-02-timeline.png  (caption in pin-02-timeline.txt)
+   - pin-03-bedtime-story.png  (caption in pin-03-bedtime-story.txt)
+   - pin-04-pay-once-math.png  (caption in pin-04-pay-once-math.txt)
+
+INSTAGRAM  (feed post — square image; link in bio):
+   - ig-01-432-retune.png  (caption in ig-01-432-retune.txt)

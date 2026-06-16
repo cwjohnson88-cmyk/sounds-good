@@ -1,0 +1,1263 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../widgets/volume_bar.dart';
+import '../../widgets/brand_footer.dart';
+import 'media_store.dart';
+import '../../audio/sg_music_ffi.dart';
+import '../../audio/audio_bus.dart';
+import '../tune/eq_preset.dart';
+import '../../util/num_format.dart';
+import '../../entitlements.dart';
+import '../../upgrade.dart';
+import '../../l10n/l10n.dart';
+import 'music_library.dart';
+
+const _accent = Color(0xFF9D7BFF);
+const _eqLabels = ['60', '200', '600', '2k', '6k', '12k'];
+
+/// Full binaural-beat range available as a tone bed under the music. The three
+/// that map to the original use-cases carry a sublabel so the user knows which
+/// to reach for. Carrier/beat match the Playground's curated presets.
+class _Bed {
+  final String name; final double carrier; final double beat; final String? use;
+  const _Bed(this.name, this.carrier, this.beat, [this.use]);
+}
+const _beds = [
+  _Bed('Delta', 110, 2),
+  _Bed('Theta', 170, 6, 'Creativity'),
+  _Bed('Schumann', 203.915, 7.83),
+  _Bed('Alpha', 200, 10, 'Relaxation'),
+  _Bed('Beta', 240, 18, 'Workout'),
+  _Bed('Gamma', 300, 40),
+];
+
+class _Tuning { final int hz; final String label; const _Tuning(this.hz, this.label); }
+const _tunings = [_Tuning(432, 'warmer'), _Tuning(440, 'standard'), _Tuning(444, 'brighter')];
+
+String _fmt(double s) {
+  if (s.isNaN || s < 0) s = 0;
+  return '${s ~/ 60}:${(s % 60).floor().toString().padLeft(2, '0')}';
+}
+
+/// "My Music" — the single place to import tracks, build playlists, play them,
+/// and mix/tune (tuning, EQ, vinyl, space, tone bed). Merges the old Music
+/// Library + Tune Your Own Music pages so there is one music experience.
+class MusicPage extends StatefulWidget {
+  const MusicPage({super.key});
+  @override
+  State<MusicPage> createState() => _MusicPageState();
+}
+
+class _MusicPageState extends State<MusicPage> {
+  SgMusicEngine? _engine;
+  String? _loadError;
+  final _store = MusicLibraryStore();
+  final _plStore = MusicPlaylistStore();
+  Timer? _ticker;
+
+  int _view = 4; // 0=Songs 1=Albums 2=Artists 3=Genres 4=Playlists (opens on Playlists)
+  String? _groupSel; // drilled-into album/artist/genre (null = show the group list)
+  String? _albumSel; // drilled-into album within an artist (Artists -> Albums -> Songs)
+  List<MusicTrack> _library = [];
+  List<MusicPlaylist> _playlists = [];
+  bool _scanning = false; // Android device scan in progress
+  final Map<String, String> _cachePaths = {}; // MediaStore track id -> cached file path
+
+  // playback queue (library order, or a playlist's tracks)
+  List<MusicTrack> _queue = [];
+  int _current = -1; // index into _queue
+  bool _playing = false;
+  double _duration = 0;
+  // Live position is a notifier so the 300ms ticker repaints ONLY the seek bar,
+  // not the whole page — keeps buttons snappy and playback glitch-free.
+  final ValueNotifier<double> _posN = ValueNotifier(0.0);
+  bool _seeking = false;
+  bool _shuffle = false;
+  int _loop = 0; // 0 = off, 1 = loop this song, 2 = loop the album/queue
+  int _preloadedIndex = -1; // queue index currently pre-rendered for gapless advance
+  bool _showList = true; // collapse to the now-playing card once a track starts
+  int _playGen = 0;      // bumps each play request; an older async play aborts (no restart)
+  final _scrollController = ScrollController(); // so browsing a new list jumps to the top
+
+  final _newPlController = TextEditingController();
+
+  // effects / mix
+  int _tuning = 440;
+  final List<double> _eq = List.filled(6, 0);
+  final _mixStore = MixPresetStore();
+  List<MixPreset> _mixPresets = [];
+  final _eqNameController = TextEditingController();
+  String? _activeEq; // 'b:Name' built-in / 'c:idx' custom / 'm:idx' saved mix
+  bool _bedOn = false;
+  int _bedIndex = 3; // Alpha · Relaxation
+  double _bedLevel = 0.18;
+  bool _spatial = false;
+  double _spatialMove = 0.5;
+  bool _eightD = false;
+  double _eightDRate = 0.4;
+  int _volume = 8;
+  bool _mixDirty = false; // a mix control changed; _tick persists it (debounced)
+
+  @override
+  void initState() {
+    super.initState();
+    try { _engine = SgMusicEngine(); } catch (e) { _loadError = '$e'; }
+    _store.load().then((t) {
+      if (mounted) setState(() => _library = t);
+      // Reconnect the transport to whatever the (singleton) engine is already
+      // playing — e.g. after the Android UI was recreated mid-song.
+      _restoreNowPlaying();
+      // On Android, if audio access is already granted, refresh the device
+      // library quietly so newly added music shows up without a manual tap.
+      _autoScanIfGranted();
+    });
+    _plStore.load().then((p) { if (mounted) setState(() => _playlists = p); });
+    _mixStore.load().then((p) { if (mounted) setState(() => _mixPresets = p); });
+    // Restore the last-used mix (tuning / EQ / space / 8D / tone bed) so the
+    // player reopens exactly as the user left it — no need to re-dial it in.
+    _mixStore.loadLast().then((m) {
+      if (m == null || !mounted) return;
+      setState(() {
+        _tuning = m.tuning;
+        for (var i = 0; i < 6 && i < m.eq.length; i++) { _eq[i] = m.eq[i]; }
+        _spatial = m.spaceOn; _spatialMove = m.spaceAmt;
+        _bedOn = m.bedOn; _bedIndex = m.bedIndex; _bedLevel = m.bedLevel;
+        _eightD = m.eightDOn; _eightDRate = m.eightDRate;
+        if (m.volume != null) _volume = m.volume!;
+      });
+      _pushFx(); // apply to the engine (doesn't start playback)
+    });
+    _ticker = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
+    Entitlements.instance.addListener(_onEnt);
+    LocaleController.instance.addListener(_onEnt);
+  }
+
+  Future<void> _autoScanIfGranted() async {
+    if (!MediaStoreService.supported) return;
+    if (await Permission.audio.isGranted || await Permission.storage.isGranted) {
+      await _scanDevice(silent: true);
+    }
+  }
+
+  // ---- now-playing persistence (survives a UI/activity restart) ----
+  static const _kQueueIds = 'music_queue_ids_v1';
+  static const _kCurrent = 'music_current_v1';
+
+  void _saveNowPlaying() {
+    SharedPreferences.getInstance().then((p) {
+      p.setStringList(_kQueueIds, [for (final t in _queue) t.id]);
+      p.setInt(_kCurrent, _current);
+    });
+  }
+
+  // Reattach the transport UI to the singleton engine's current playback.
+  Future<void> _restoreNowPlaying() async {
+    final e = _engine;
+    if (e == null || _current >= 0) return; // already attached this session
+    final p = await SharedPreferences.getInstance();
+    final ids = p.getStringList(_kQueueIds);
+    final cur = p.getInt(_kCurrent) ?? -1;
+    if (ids == null || ids.isEmpty || cur < 0 || cur >= ids.length) return;
+    final byId = {for (final t in _library) t.id: t};
+    final q = [for (final id in ids) if (byId[id] != null) byId[id]!];
+    if (q.isEmpty || cur >= q.length) return;
+    final playing = e.isPlaying; // true only if audio survived in the background
+    final dur = e.duration;
+    if (dur <= 0) return; // nothing actually loaded in the engine
+    if (!mounted) return;
+    _posN.value = e.position;
+    setState(() {
+      _queue = q;
+      _current = cur;
+      _duration = dur;
+      _playing = playing;
+      _showList = !playing; // come back to the now-playing card if it's playing
+    });
+    if (playing) AudioBus.instance.claim(_busStop); // own the bus again
+  }
+
+  void _onEnt() { if (mounted) setState(() {}); }
+
+  @override
+  void dispose() {
+    Entitlements.instance.removeListener(_onEnt);
+    LocaleController.instance.removeListener(_onEnt);
+    _ticker?.cancel();
+    _scrollController.dispose();
+    _newPlController.dispose();
+    _eqNameController.dispose();
+    // NOTE: deliberately do NOT dispose/stop the engine here. It is a
+    // process-wide singleton; leaving it running is what lets a song keep
+    // playing in the background after the UI is torn down, and lets a relaunched
+    // UI reconnect to it (see _restoreNowPlaying).
+    super.dispose();
+  }
+
+  // Mark the current mix changed; _tick persists it (debounced so dragging an EQ
+  // slider doesn't hammer storage). Restored on next launch (see initState).
+  void _markMixDirty() => _mixDirty = true;
+
+  void _tick() {
+    // Persist the last-used mix even while paused (runs before the play guard).
+    if (_mixDirty) { _mixDirty = false; _mixStore.saveLast(_currentMix('last')); }
+    final e = _engine;
+    if (e == null || !_playing || _seeking) return;
+    // The engine may have GAPLESSLY advanced into the preloaded next track —
+    // catch up the UI (no decode delay; audio is already playing the next song).
+    if (e.takeAdvanced() && _preloadedIndex >= 0 && _preloadedIndex < _queue.length) {
+      _current = _preloadedIndex;
+      _posN.value = 0;
+      setState(() { _duration = e.duration; _playing = true; });
+      _saveNowPlaying();
+      _preloadUpcoming();
+      return;
+    }
+    final pos = e.position;
+    final dur = e.duration;
+    if (dur != _duration) _duration = dur;
+    // End of track reached without a gapless preload swap — advance ourselves so
+    // playback ALWAYS continues (this is the fallback when the next track wasn't
+    // pre-rendered in time).
+    if (_duration > 0.5 && pos > 1.0 && pos >= _duration - 0.25) {
+      if (_loop == 1) { e.seek(0); _posN.value = 0; return; }   // loop this song
+      final next = _current < _queue.length - 1
+          ? _current + 1
+          : (_loop == 2 ? 0 : -1);                              // album loop wraps; off stops
+      if (next >= 0) { _playIndex(next); } else { _stop(); }
+      return;
+    }
+    // Pre-render the NEXT track a little into the current one (not at the very
+    // start) so its render doesn't compete with this track's own start.
+    if (_preloadedIndex < 0 && _duration > 0 && pos > _duration * 0.25 && pos > 5) {
+      _preloadUpcoming();
+    }
+    _posN.value = pos; // repaints only the seek bar (ValueListenableBuilder)
+  }
+
+  // The track that should play next (for gapless preload). -1 = none.
+  int _upcoming() {
+    if (_queue.isEmpty || _current < 0) return -1;
+    if (_loop == 1) return -1;                          // loop song: replay, no preload
+    if (_current < _queue.length - 1) return _current + 1;
+    return _loop == 2 ? 0 : -1;                          // album loop wraps; off stops
+  }
+
+  // Pre-render the upcoming track (decode + 432 etc.) so it swaps in instantly.
+  Future<void> _preloadUpcoming() async {
+    final e = _engine;
+    if (e == null) return;
+    final idx = _upcoming();
+    if (idx < 0) { e.clearPreload(); _preloadedIndex = -1; return; }
+    if (idx == _preloadedIndex) return; // already preloading/preloaded this one
+    _preloadedIndex = idx;
+    final t = _queue[idx];
+    String? path = t.path;
+    if (t.isMediaStore) {
+      path = _cachePaths[t.id] ?? await MediaStoreService.cachePath(t);
+      if (path == null || _preloadedIndex != idx) return;
+      _cachePaths[t.id] = path;
+    }
+    if (path.isNotEmpty) e.preloadNext(path);
+  }
+
+  void _pushFx() {
+    final e = _engine;
+    if (e == null) return;
+    e..tuning = _tuning.toDouble()..spatial = _spatial..spatialMovement = _spatialMove..volumeLevel = _volume;
+    for (var i = 0; i < 6; i++) { e.setEqBand(i, _eq[i]); }
+    e.setToneBed(_bedOn, _beds[_bedIndex].carrier, _beds[_bedIndex].beat, _bedLevel);
+    e.setEightD(_eightD, _eightDRate);
+  }
+
+  void _playQueue(List<MusicTrack> queue, int index, {MixPreset? mix}) {
+    _shuffle = false;
+    _queue = queue;
+    // A playlist applies its own saved mix; normal song play keeps the
+    // last-used settings (so it just uses whatever's currently dialed in).
+    if (mix != null) _applyMixPreset(mix, 'pl');
+    _playIndex(index);
+  }
+
+  // Discrete transport (in addition to the per-row tap-to-toggle).
+  void _play() {
+    final e = _engine;
+    if (e == null || _playing) return;
+    if (_current < 0) { _playAll(); return; }
+    AudioBus.instance.claim(_busStop);
+    e.play();
+    setState(() => _playing = true);
+  }
+
+  void _pause() {
+    if (_engine == null || !_playing) return;
+    _engine!.pause();
+    AudioBus.instance.release(_busStop);
+    setState(() => _playing = false);
+  }
+
+  void _stopReset() {
+    final e = _engine;
+    if (e == null) return;
+    e.pause();
+    e.seek(0);
+    AudioBus.instance.release(_busStop);
+    _posN.value = 0;
+    setState(() => _playing = false);
+  }
+
+  void _playAll() { if (_library.isNotEmpty) _playQueue(List.of(_library), 0); }
+
+  void _shufflePlay() {
+    if (_library.isEmpty) return;
+    final q = List.of(_library)..shuffle();
+    _playQueue(q, 0);
+    setState(() => _shuffle = true);
+  }
+
+  void _shufflePlaylist(MusicPlaylist pl) {
+    final tracks = _tracksOf(pl);
+    if (tracks.isEmpty) return;
+    final q = List.of(tracks)..shuffle();
+    _playQueue(q, 0, mix: pl.mix);
+    setState(() => _shuffle = true);
+  }
+
+  // Snapshot the current effects page into a MixPreset.
+  MixPreset _currentMix(String name) => MixPreset(
+        name: name, tuning: _tuning, eq: List<double>.of(_eq),
+        spaceOn: _spatial, spaceAmt: _spatialMove,
+        bedOn: _bedOn, bedIndex: _bedIndex, bedLevel: _bedLevel,
+        eightDOn: _eightD, eightDRate: _eightDRate,
+        volume: _volume,
+      );
+
+  void _assignPlaylistMix(MusicPlaylist pl, MixPreset? m) {
+    setState(() => pl.mix = m);
+    _plStore.save(_playlists);
+  }
+
+  // Choose which saved mix (frequency/EQ settings) a playlist always plays with.
+  void _setPlaylistMix(MusicPlaylist pl) {
+    showModalBottomSheet(context: context, showDragHandle: true, isScrollControlled: true,
+      builder: (_) => SafeArea(top: false, child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(title: Text(tr('Playlist mix'), style: const TextStyle(fontWeight: FontWeight.bold))),
+          ListTile(leading: const Icon(Icons.tune, color: _accent), title: Text(tr('Use current settings')),
+              subtitle: Text(tr('Save the effects you have dialed in now.')),
+              onTap: () { Navigator.pop(context); _assignPlaylistMix(pl, _currentMix(tr('Custom'))); }),
+          for (final m in _mixPresets)
+            ListTile(leading: const Icon(Icons.bookmark_outline), title: Text(m.name),
+                onTap: () { Navigator.pop(context); _assignPlaylistMix(pl, m); }),
+          if (pl.mix != null)
+            ListTile(leading: const Icon(Icons.clear), title: Text(tr('Remove mix (use last-used)')),
+                onTap: () { Navigator.pop(context); _assignPlaylistMix(pl, null); }),
+        ]),
+      )));
+  }
+
+  late final VoidCallback _busStop = _stopForBus;
+  void _stopForBus() { _engine?.pause(); if (mounted) setState(() => _playing = false); }
+
+  Future<void> _playIndex(int i) async {
+    final e = _engine;
+    if (e == null || i < 0 || i >= _queue.length) return;
+    final gen = ++_playGen; // newest request wins
+    final t = _queue[i];
+    // Stop the current track THE INSTANT the button is pressed (even before the
+    // next file is ready), and update the now-playing info immediately.
+    e.silenceNow();
+    _posN.value = 0;
+    setState(() { _current = i; _showList = false; _playing = true; _duration = 0; });
+    // Auto-scanned (Android MediaStore) tracks have no direct path — copy the
+    // file into the app cache once, then play that. Imported/desktop tracks
+    // already have a real path. The copy runs off the UI thread.
+    String? path = t.path;
+    if (t.isMediaStore) {
+      path = _cachePaths[t.id] ?? await MediaStoreService.cachePath(t);
+      // A newer tap superseded this one while we were copying — abort so we don't
+      // clobber the new track and "start over".
+      if (gen != _playGen) return;
+      if (path == null || !mounted) return;
+      _cachePaths[t.id] = path;
+    }
+    if (path.isEmpty || gen != _playGen) return;
+    _pushFx();
+    AudioBus.instance.claim(_busStop); // stop any other page that's playing
+    // Decode happens on a native thread; the previous track keeps playing until
+    // the new one is ready, so there's no freeze and no silent gap. _tick picks
+    // up the real duration once it's loaded.
+    e.loadAndPlayAsync(path);
+    _saveNowPlaying();
+    _prefetchNeighbors(i); // pre-cache next AND previous so skip both ways is instant
+    _preloadedIndex = -1;  // _tick pre-renders the next track partway through this one
+  }
+
+  // Copy the neighbouring tracks to cache in the background so skipping forward
+  // or back doesn't wait on a file copy.
+  void _prefetchNeighbors(int i) {
+    if (i + 1 < _queue.length) _prefetchTrack(_queue[i + 1]);
+    if (i - 1 >= 0) _prefetchTrack(_queue[i - 1]);
+  }
+
+  void _prefetchTrack(MusicTrack t) {
+    if (!t.isMediaStore || _cachePaths.containsKey(t.id)) return;
+    MediaStoreService.cachePath(t).then((p) { if (p != null) _cachePaths[t.id] = p; });
+  }
+
+  // When a list/album is opened, cache its first few tracks in the background so
+  // tapping one (or Play all) is near-instant instead of cold-loading.
+  void _prefetchList(List<MusicTrack> ts, [int n = 4]) {
+    for (var i = 0; i < n && i < ts.length; i++) { _prefetchTrack(ts[i]); }
+  }
+
+  void _togglePlay() {
+    final e = _engine;
+    if (e == null) return;
+    if (_playing) { e.pause(); AudioBus.instance.release(_busStop); setState(() => _playing = false); return; }
+    if (_current < 0) { if (_library.isNotEmpty) _playQueue(List.of(_library), 0); return; }
+    AudioBus.instance.claim(_busStop);
+    e.play();
+    setState(() => _playing = true);
+  }
+
+  // Manual skip-forward: wraps past the last track back to the first. Uses the
+  // gapless preload if it's already rendered (instant), else loads normally.
+  void _next() {
+    final e = _engine;
+    if (e == null || _queue.isEmpty) return;
+    final target = (_current + 1) % _queue.length;
+    if (target == _preloadedIndex && e.advancePreloaded()) {
+      ++_playGen; // cancel any in-flight _playIndex
+      _posN.value = 0;
+      setState(() { _current = target; _playing = true; _showList = false; _duration = e.duration; });
+      AudioBus.instance.claim(_busStop);
+      _saveNowPlaying();
+      _preloadedIndex = -1;
+      _preloadUpcoming();
+      return;
+    }
+    _playIndex(target);
+  }
+
+  void _prev() {
+    final e = _engine;
+    if (e == null) return;
+    if (_posN.value > 3) { e.seek(0); _posN.value = 0; }
+    else if (_current > 0) { _playIndex(_current - 1); }
+    else if (_queue.isNotEmpty) { _playIndex(_queue.length - 1); } // wrap to last
+  }
+  void _stop() { _engine?.pause(); AudioBus.instance.release(_busStop); _posN.value = _duration; setState(() => _playing = false); }
+
+  bool _isCurrent(MusicTrack t) => _current >= 0 && _current < _queue.length && _queue[_current].id == t.id;
+
+  // ---- library ----
+  Future<void> _import() async {
+    final files = await openFiles(acceptedTypeGroups: [
+      XTypeGroup(label: 'Audio', extensions: kAudioExts.toList()),
+    ]);
+    if (files.isEmpty) return;
+    await _addPaths([for (final f in files) (f.path, f.name)]);
+  }
+
+  // Pick a folder and pull in every audio file inside it (recursively) — drop a
+  // whole album/library in at once. Tags decide album/artist/genre grouping.
+  Future<void> _importFolder() async {
+    String? dir;
+    try {
+      dir = await getDirectoryPath();
+    } catch (_) {
+      // Some platforms (e.g. Android) don't support a folder picker — tell the
+      // user to use file import instead of failing silently.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('Folder import is not available here — use Import files instead.'))));
+      }
+      return;
+    }
+    if (dir == null) return;
+
+    // Walk the tree ourselves with a stack so one unreadable subfolder (e.g. a
+    // OneDrive online-only placeholder, or a permission-restricted dir) is
+    // skipped instead of aborting the whole scan — the bug behind "no audio
+    // files found" when listSync(recursive:true) threw partway through.
+    final found = <(String, String)>[];
+    final stack = <Directory>[Directory(dir)];
+    var scanned = 0;
+    while (stack.isNotEmpty && scanned < 50000) {
+      final d = stack.removeLast();
+      List<FileSystemEntity> entries;
+      try {
+        entries = d.listSync(followLinks: false);
+      } catch (_) {
+        continue; // skip this folder, keep going
+      }
+      for (final e in entries) {
+        scanned++;
+        if (e is Directory) {
+          stack.add(e);
+        } else if (e is File) {
+          final name = e.path.split(Platform.pathSeparator).last;
+          final dot = name.lastIndexOf('.');
+          final ext = dot >= 0 ? name.substring(dot + 1).toLowerCase() : '';
+          if (kAudioExts.contains(ext)) found.add((e.path, name));
+        }
+      }
+    }
+    if (found.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('No audio files found in that folder.'))));
+      }
+      return;
+    }
+    await _addPaths(found);
+  }
+
+  // Shared add path: skips files already in the library, reads tags for the rest.
+  Future<void> _addPaths(List<(String, String)> items) async {
+    final have = {for (final t in _library) t.path};
+    final added = <MusicTrack>[];
+    var i = 0;
+    for (final (path, name) in items) {
+      if (have.contains(path)) continue;
+      added.add(readTrackMetadata('${DateTime.now().microsecondsSinceEpoch}_${i++}_${name.hashCode}', path, name));
+    }
+    if (added.isEmpty) return;
+    setState(() => _library = [..._library, ...added]);
+    await _store.save(_library);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${added.length} ${tr(added.length == 1 ? 'track added' : 'tracks added')}')));
+    }
+  }
+
+  Future<void> _deleteTrackById(String id) async {
+    setState(() => _library = [..._library]..removeWhere((t) => t.id == id));
+    await _store.save(_library);
+  }
+
+  // ---- Android: auto-scan the device's music library (MediaStore) ----
+  Future<bool> _ensureAudioPermission() async {
+    if (!Platform.isAndroid) return true;
+    var st = await Permission.audio.request();      // Android 13+
+    if (st.isGranted) return true;
+    st = await Permission.storage.request();         // Android 12 and below
+    return st.isGranted;
+  }
+
+  Future<void> _scanDevice({bool silent = false}) async {
+    if (!MediaStoreService.supported || _scanning) return;
+    if (!silent) {
+      final ok = await _ensureAudioPermission();
+      if (!ok) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(tr('Allow audio access to scan your music.'))));
+        }
+        return;
+      }
+    }
+    if (mounted) setState(() => _scanning = true);
+    try {
+      final found = await MediaStoreService.query();
+      // Keep anything the user imported by hand; replace the scanned set.
+      final imported = _library.where((t) => !t.isMediaStore).toList();
+      if (!mounted) return;
+      setState(() => _library = [...imported, ...found]);
+      await _store.save(_library);
+      if (!silent && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('${found.length} ${tr(found.length == 1 ? 'track found' : 'tracks found')}')));
+      }
+    } catch (_) {
+      if (!silent && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('Could not scan the device library.'))));
+      }
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
+
+  // ---- playlists ----
+  List<MusicTrack> _tracksOf(MusicPlaylist pl) {
+    final byId = {for (final t in _library) t.id: t};
+    return [for (final id in pl.trackIds) if (byId[id] != null) byId[id]!];
+  }
+
+  Future<void> _createPlaylist(String name) async {
+    if (name.trim().isEmpty) return;
+    setState(() => _playlists = [..._playlists,
+        MusicPlaylist(id: '${DateTime.now().microsecondsSinceEpoch}', name: name.trim(), trackIds: [])]);
+    _newPlController.clear();
+    await _plStore.save(_playlists);
+  }
+
+  Future<void> _addToPlaylist(MusicPlaylist pl, MusicTrack t) async {
+    if (!pl.trackIds.contains(t.id)) { pl.trackIds.add(t.id); await _plStore.save(_playlists); setState(() {}); }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${tr('Added to')} ${pl.name}')));
+  }
+
+  Future<void> _removeFromPlaylist(MusicPlaylist pl, String trackId) async {
+    pl.trackIds.remove(trackId);
+    await _plStore.save(_playlists);
+    setState(() {});
+  }
+
+  Future<void> _deletePlaylist(MusicPlaylist pl) async {
+    setState(() => _playlists = [..._playlists]..removeWhere((p) => p.id == pl.id));
+    await _plStore.save(_playlists);
+  }
+
+  void _addTrackMenu(MusicTrack t) {
+    showModalBottomSheet(context: context, showDragHandle: true, builder: (_) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(title: Text(tr('Add to playlist'))),
+        if (_playlists.isEmpty) Padding(padding: const EdgeInsets.all(16),
+            child: Text(tr('No playlists yet — create one in the Playlists tab.'))),
+        for (final pl in _playlists)
+          ListTile(leading: const Icon(Icons.queue_music), title: Text(pl.name),
+              onTap: () { Navigator.pop(context); _addToPlaylist(pl, t); }),
+      ]),
+    ));
+  }
+
+  // Add a whole group (album/artist/genre) to a chosen playlist at once.
+  void _addTracksToPlaylist(List<MusicTrack> tracks) {
+    showModalBottomSheet(context: context, showDragHandle: true, builder: (_) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(title: Text('${tr('Add all to playlist')} (${tracks.length})')),
+        if (_playlists.isEmpty) Padding(padding: const EdgeInsets.all(16),
+            child: Text(tr('No playlists yet — create one in the Playlists tab.'))),
+        for (final pl in _playlists)
+          ListTile(leading: const Icon(Icons.queue_music), title: Text(pl.name),
+              onTap: () async {
+                Navigator.pop(context);
+                for (final t in tracks) { if (!pl.trackIds.contains(t.id)) { pl.trackIds.add(t.id); } }
+                await _plStore.save(_playlists);
+                setState(() {});
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('${tracks.length} ${tr('added to')} ${pl.name}')));
+                }
+              }),
+      ]),
+    ));
+  }
+
+  // Jump the browse list back to the top (e.g. after opening a new album).
+  // Done twice — once after the rebuild and once more after album art settles —
+  // so the page reliably lands at the top instead of mid-list.
+  void _scrollTop() {
+    void jump() { if (_scrollController.hasClients) _scrollController.jumpTo(0); }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      jump();
+      WidgetsBinding.instance.addPostFrameCallback((_) => jump());
+    });
+  }
+
+  // True when the current EQ curve equals a preset's — used to highlight the
+  // matching built-in EQ chip even when the curve came from a saved mix.
+  bool _eqMatches(List<double> g) {
+    for (var i = 0; i < 6; i++) { if (_eq[i].round() != g[i].round()) return false; }
+    return true;
+  }
+
+  // ---- EQ presets (quick built-in curves) ----
+  void _applyEqPreset(List<double> gains, String key) {
+    for (var i = 0; i < 6 && i < gains.length; i++) { _eq[i] = gains[i]; _engine?.setEqBand(i, gains[i]); }
+    setState(() => _activeEq = null); // a manual EQ pick is no longer a saved mix
+    _markMixDirty();
+  }
+
+  // ---- saved MIX presets (whole effects page: tuning + EQ + space + bed + 8D) ----
+  Future<void> _saveMixPreset() async {
+    final name = _eqNameController.text.trim();
+    if (name.isEmpty) return;
+    final preset = _currentMix(name); // captures tuning/EQ/space/bed/8D + volume
+    setState(() {
+      _mixPresets = [..._mixPresets, preset];
+      _eqNameController.clear();
+      _activeEq = 'm:${_mixPresets.length - 1}';
+    });
+    await _mixStore.save(_mixPresets);
+  }
+
+  void _applyMixPreset(MixPreset p, String key) {
+    setState(() {
+      _tuning = p.tuning;
+      for (var i = 0; i < 6 && i < p.eq.length; i++) { _eq[i] = p.eq[i]; }
+      _spatial = p.spaceOn; _spatialMove = p.spaceAmt;
+      _bedOn = p.bedOn; _bedIndex = p.bedIndex; _bedLevel = p.bedLevel;
+      _eightD = p.eightDOn; _eightDRate = p.eightDRate;
+      if (p.volume != null) _volume = p.volume!; // restore saved volume (older presets: leave as-is)
+      _activeEq = key;
+    });
+    _pushFx(); // push tuning/eq/space/bed/8D + volume to the engine in one go
+    _markMixDirty();
+    _preloadedIndex = -1; _preloadUpcoming(); // tuning may have changed -> refresh gapless preload
+  }
+
+  Future<void> _deleteMixPreset(int index) async {
+    setState(() { _mixPresets = [..._mixPresets]..removeAt(index); _activeEq = null; });
+    await _mixStore.save(_mixPresets);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loadError != null) {
+      return Center(child: Padding(padding: const EdgeInsets.all(24),
+          child: Text('Native audio core failed to load:\n\n$_loadError', textAlign: TextAlign.center)));
+    }
+    final has = _current >= 0 && _current < _queue.length;
+    // Collapse the long browse list into a tidy now-playing view once something
+    // is playing; a "Browse library" button brings the list back.
+    final showList = _showList || !has;
+    return ListView(
+      controller: _scrollController,
+      padding: const EdgeInsets.all(20),
+      children: [
+        if (showList) ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final m in const [(4, 'Playlists'), (1, 'Albums'), (2, 'Artists'), (3, 'Genres'), (0, 'Songs')])
+                Padding(padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(tr(m.$2)),
+                    selected: _view == m.$1,
+                    onSelected: (_) { setState(() { _view = m.$1; _groupSel = null; _albumSel = null; }); _scrollTop(); },
+                  )),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          if (_view == 0) ..._libraryView()
+          else if (_view == 4) ..._playlistsView()
+          else ..._groupedView(_view),
+        ] else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () { setState(() => _showList = true); _scrollTop(); },
+              icon: const Icon(Icons.library_music_outlined, size: 18),
+              label: Text(tr('Browse library')),
+            ),
+          ),
+
+        // ---- always-visible transport ----
+        _transport(),
+
+        const SizedBox(height: 8),
+        isFull ? _effectsPanel() : _lockedMix(context),
+
+        const SizedBox(height: 12),
+        const Divider(),
+        const BrandFooter(),
+      ],
+    );
+  }
+
+  Widget _transport() {
+    final has = _current >= 0 && _current < _queue.length;
+    final cur = has ? _queue[_current] : null;
+    final name = has ? cur!.displayTitle : tr('Nothing playing — tap a track to start');
+    final artist = has ? cur!.artist?.trim() : null;
+    // Large cover sized to the screen, capped so it stays a tidy square.
+    final coverSide = (MediaQuery.of(context).size.width * 0.62).clamp(170.0, 300.0).toDouble();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Divider(height: 24),
+        if (has) ...[
+          // Big now-playing cover: see the song + its art at a glance.
+          Center(child: _artThumb(cur!, coverSide, radius: 14)),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+              if (artist != null && artist.isNotEmpty)
+                Text(artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, color: Colors.white54)),
+            ])),
+            if (_shuffle) const Icon(Icons.shuffle, size: 16, color: _accent),
+          ]),
+        ] else
+          Text(name, style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white54)),
+        const SizedBox(height: 4),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          IconButton(icon: const Icon(Icons.skip_previous), tooltip: tr('Previous'),
+              onPressed: has ? _prev : null),
+          IconButton.filled(
+            tooltip: tr('Play'),
+            onPressed: (!_playing && (has || _library.isNotEmpty)) ? _play : null,
+            icon: const Icon(Icons.play_arrow),
+            style: IconButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF0B0D18)),
+          ),
+          IconButton(icon: const Icon(Icons.pause), tooltip: tr('Pause'),
+              onPressed: _playing ? _pause : null),
+          IconButton(icon: const Icon(Icons.stop), tooltip: tr('Stop'),
+              onPressed: has ? _stopReset : null),
+          IconButton(icon: const Icon(Icons.skip_next), tooltip: tr('Next'),
+              onPressed: has ? _next : null),
+          IconButton(
+            icon: Icon(_loop == 1 ? Icons.repeat_one : Icons.repeat,
+                color: _loop == 0 ? Colors.white38 : _accent),
+            tooltip: _loop == 0 ? tr('Loop: off') : (_loop == 2 ? tr('Loop: album') : tr('Loop: song')),
+            onPressed: () { setState(() => _loop = (_loop + 1) % 3); _preloadUpcoming(); }, // off -> song -> album
+          ),
+        ]),
+        // Only this row repaints on the 300ms tick (ValueListenableBuilder),
+        // so the rest of the page stays responsive.
+        ValueListenableBuilder<double>(
+          valueListenable: _posN,
+          builder: (context, pos, _) => Row(children: [
+            Text(_fmt(pos)),
+            Expanded(child: Slider(
+              value: _duration > 0 ? pos.clamp(0.0, _duration).toDouble() : 0.0,
+              max: _duration > 0 ? _duration : 1.0,
+              onChangeStart: has ? (_) => _seeking = true : null,
+              onChanged: has ? (v) => _posN.value = v : null,
+              onChangeEnd: has ? (v) { _engine?.seek(v); _seeking = false; } : null,
+            )),
+            Text(_fmt(_duration)),
+          ]),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _libraryView() => [
+        Row(children: [
+          Expanded(child: Text(
+              MediaStoreService.supported
+                  ? tr('Your music — on this device.')
+                  : tr('Your music — local files only.'),
+              style: const TextStyle(color: Colors.white70))),
+          // Android: rescan the device library. Desktop: import a folder.
+          if (MediaStoreService.supported)
+            IconButton(
+              onPressed: _scanning ? null : () => _scanDevice(),
+              icon: _scanning
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.refresh),
+              tooltip: tr('Scan device'),
+            )
+          else
+            IconButton(onPressed: _importFolder, icon: const Icon(Icons.create_new_folder_outlined), tooltip: tr('Import folder')),
+          IconButton(onPressed: _import, icon: const Icon(Icons.note_add_outlined), tooltip: tr('Import files')),
+        ]),
+        if (_library.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Row(children: [
+            FilledButton.tonalIcon(onPressed: _playAll, icon: const Icon(Icons.play_arrow, size: 18), label: Text(tr('Play all'))),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(onPressed: _shufflePlay, icon: const Icon(Icons.shuffle, size: 18), label: Text(tr('Shuffle'))),
+          ]),
+        ],
+        const SizedBox(height: 8),
+        if (_library.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(children: [
+                Text(
+                    MediaStoreService.supported
+                        ? tr('Find all the music on your phone — including your SD card — sorted by album, artist and genre.')
+                        : tr('No tracks yet. Import a file or a folder (MP3 / M4A / FLAC / WAV).'),
+                    textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54)),
+                if (MediaStoreService.supported) ...[
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: _scanning ? null : () => _scanDevice(),
+                    icon: const Icon(Icons.library_music_outlined, size: 18),
+                    label: Text(tr('Scan device for music')),
+                  ),
+                ],
+              ]))
+        else
+          for (var i = 0; i < _library.length; i++) _songTile(_library[i], List.of(_library), i),
+      ];
+
+  // Cover-art thumbnail for a track. Reads the cached art synchronously when
+  // available (so the 300ms playback ticker doesn't make thumbnails flicker);
+  // otherwise resolves it once in the background and refreshes. Falls back to a
+  // tinted icon when there's no art (or on desktop).
+  Widget _artThumb(MusicTrack t, double size, {IconData fallbackIcon = Icons.music_note, double radius = 6}) {
+    Widget fallback() => Container(
+          width: size, height: size,
+          decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(radius)),
+          child: Icon(fallbackIcon, color: Colors.white24, size: size * 0.42),
+        );
+    if (!MediaStoreService.supported || !t.isMediaStore) return fallback();
+    if (MediaStoreService.artResolved(t)) {
+      final p = MediaStoreService.artPathSync(t);
+      if (p == null) return fallback();
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.file(File(p), width: size, height: size, fit: BoxFit.cover,
+            gaplessPlayback: true, errorBuilder: (c, e, s) => fallback()),
+      );
+    }
+    // Not resolved yet — fetch once, then rebuild so the art appears.
+    MediaStoreService.resolveArt(t).then((_) { if (mounted) setState(() {}); });
+    return fallback();
+  }
+
+  // One song row, played within [queue] at [index]. Shows cover art + title/artist.
+  Widget _songTile(MusicTrack t, List<MusicTrack> queue, int index) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: GestureDetector(
+          onTap: () { if (_isCurrent(t)) { _togglePlay(); } else { _playQueue(queue, index); } },
+          child: Stack(alignment: Alignment.center, children: [
+            _artThumb(t, 46),
+            if (_isCurrent(t))
+              Container(
+                width: 46, height: 46,
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
+                child: Icon(_playing ? Icons.pause : Icons.play_arrow, color: Colors.white, size: 26),
+              ),
+          ]),
+        ),
+        title: Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: (t.artist != null && t.artist!.trim().isNotEmpty)
+            ? Text(t.artist!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: Colors.white54))
+            : null,
+        onTap: () { if (_isCurrent(t)) { _togglePlay(); } else { _playQueue(queue, index); } },
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(icon: const Icon(Icons.playlist_add), tooltip: tr('Add to playlist'),
+              onPressed: () => _addTrackMenu(t)),
+          IconButton(icon: const Icon(Icons.delete_outline), tooltip: tr('Remove'),
+              onPressed: () => _deleteTrackById(t.id)),
+        ]),
+      );
+
+  // ---- browse by album / artist / genre ----
+  String _albumKey(MusicTrack t) => (t.album?.trim().isNotEmpty ?? false) ? t.album!.trim() : tr('Unknown album');
+  String _artistKey(MusicTrack t) => (t.artist?.trim().isNotEmpty ?? false) ? t.artist!.trim() : tr('Unknown artist');
+  String _genreKey(MusicTrack t) => (t.genre?.trim().isNotEmpty ?? false) ? t.genre!.trim() : tr('Unknown genre');
+
+  String Function(MusicTrack) _keyer(int mode) =>
+      mode == 1 ? _albumKey : (mode == 2 ? _artistKey : _genreKey);
+
+  Map<String, List<MusicTrack>> _groupBy(String Function(MusicTrack) keyer) {
+    final m = <String, List<MusicTrack>>{};
+    for (final t in _library) { (m[keyer(t)] ??= []).add(t); }
+    // albums read nicer in track order; others alphabetical by title
+    for (final list in m.values) {
+      list.sort((a, b) {
+        final ta = a.trackNo, tb = b.trackNo;
+        if (ta != null && tb != null && ta != tb) return ta.compareTo(tb);
+        return a.displayTitle.toLowerCase().compareTo(b.displayTitle.toLowerCase());
+      });
+    }
+    return m;
+  }
+
+  // Sort an album's tracks by track number (then title).
+  List<MusicTrack> _byTrackNo(Iterable<MusicTrack> ts) {
+    final list = ts.toList();
+    list.sort((a, b) {
+      final ta = a.trackNo, tb = b.trackNo;
+      if (ta != null && tb != null && ta != tb) return ta.compareTo(tb);
+      return a.displayTitle.toLowerCase().compareTo(b.displayTitle.toLowerCase());
+    });
+    return list;
+  }
+
+  List<String> _sortedKeys(Map<String, List<MusicTrack>> m) =>
+      m.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+  // A back arrow + title header (back also returns the list to the top).
+  Widget _drillHeader(String title, VoidCallback onBack) => Row(children: [
+        IconButton(icon: const Icon(Icons.arrow_back), onPressed: () { onBack(); _scrollTop(); }),
+        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w600))),
+      ]);
+
+  // Play-all / shuffle / add-all toolbar for a set of tracks.
+  Widget _trackToolbar(List<MusicTrack> tracks) => Row(children: [
+        FilledButton.tonalIcon(onPressed: () => _playQueue(List.of(tracks), 0),
+            icon: const Icon(Icons.play_arrow, size: 18), label: Text(tr('Play all'))),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(onPressed: () { final q = List.of(tracks)..shuffle(); _playQueue(q, 0); setState(() => _shuffle = true); },
+            icon: const Icon(Icons.shuffle, size: 18), label: Text(tr('Shuffle'))),
+        const Spacer(),
+        IconButton(icon: const Icon(Icons.playlist_add), tooltip: tr('Add all to playlist'),
+            onPressed: () => _addTracksToPlaylist(tracks)),
+      ]);
+
+  // An album row (art + name + track count) used in album lists. Opening it
+  // returns the list to the top so the album's first song is in view.
+  Widget _albumRow(String name, List<MusicTrack> tracks, VoidCallback onTap) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: _artThumb(tracks.first, 46, fallbackIcon: Icons.album),
+        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text('${tracks.length} ${tr(tracks.length == 1 ? 'track' : 'tracks')}',
+            style: const TextStyle(fontSize: 12, color: Colors.white54)),
+        trailing: const Icon(Icons.chevron_right, color: Colors.white38),
+        onTap: () { onTap(); _scrollTop(); _prefetchList(tracks); },
+      );
+
+  // The songs of one album/group: header + toolbar + song rows.
+  List<Widget> _songSection(String title, List<MusicTrack> tracks, VoidCallback onBack) => [
+        _drillHeader(title, onBack),
+        _trackToolbar(tracks),
+        const SizedBox(height: 4),
+        for (var i = 0; i < tracks.length; i++) _songTile(tracks[i], List.of(tracks), i),
+      ];
+
+  List<Widget> _groupedView(int mode) {
+    if (_library.isEmpty) {
+      return [Padding(padding: const EdgeInsets.symmetric(vertical: 20),
+          child: Text(tr('No tracks yet. Import a file or a folder (MP3 / M4A / FLAC / WAV).'),
+              textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54)))];
+    }
+    if (mode == 2) return _artistsView(); // Artists -> Albums -> Songs
+
+    // Albums (mode 1) and Genres (mode 3): one group level -> songs.
+    final groups = _groupBy(_keyer(mode));
+    if (_groupSel == null || !groups.containsKey(_groupSel)) {
+      final icon = mode == 1 ? Icons.album_outlined : Icons.label_outline;
+      return [
+        for (final name in _sortedKeys(groups))
+          if (mode == 1)
+            _albumRow(name, groups[name]!, () => setState(() => _groupSel = name))
+          else
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: SizedBox(width: 46, height: 46, child: Icon(icon, color: _accent)),
+              title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${groups[name]!.length} ${tr(groups[name]!.length == 1 ? 'track' : 'tracks')}',
+                  style: const TextStyle(fontSize: 12, color: Colors.white54)),
+              trailing: const Icon(Icons.chevron_right, color: Colors.white38),
+              onTap: () { setState(() => _groupSel = name); _scrollTop(); _prefetchList(groups[name]!); },
+            ),
+      ];
+    }
+    return _songSection(_groupSel!, groups[_groupSel]!, () => setState(() => _groupSel = null));
+  }
+
+  // Artists: artist list -> that artist's albums -> that album's songs.
+  List<Widget> _artistsView() {
+    final artists = _groupBy(_artistKey);
+
+    // Level 0 — list of artists.
+    if (_groupSel == null || !artists.containsKey(_groupSel)) {
+      return [
+        for (final name in _sortedKeys(artists))
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            // Use one of the artist's album covers (falls back to a person icon
+            // if that album has no art) so each band has an image.
+            leading: _artThumb(_artistArtTrack(artists[name]!), 46, fallbackIcon: Icons.person_outline),
+            title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(_artistSubtitle(artists[name]!),
+                style: const TextStyle(fontSize: 12, color: Colors.white54)),
+            trailing: const Icon(Icons.chevron_right, color: Colors.white38),
+            onTap: () { setState(() { _groupSel = name; _albumSel = null; }); _scrollTop(); _prefetchList(artists[name]!); },
+          ),
+      ];
+    }
+
+    // Group this artist's tracks by album.
+    final albums = <String, List<MusicTrack>>{};
+    for (final t in artists[_groupSel]!) { (albums[_albumKey(t)] ??= []).add(t); }
+
+    // Level 1 — that artist's albums.
+    if (_albumSel == null || !albums.containsKey(_albumSel)) {
+      return [
+        _drillHeader(_groupSel!, () => setState(() => _groupSel = null)),
+        for (final albName in _sortedKeys(albums))
+          _albumRow(albName, _byTrackNo(albums[albName]!), () => setState(() => _albumSel = albName)),
+      ];
+    }
+
+    // Level 2 — songs of the chosen album.
+    return _songSection(_albumSel!, _byTrackNo(albums[_albumSel]!), () => setState(() => _albumSel = null));
+  }
+
+  // Pick which track to pull the artist's thumbnail from: prefer one whose cover
+  // art is already resolved as present; otherwise the first (which lazily loads).
+  MusicTrack _artistArtTrack(List<MusicTrack> tracks) {
+    for (final t in tracks) {
+      if (MediaStoreService.artResolved(t) && MediaStoreService.artPathSync(t) != null) return t;
+    }
+    return tracks.first;
+  }
+
+  String _artistSubtitle(List<MusicTrack> tracks) {
+    final albums = tracks.map(_albumKey).toSet().length;
+    final aLabel = tr(albums == 1 ? 'album' : 'albums');
+    final tLabel = tr(tracks.length == 1 ? 'track' : 'tracks');
+    return '$albums $aLabel · ${tracks.length} $tLabel';
+  }
+
+  List<Widget> _playlistsView() => [
+        Row(children: [
+          Expanded(child: TextField(controller: _newPlController,
+              decoration: InputDecoration(hintText: tr('New playlist…'), isDense: true, border: const OutlineInputBorder()),
+              onSubmitted: _createPlaylist)),
+          const SizedBox(width: 8),
+          FilledButton.tonal(onPressed: () => _createPlaylist(_newPlController.text), child: Text(tr('Create'))),
+        ]),
+        const SizedBox(height: 8),
+        if (_playlists.isEmpty)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Text(tr('No playlists yet. Create one, then add tracks from the Library tab.'),
+                  textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54)))
+        else
+          for (final pl in _playlists)
+            Card(child: ExpansionTile(
+              title: Text(pl.name),
+              subtitle: Text('${pl.trackIds.length} ${tr(pl.trackIds.length == 1 ? 'track' : 'tracks')}'
+                  '${pl.mix != null ? ' · ${tr('mix')}: ${pl.mix!.name}' : ''}'),
+              children: [
+                Row(children: [
+                  TextButton.icon(
+                    onPressed: _tracksOf(pl).isEmpty ? null : () => _playQueue(_tracksOf(pl), 0, mix: pl.mix),
+                    icon: const Icon(Icons.play_arrow), label: Text(tr('Play all'))),
+                  TextButton.icon(
+                    onPressed: _tracksOf(pl).isEmpty ? null : () => _shufflePlaylist(pl),
+                    icon: const Icon(Icons.shuffle), label: Text(tr('Shuffle'))),
+                  const Spacer(),
+                  TextButton.icon(onPressed: () => _deletePlaylist(pl),
+                      icon: const Icon(Icons.delete_outline), label: Text(tr('Delete'))),
+                ]),
+                // Associate a saved mix with this playlist (always used when it plays).
+                Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                  icon: const Icon(Icons.tune, size: 18),
+                  label: Text(pl.mix == null ? tr('Set playlist mix') : '${tr('Mix')}: ${pl.mix!.name}'),
+                  onPressed: () => _setPlaylistMix(pl),
+                )),
+                for (final t in _tracksOf(pl))
+                  ListTile(
+                    dense: true,
+                    leading: Icon(_isCurrent(t) && _playing ? Icons.graphic_eq : Icons.music_note,
+                        color: Colors.white54, size: 20),
+                    title: Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () { final tracks = _tracksOf(pl); _playQueue(tracks, tracks.indexWhere((x) => x.id == t.id), mix: pl.mix); },
+                    trailing: IconButton(icon: const Icon(Icons.remove_circle_outline),
+                        onPressed: () => _removeFromPlaylist(pl, t.id)),
+                  ),
+              ],
+            )),
+      ];
+
+  Widget _effectsPanel() => Card(
+        child: ExpansionTile(
+          title: Text(tr('Mix · tune & effects')),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: [
+            _label(tr('Reference tuning')),
+            Wrap(spacing: 8, children: [
+              for (final t in _tunings)
+                ChoiceChip(label: Text('${t.hz} · ${tr(t.label)}'), selected: _tuning == t.hz,
+                    onSelected: (_) { setState(() => _tuning = t.hz); _engine?.tuning = t.hz.toDouble(); _markMixDirty(); _preloadedIndex = -1; _preloadUpcoming(); }),
+            ]),
+
+            _label(tr('EQ presets')),
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              for (final p in kBuiltInEqPresets)
+                ChoiceChip(label: Text(p.name), selected: _eqMatches(p.gains),
+                    onSelected: (_) => _applyEqPreset(p.gains, 'b:${p.name}')),
+            ]),
+            const SizedBox(height: 8),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (var i = 0; i < 6; i++)
+                Expanded(child: Column(children: [
+                  SizedBox(height: 110, child: RotatedBox(quarterTurns: 3, child: Slider(
+                    value: _eq[i], min: -12, max: 12,
+                    onChanged: (v) { setState(() { _eq[i] = v; _activeEq = null; }); _engine?.setEqBand(i, v); _markMixDirty(); },
+                  ))),
+                  Text(_eqLabels[i], style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                  Text(_eq[i].toStringAsFixed(0), style: const TextStyle(fontSize: 10)),
+                ])),
+            ]),
+            if (_mixPresets.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _label(tr('Saved mixes')),
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                for (int i = 0; i < _mixPresets.length; i++)
+                  InputChip(label: Text(_mixPresets[i].name), selected: _activeEq == 'm:$i',
+                      onPressed: () => _applyMixPreset(_mixPresets[i], 'm:$i'),
+                      onDeleted: () => _deleteMixPreset(i)),
+              ]),
+            ],
+
+            const Divider(height: 24),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Space · room & width')),
+                subtitle: Text(tr('Opens the music up with a sense of room.')),
+                value: _spatial, activeThumbColor: _accent,
+                onChanged: (v) { setState(() => _spatial = v); _engine?.spatial = v; _markMixDirty(); }),
+            if (_spatial)
+              Slider(value: _spatialMove, min: 0, max: 1,
+                  onChanged: (v) { setState(() => _spatialMove = v); _engine?.spatialMovement = v; _markMixDirty(); }),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('8D · sound moves around you (headphones)')),
+                subtitle: Text(tr('Slowly orbits the music around your head.')),
+                value: _eightD, activeThumbColor: _accent,
+                onChanged: (v) { setState(() => _eightD = v); _engine?.setEightD(v, _eightDRate); _markMixDirty(); }),
+            if (_eightD) ...[
+              _label(tr('Orbit speed')),
+              Slider(value: _eightDRate, min: 0, max: 1,
+                  onChanged: (v) { setState(() => _eightDRate = v); _engine?.setEightD(true, v); _markMixDirty(); }),
+            ],
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Tone bed (headphones)')),
+                value: _bedOn, activeThumbColor: _accent,
+                onChanged: (v) { setState(() => _bedOn = v); _pushBed(); }),
+            if (_bedOn) ...[
+              const SizedBox(height: 4),
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                for (var i = 0; i < _beds.length; i++)
+                  ChoiceChip(
+                    selected: _bedIndex == i,
+                    onSelected: (_) { setState(() => _bedIndex = i); _pushBed(); },
+                    label: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text('${_beds[i].name} · ${fmtHz(_beds[i].beat)} Hz'),
+                      if (_beds[i].use != null)
+                        Text(tr(_beds[i].use!), style: const TextStyle(fontSize: 10, color: Colors.white60)),
+                    ]),
+                  ),
+              ]),
+              Slider(value: _bedLevel * 100, min: 0, max: 60,
+                  onChanged: (v) { setState(() => _bedLevel = v / 100); _pushBed(); }),
+            ],
+            VolumeBar(value: _volume, onChanged: (v) { setState(() => _volume = v); _engine?.volumeLevel = v; _markMixDirty(); }),
+
+            const Divider(height: 24),
+            _label(tr('Save this mix')),
+            Row(children: [
+              Expanded(child: TextField(controller: _eqNameController,
+                  decoration: InputDecoration(hintText: tr('Name this mix…'), isDense: true, border: const OutlineInputBorder()),
+                  onSubmitted: (_) => _saveMixPreset())),
+              const SizedBox(width: 8),
+              FilledButton.tonal(onPressed: _saveMixPreset, child: Text(tr('Save'))),
+            ]),
+            Padding(padding: const EdgeInsets.only(top: 6),
+              child: Text(tr('Saves tuning, EQ, space, 8D and tone bed together.'),
+                  style: const TextStyle(fontSize: 11, color: Colors.white54))),
+          ],
+        ),
+      );
+
+  Widget _lockedMix(BuildContext context) => Card(
+        child: ListTile(
+          leading: const Icon(Icons.tune, color: _accent),
+          title: Text(tr('Mix · tune & effects')),
+          subtitle: Text(tr('Tuning, EQ, space & tone bed — part of the full unlock')),
+          trailing: const Icon(Icons.lock, size: 18, color: _accent),
+          onTap: () => showUpgradeSheet(context),
+        ),
+      );
+
+  void _pushBed() { _engine?.setToneBed(_bedOn, _beds[_bedIndex].carrier, _beds[_bedIndex].beat, _bedLevel); _markMixDirty(); }
+
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 4),
+        child: Text(t.toUpperCase(),
+            style: const TextStyle(fontSize: 11, letterSpacing: 1.4, color: Colors.white54, fontWeight: FontWeight.w600)),
+      );
+}

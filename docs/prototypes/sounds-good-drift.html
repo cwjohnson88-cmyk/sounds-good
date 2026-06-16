@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sounds Good — Drift</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#080a10;--ink-2:#0e1118;--panel:#13161f;--panel-2:#191d29;--line:#252b39;
+    --text:#e9edf4;--muted:#8b94a6;--faint:#5f6678;
+    --amber:#f0c27b;--amber-deep:#e8a94e;--teal:#6fd6c4;--teal-deep:#3fb8a4;--indigo:#8a93e0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--ink);color:var(--text);font-family:"Hanken Grotesk",sans-serif;-webkit-font-smoothing:antialiased}
+  body{min-height:100vh;padding:clamp(16px,4vw,44px);
+    background:radial-gradient(1000px 600px at 50% -15%, rgba(138,147,224,.10), transparent 60%),
+      radial-gradient(700px 500px at 90% 110%, rgba(111,214,196,.06), transparent 55%),var(--ink);}
+  .wrap{max-width:560px;margin:0 auto;position:relative}
+  .eyebrow{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--indigo);text-align:center}
+  h1{font-family:"Instrument Serif",serif;font-weight:400;font-size:clamp(40px,9vw,64px);line-height:.95;margin-top:6px;text-align:center}
+  h1 em{color:var(--amber);font-style:italic}
+  .tagline{color:var(--muted);font-size:14px;text-align:center;margin-top:10px;max-width:40ch;margin-left:auto;margin-right:auto}
+
+  .orbwrap{display:flex;justify-content:center;margin:30px 0 10px;position:relative;height:200px;align-items:center}
+  .orb{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 38% 32%, rgba(240,194,123,.5), rgba(138,147,224,.18) 55%, transparent 72%);box-shadow:0 0 70px -8px rgba(138,147,224,.4);animation:breathe 11s ease-in-out infinite}
+  .orb.playing{animation:breathe 11s ease-in-out infinite}
+  .orb.paused{animation-play-state:paused}
+  @keyframes breathe{0%,100%{transform:scale(.82);opacity:.7}45%{transform:scale(1.05);opacity:1}}
+  .orb-ring{position:absolute;width:150px;height:150px;border-radius:50%;border:1px solid rgba(138,147,224,.2);animation:ring 11s ease-in-out infinite}
+  @keyframes ring{0%,100%{transform:scale(.9);opacity:.3}45%{transform:scale(1.25);opacity:0}}
+
+  .console{background:linear-gradient(180deg,var(--panel),var(--ink-2));border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 30px 70px -30px rgba(0,0,0,.85)}
+  h3.section{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--faint);margin:0 0 13px}
+  .block{margin-bottom:24px}
+
+  .scapes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .scape{background:var(--ink);border:1px solid var(--line);border-radius:13px;padding:15px 8px;cursor:pointer;text-align:center;transition:.16s}
+  .scape.on{border-color:var(--indigo);background:rgba(138,147,224,.1)}
+  .scape .ic{font-size:22px;margin-bottom:6px}
+  .scape .t{font-size:12.5px;font-weight:600}
+  .scape.on .t{color:#b9c0f0}
+
+  .row{display:flex;align-items:center;gap:13px;margin-bottom:18px}
+  .row .lab{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);white-space:nowrap;min-width:64px}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:99px;background:var(--line);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--indigo) 50%,#5a63b8);cursor:pointer;box-shadow:0 0 0 3px rgba(138,147,224,.15)}
+  input[type=range]::-moz-range-thumb{width:17px;height:17px;border:none;border-radius:50%;background:var(--indigo);cursor:pointer}
+
+  .bedrow{display:flex;align-items:center;justify-content:space-between;background:var(--ink);border:1px solid var(--line);border-radius:13px;padding:13px 15px;margin-bottom:6px}
+  .bedrow .txt .t{font-size:13.5px;font-weight:600}
+  .bedrow .txt .s{font-size:11px;color:var(--faint);margin-top:2px}
+  .toggle{position:relative;width:46px;height:26px;border-radius:99px;background:var(--line);cursor:pointer;transition:.2s;flex:none}
+  .toggle.on{background:var(--teal-deep)}
+  .toggle .knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+  .toggle.on .knob{left:23px}
+  .hp{display:inline-flex;gap:7px;align-items:center;font-size:11px;color:var(--faint);margin-top:9px}
+
+  .timers{display:flex;gap:7px;flex-wrap:wrap}
+  .tm{flex:1;min-width:56px;background:var(--ink);border:1px solid var(--line);border-radius:11px;padding:11px 6px;cursor:pointer;text-align:center;font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--muted);transition:.15s}
+  .tm.on{border-color:var(--amber-deep);color:var(--amber);background:rgba(240,194,123,.08)}
+  .countdown{text-align:center;margin-top:14px;font-family:"JetBrains Mono",monospace}
+  .countdown .big{font-size:30px;color:var(--text)}
+  .countdown .lab{font-size:11px;color:var(--faint);letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
+  .countdown .lab.taper{color:var(--amber)}
+
+  .transport{display:flex;align-items:center;gap:14px;margin-top:6px}
+  .play{flex:1;display:flex;align-items:center;justify-content:center;gap:11px;border:none;border-radius:14px;padding:16px;font-size:15px;font-weight:600;cursor:pointer;font-family:"Hanken Grotesk";background:linear-gradient(180deg,var(--indigo),#5a63b8);color:#0b0d18;box-shadow:0 10px 26px -10px rgba(138,147,224,.6)}
+  .play.playing{background:linear-gradient(180deg,#2a3140,#1c2130);color:var(--text);box-shadow:none}
+  .dim{border:1px solid var(--line);background:var(--panel-2);color:var(--muted);border-radius:14px;padding:0 18px;cursor:pointer;font-size:12px;font-family:"JetBrains Mono",monospace}
+
+  .disclaimer{font-size:11.5px;color:var(--faint);line-height:1.55;margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
+  .disclaimer strong{color:var(--muted)}
+
+  #dimscreen{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 14s linear;z-index:50;display:flex;align-items:center;justify-content:center}
+  #dimscreen.active{opacity:.95;pointer-events:auto;cursor:pointer}
+  #dimscreen .hint{color:#2a2a2a;font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.2em;opacity:0;transition:opacity .4s}
+  #dimscreen.active:hover .hint{opacity:1}
+</style>
+</head>
+<body>
+<div id="dimscreen"><span class="hint">TAP TO WAKE</span></div>
+<div class="wrap">
+  <div class="eyebrow">Sounds Good · Sleep · Prototype</div>
+  <h1>Drift <em>Off</em></h1>
+  <p class="tagline">Designed to help you wind down and drift off. Low, slow sound with a gentle fade to silence.</p>
+
+  <div class="orbwrap">
+    <div class="orb-ring" id="ring" style="display:none"></div>
+    <div class="orb paused" id="orb"></div>
+  </div>
+
+  <div class="console">
+    <div class="block">
+      <h3 class="section">Soundscape</h3>
+      <div class="scapes" id="scapes"></div>
+    </div>
+
+    <div class="block">
+      <div class="row">
+        <span class="lab">Volume</span>
+        <input type="range" id="vol" min="0" max="100" value="55">
+      </div>
+      <div class="bedrow">
+        <div class="txt"><div class="t">Delta tone bed</div><div class="s">low binaural bed (~2 Hz) under the soundscape</div></div>
+        <div class="toggle" id="bedToggle"><div class="knob"></div></div>
+      </div>
+      <div class="hp">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5f6678" stroke-width="2"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2" y="14" width="4" height="7" rx="1.5"/><rect x="18" y="14" width="4" height="7" rx="1.5"/></svg>
+        Tone bed is binaural — use headphones to hear it.
+      </div>
+    </div>
+
+    <div class="block">
+      <h3 class="section">Sleep timer (fades out gently)</h3>
+      <div class="timers" id="timers"></div>
+      <div class="countdown" id="countdown" style="display:none">
+        <div class="big" id="cdBig">00:00</div>
+        <div class="lab" id="cdLab">remaining</div>
+      </div>
+    </div>
+
+    <div class="transport">
+      <button class="play" id="play">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <span id="playLabel">Begin</span>
+      </button>
+      <button class="dim" id="dimBtn">Dim</button>
+    </div>
+
+    <p class="disclaimer"><strong>For entertainment and personal experimentation only.</strong> This produces sounds and tones; it is not a sleep aid or medical device and does not treat any condition. Keep the volume comfortable. Consult a professional before use if you have epilepsy or a seizure disorder, are pregnant, or have a pacemaker or implanted device.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  var ctx=null, master=null, fade=null, scapeGain=null, scapeNodes=null, bedGain=null, bedNodes=null, noiseBuf=null;
+  function init(){
+    if(ctx) return;
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    fade=ctx.createGain(); fade.gain.value=1; fade.connect(ctx.destination);
+    master=ctx.createGain(); master.gain.value=0.55; master.connect(fade);
+    scapeGain=ctx.createGain(); scapeGain.gain.value=1; scapeGain.connect(master);
+    bedGain=ctx.createGain(); bedGain.gain.value=0; bedGain.connect(master);
+    // noise buffer
+    var len=ctx.sampleRate*3; noiseBuf=ctx.createBuffer(1,len,ctx.sampleRate);
+    var d=noiseBuf.getChannelData(0); for(var i=0;i<len;i++){ d[i]=Math.random()*2-1; }
+  }
+
+  var SCAPES=[
+    {id:"rain",ic:"\uD83C\uDF27",t:"Rain"},
+    {id:"ocean",ic:"\uD83C\uDF0A",t:"Ocean"},
+    {id:"drone",ic:"\uD83C\uDF11",t:"Warm drone"}
+  ];
+  var scapeSel="rain";
+  (function(){
+    var c=$("scapes");
+    SCAPES.forEach(function(s){
+      var d=document.createElement("div"); d.className="scape"+(s.id===scapeSel?" on":"");
+      d.innerHTML='<div class="ic">'+s.ic+'</div><div class="t">'+s.t+'</div>';
+      d.onclick=function(){ scapeSel=s.id; document.querySelectorAll(".scape").forEach(function(x){x.classList.remove("on");}); d.classList.add("on"); if(playing) buildScape(); };
+      c.appendChild(d);
+    });
+  })();
+
+  function buildScape(){
+    teardownScape();
+    if(scapeSel==="rain"){
+      var src=ctx.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+      var lp=ctx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=1900; lp.Q.value=0.4;
+      var hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=400;
+      src.connect(hp).connect(lp).connect(scapeGain); src.start();
+      scapeNodes=[src];
+    } else if(scapeSel==="ocean"){
+      var src2=ctx.createBufferSource(); src2.buffer=noiseBuf; src2.loop=true;
+      var lp2=ctx.createBiquadFilter(); lp2.type="lowpass"; lp2.frequency.value=650; lp2.Q.value=0.5;
+      var swell=ctx.createGain(); swell.gain.value=0.6;
+      var lfo=ctx.createOscillator(); lfo.type="sine"; lfo.frequency.value=0.09;
+      var lfoDepth=ctx.createGain(); lfoDepth.gain.value=0.4;
+      lfo.connect(lfoDepth).connect(swell.gain);
+      src2.connect(lp2).connect(swell).connect(scapeGain); src2.start(); lfo.start();
+      scapeNodes=[src2,lfo];
+    } else {
+      var freqs=[55,82.5,110,164.5]; var nodes=[];
+      var lpf=ctx.createBiquadFilter(); lpf.type="lowpass"; lpf.frequency.value=500;
+      lpf.connect(scapeGain);
+      freqs.forEach(function(f,i){
+        var o=ctx.createOscillator(); o.type="sine"; o.frequency.value=f*(1+(i*0.0008));
+        var g=ctx.createGain(); g.gain.value=0.18/(i*0.4+1);
+        o.connect(g).connect(lpf); o.start(); nodes.push(o);
+      });
+      scapeNodes=nodes;
+    }
+  }
+  function teardownScape(){ if(scapeNodes){ scapeNodes.forEach(function(n){try{n.stop();}catch(e){}}); scapeNodes=null; } }
+
+  function buildBed(){
+    teardownBed();
+    var merger=ctx.createChannelMerger(2);
+    var oL=ctx.createOscillator(), oR=ctx.createOscillator(); oL.type="sine"; oR.type="sine";
+    oL.frequency.value=99; oR.frequency.value=101; // 2 Hz delta
+    var gL=ctx.createGain(), gR=ctx.createGain(); gL.gain.value=0.5; gR.gain.value=0.5;
+    oL.connect(gL).connect(merger,0,0); oR.connect(gR).connect(merger,0,1);
+    merger.connect(bedGain); oL.start(); oR.start();
+    bedNodes=[oL,oR];
+  }
+  function teardownBed(){ if(bedNodes){ bedNodes.forEach(function(n){try{n.stop();}catch(e){}}); bedNodes=null; } }
+
+  var bedOn=false;
+  $("bedToggle").addEventListener("click",function(){
+    init(); if(ctx.state==="suspended")ctx.resume();
+    bedOn=!bedOn; $("bedToggle").classList.toggle("on",bedOn);
+    if(bedOn){ if(playing) buildBed(); bedGain.gain.setTargetAtTime(0.16,ctx.currentTime,0.1); }
+    else { bedGain.gain.setTargetAtTime(0,ctx.currentTime,0.1); setTimeout(teardownBed,250); }
+  });
+  $("vol").addEventListener("input",function(e){ init(); master.gain.setTargetAtTime((+e.target.value)/100,ctx.currentTime,0.05); });
+
+  // ---- timer ----
+  var TIMERS=[10,15,30,45,60]; var timerMin=15, timerHandle=null, taperStarted=false;
+  (function(){
+    var c=$("timers");
+    TIMERS.forEach(function(m){
+      var b=document.createElement("div"); b.className="tm"+(m===timerMin?" on":""); b.textContent=m+"m";
+      b.onclick=function(){ timerMin=m; document.querySelectorAll(".tm").forEach(function(x){x.classList.remove("on");}); b.classList.add("on"); if(playing) startTimer(); };
+      c.appendChild(b);
+    });
+  })();
+  function startTimer(){
+    clearInterval(timerHandle); taperStarted=false;
+    var total=timerMin*60, taper=Math.min(150,total*0.35);
+    var endAt=Date.now()+total*1000;
+    fade.gain.cancelScheduledValues(ctx.currentTime);
+    fade.gain.setValueAtTime(1,ctx.currentTime);
+    fade.gain.setValueAtTime(1,ctx.currentTime+(total-taper));
+    fade.gain.linearRampToValueAtTime(0.0001,ctx.currentTime+total);
+    $("countdown").style.display="block";
+    timerHandle=setInterval(function(){
+      var rem=Math.max(0,Math.round((endAt-Date.now())/1000));
+      var m=Math.floor(rem/60), s=rem%60; $("cdBig").textContent=(m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+      if(rem<=taper && !taperStarted){ taperStarted=true; $("cdLab").textContent="fading out…"; $("cdLab").classList.add("taper"); }
+      if(rem<=0){ clearInterval(timerHandle); stopAll(); }
+    },250);
+  }
+
+  // ---- transport ----
+  var playing=false;
+  function startAll(){
+    init(); if(ctx.state==="suspended")ctx.resume();
+    fade.gain.cancelScheduledValues(ctx.currentTime); fade.gain.setValueAtTime(1,ctx.currentTime);
+    buildScape(); if(bedOn) buildBed();
+    bedGain.gain.value=bedOn?0.16:0;
+    playing=true; setPlay(true); startTimer();
+  }
+  function stopAll(){
+    playing=false; setPlay(false);
+    if(ctx){ master.gain.setTargetAtTime(0.0001,ctx.currentTime,0.4); }
+    setTimeout(function(){ teardownScape(); teardownBed(); if(ctx){ master.gain.value=(+$("vol").value)/100; fade.gain.value=1; } },600);
+    clearInterval(timerHandle); $("countdown").style.display="none"; $("cdLab").textContent="remaining"; $("cdLab").classList.remove("taper");
+  }
+  function setPlay(p){
+    $("playLabel").textContent=p?"Stop":"Begin";
+    $("play").classList.toggle("playing",p);
+    $("orb").classList.toggle("playing",p); $("orb").classList.toggle("paused",!p);
+    $("ring").style.display=p?"block":"none";
+    $("play").querySelector("svg").innerHTML=p?'<rect x="6" y="6" width="12" height="12" rx="2"/>':'<path d="M8 5v14l11-7z"/>';
+  }
+  $("play").addEventListener("click",function(){ playing?stopAll():startAll(); });
+
+  // ---- dim ----
+  $("dimBtn").addEventListener("click",function(){ $("dimscreen").classList.add("active"); });
+  $("dimscreen").addEventListener("click",function(){ $("dimscreen").classList.remove("active"); });
+})();
+</script>
+</body>
+</html>

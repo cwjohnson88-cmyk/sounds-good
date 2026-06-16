@@ -1,0 +1,241 @@
+import 'dart:io' show Platform;
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'audio/audio_bus.dart';
+import 'brand.dart';
+import 'disclaimer.dart';
+import 'l10n/l10n.dart';
+import 'modules/playground/playground_page.dart';
+import 'modules/music/music_page.dart';
+import 'modules/guide/guide_page.dart';
+import 'modules/solfeggio/solfeggio_page.dart';
+import 'modules/chakra/chakra_page.dart';
+import 'modules/drift/drift_page.dart';
+import 'modules/voice/voice_page.dart';
+import 'modules/composer/composer_page.dart';
+
+/// App shell with a navigation drawer. Pages live in an IndexedStack so each
+/// module's audio engine and state persist as you switch. The drawer scales to
+/// many modules far better than a bottom bar.
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  static const _kLastPage = 'home_last_page_v1';
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Required safety/compliance disclaimer on first launch (once, must ack).
+    WidgetsBinding.instance.addPostFrameCallback((_) => maybeShowFirstLaunchDisclaimer(context));
+    // Rebuild the shell (drawer + app bar) immediately when the language changes.
+    LocaleController.instance.addListener(_onLocale);
+    // Return to the page you were last on. On Android the activity can be
+    // recreated (losing in-memory state) while music keeps playing in the
+    // background, so without this it would always reopen on the first page.
+    SharedPreferences.getInstance().then((p) {
+      final i = p.getInt(_kLastPage);
+      if (i != null && i >= 0 && i < _pages.length && mounted) setState(() => _index = i);
+    });
+  }
+
+  void _goTo(int i) {
+    setState(() => _index = i);
+    SharedPreferences.getInstance().then((p) => p.setInt(_kLastPage, i));
+  }
+
+  void _onLocale() { if (mounted) setState(() {}); }
+
+  @override
+  void dispose() {
+    LocaleController.instance.removeListener(_onLocale);
+    super.dispose();
+  }
+
+  // Order here must match the destination order in the drawer.
+  static const _titles = [
+    'Frequency Playground',
+    'My Music',
+    'Solfeggio Tones',
+    'Chakra Tones',
+    'Sleep · Drift',
+    'Voice',
+    'Meditation Composer',
+    'How to use',
+  ];
+  final _pages = const [
+    PlaygroundPage(),
+    MusicPage(),
+    SolfeggioPage(),
+    ChakraPage(),
+    DriftPage(),
+    VoicePage(),
+    ComposerPage(),
+    GuidePage(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = _buildShell(context);
+    // Workaround for a Flutter Windows engine bug: the desktop accessibility
+    // bridge access-violates while updating the semantics tree ("Failed to
+    // update ui::AXTree ... will not be in the tree"), crashing the process a
+    // few seconds after launch. Suppressing semantics on Windows only avoids it
+    // while leaving full accessibility intact on Android/iOS (where the stores
+    // care). Revisit when the bundled Flutter engine is upgraded.
+    return Platform.isWindows ? ExcludeSemantics(child: shell) : shell;
+  }
+
+  Widget _buildShell(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        // The lotus brand mark IS the menu button now — tap it to open the drawer.
+        // (Replaces the generic hamburger; About & safety moved into the drawer.)
+        leadingWidth: 60,
+        leading: Builder(
+          builder: (context) => IconButton(
+            icon: Image.asset('assets/branding/app_glyph.png', width: 40, height: 40),
+            tooltip: tr('Menu'),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
+        // Full page title — with the lotus on the left and nothing on the right
+        // there's room for the whole name.
+        title: Text(
+          tr(_titles[_index]),
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: kBrandPurple, fontWeight: FontWeight.bold),
+        ),
+      ),
+      drawer: NavigationDrawer(
+        selectedIndex: _index,
+        onDestinationSelected: (i) {
+          if (i != _index) AudioBus.instance.stopActive(); // never layer across pages
+          _goTo(i);
+          Navigator.pop(context);
+        },
+        children: [
+          const _DrawerHeader(),
+          const _LanguagePicker(),
+          _Section('Create & explore'),
+          NavigationDrawerDestination(icon: const Icon(Icons.graphic_eq), label: Text(tr('Frequency Playground'))),
+          NavigationDrawerDestination(icon: const Icon(Icons.library_music_outlined), label: Text(tr('My Music'))),
+          _Section('Tones'),
+          NavigationDrawerDestination(icon: const Icon(Icons.grid_view_rounded), label: Text(tr('Solfeggio'))),
+          NavigationDrawerDestination(icon: const Icon(Icons.spa_outlined), label: Text(tr('Chakra'))),
+          _Section('Relax & create'),
+          NavigationDrawerDestination(icon: const Icon(Icons.bedtime_outlined), label: Text(tr('Sleep · Drift'))),
+          NavigationDrawerDestination(icon: const Icon(Icons.mic_none), label: Text(tr('Voice'))),
+          NavigationDrawerDestination(icon: const Icon(Icons.layers_outlined), label: Text(tr('Meditation Composer'))),
+          _Section('Help'),
+          NavigationDrawerDestination(icon: const Icon(Icons.help_outline), label: Text(tr('How to use'))),
+          // About & safety — moved here from the top-right corner. Not a page, so
+          // it's a plain tile that opens the disclaimer dialog.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(tr('About & safety')),
+              shape: const StadiumBorder(),
+              onTap: () {
+                Navigator.pop(context);
+                showDisclaimerDialog(context);
+              },
+            ),
+          ),
+        ],
+      ),
+      body: IndexedStack(index: _index, children: _pages),
+    );
+  }
+}
+
+class _DrawerHeader extends StatelessWidget {
+  const _DrawerHeader();
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 24, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const Text('Sounds Good',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kBrandPurple)),
+              const SizedBox(width: 10),
+              Image.asset('assets/branding/app_glyph.png', width: 38, height: 38),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(tr('Customize your vibe'), style: const TextStyle(fontSize: 12, color: Colors.white54)),
+        ],
+      ),
+    );
+  }
+}
+
+class _LanguagePicker extends StatelessWidget {
+  const _LanguagePicker();
+  @override
+  Widget build(BuildContext context) {
+    // Rebuild the chips themselves on locale change (this widget is const, so it
+    // would not otherwise refresh from the parent's rebuild).
+    return ListenableBuilder(
+      listenable: LocaleController.instance,
+      builder: (context, _) {
+        final code = LocaleController.instance.locale.languageCode;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(28, 4, 16, 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Icon(Icons.language, size: 18, color: Colors.white54),
+              ),
+              const SizedBox(width: 10),
+              // Wrap so the chips flow onto a second line as languages grow.
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final lang in const [
+                      ('en', 'English'),
+                      ('es', 'Español'),
+                      ('ru', 'Русский'),
+                      ('th', 'ไทย'),
+                    ])
+                      ChoiceChip(
+                        label: Text(lang.$2),
+                        selected: code == lang.$1,
+                        onSelected: (_) => LocaleController.instance.setLocale(Locale(lang.$1)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(28, 16, 16, 8),
+        child: Text(tr(text).toUpperCase(),
+            style: const TextStyle(fontSize: 11, letterSpacing: 1.4, color: Colors.white38, fontWeight: FontWeight.w600)),
+      );
+}

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="760" viewBox="0 0 720 760">
+  <defs>
+    <linearGradient id="sgd" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9D7BFF"/><stop offset="1" stop-color="#6342C6"/>
+    </linearGradient>
+  </defs>
+  <!-- Icon tile centered -->
+  <g transform="translate(210 30) scale(3)">
+    <rect x="0.5" y="0.5" width="99" height="99" rx="22" fill="#ffffff"/>
+    <g transform="translate(50 89) scale(1.18)" fill="url(#sgd)" stroke="#ffffff" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M0 0C10 -10 11 -26 0 -40C-11 -26 -10 -10 0 0Z" transform="rotate(-45) scale(0.9)"/>
+      <path d="M0 0C10 -10 11 -26 0 -40C-11 -26 -10 -10 0 0Z" transform="rotate(45) scale(0.9)"/>
+      <path d="M0 0C10 -10 11 -26 0 -40C-11 -26 -10 -10 0 0Z" transform="rotate(-60)"/>
+      <path d="M0 0C10 -10 11 -26 0 -40C-11 -26 -10 -10 0 0Z" transform="rotate(60)"/>
+      <path d="M0 0C10 -10 11 -26 0 -40C-11 -26 -10 -10 0 0Z" transform="rotate(-30)"/>
+      <path d="M0 0C10 -10 11 -26 0 -40C-11 -26 -10 -10 0 0Z" transform="rotate(30)"/>
+      <path d="M0 0C10 -10 11 -26 0 -40C-11 -26 -10 -10 0 0Z"/>
+    </g>
+    <g transform="translate(50 45) rotate(-90) scale(0.78 0.94) translate(-40 -50)" fill="none" stroke="#7C4DFF" stroke-width="4" stroke-linecap="round">
+      <path d="M54 33 A22 22 0 0 1 54 67" opacity="0.9"/>
+      <path d="M64 26 A33 33 0 0 1 64 74" opacity="0.6"/>
+      <path d="M74 20 A44 44 0 0 1 74 80" opacity="0.35"/>
+    </g>
+  </g>
+  <!-- Wordmark (white on dark) -->
+  <text x="360" y="540" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="104" font-weight="800" letter-spacing="-2" fill="#ffffff">Sounds Good</text>
+  <text x="360" y="610" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="38" font-weight="600" letter-spacing="9" fill="#B9A3FF">CUSTOMIZE YOUR VIBE</text>
+</svg>

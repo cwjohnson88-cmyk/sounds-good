@@ -1,0 +1,21 @@
+=== 2026-06-20  (day 6) ===
+
+VIDEO  -> post to: TikTok, Instagram Reels, YouTube Shorts, Facebook Reels  (two styles per slot — pick one)
+   - vid-01-montage-customize-vibe.mp4   (narrated; caption in vid-01-montage-customize-vibe.txt)
+   - vid-01-montage-customize-vibe-motion.mp4   (animated; caption in vid-01-montage-customize-vibe-motion.txt)
+   - vid-02-demo-spatial-headphones.mp4   (narrated; caption in vid-02-demo-spatial-headphones.txt)
+   - vid-02-demo-spatial-headphones-motion.mp4   (animated; caption in vid-02-demo-spatial-headphones-motion.txt)
+
+X (Twitter):
+   - x-01.txt
+   - x-02.txt
+   - x-03.txt
+
+PINTEREST  (upload the .png, paste the .txt as title/description, set the link):
+   - pin-01-no-subscription.png  (caption in pin-01-no-subscription.txt)
+   - pin-02-build-binaural.png  (caption in pin-02-build-binaural.txt)
+   - pin-03-3d-meditation.png  (caption in pin-03-3d-meditation.txt)
+   - pin-04-432-retune.png  (caption in pin-04-432-retune.txt)
+
+INSTAGRAM  (feed post — square image; link in bio):
+   - ig-01-pay-once-math.png  (caption in ig-01-pay-once-math.txt)

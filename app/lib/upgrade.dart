@@ -1,0 +1,187 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'brand.dart';
+import 'entitlements.dart';
+import 'l10n/l10n.dart';
+
+/// Displayed price of the one-time Full Unlock. Keep in sync with the store
+/// product price when billing is wired.
+const String kFullPrice = '\$19.99';
+
+/// Convenience getter used by gated screens.
+bool get isFull => Entitlements.instance.isFull;
+
+/// The ONE place real store billing gets wired in later. For now: debug builds
+/// unlock instantly so both tiers are testable; release explains it's coming.
+Future<void> purchaseFullUnlock(BuildContext context) async {
+  if (kDebugMode) {
+    await Entitlements.instance.setFull(true);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unlocked (debug build)')));
+    }
+  } else {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('In-app purchase arrives with the store release.'))));
+    }
+  }
+}
+
+/// Restore a previous purchase. Stubbed until billing is wired.
+Future<void> restorePurchase(BuildContext context) async {
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('Restore arrives with the store release.'))));
+  }
+}
+
+/// What the unlock includes — shown in the sheet.
+const List<String> _unlockPoints = [
+  'The full Meditation Composer — 3D spatial, layers, file import',
+  'My Music mix studio — tuning, EQ, space, tone bed',
+  'Voice clean-up, EQ, ambience & binaural layers',
+  'Manual Playground control + saved presets',
+  'Sleep binaural bed + tone layering, all soundscapes',
+  'MP3 export everywhere · save presets & scenes',
+];
+
+/// The upgrade bottom sheet. Open from any locked control.
+Future<void> showUpgradeSheet(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.auto_awesome, color: kBrandPurple),
+            const SizedBox(width: 10),
+            Text(tr('Unlock everything'),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          ]),
+          const SizedBox(height: 2),
+          Text(tr('One-time purchase · no subscription, ever'),
+              style: const TextStyle(fontSize: 13, color: Colors.white70)),
+          const SizedBox(height: 16),
+          for (final p in _unlockPoints)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.check, size: 18, color: kBrandPurple),
+                const SizedBox(width: 8),
+                Expanded(child: Text(tr(p), style: const TextStyle(fontSize: 13))),
+              ]),
+            ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 50,
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: kBrandPurple, foregroundColor: const Color(0xFF0B0D18)),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await purchaseFullUnlock(context);
+              },
+              child: Text(tr('Unlock — $kFullPrice'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            ),
+          ),
+          Center(
+            child: TextButton(
+              onPressed: () { Navigator.pop(ctx); restorePurchase(context); },
+              child: Text(tr('Restore purchase')),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Wraps a control subtree. When [locked], dims it, blocks interaction, stamps
+/// a small lock chip, and routes taps to the upgrade sheet.
+class Gated extends StatelessWidget {
+  const Gated({super.key, required this.locked, required this.child});
+  final bool locked;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!locked) return child;
+    return Stack(
+      children: [
+        IgnorePointer(child: Opacity(opacity: 0.4, child: child)),
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => showUpgradeSheet(context),
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: _lockChip(),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+Widget _lockChip() => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: kBrandPurple.withValues(alpha: 0.20),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: kBrandPurple.withValues(alpha: 0.5)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.lock, size: 14, color: kBrandPurple),
+        const SizedBox(width: 5),
+        Text(tr('Unlock'), style: const TextStyle(fontSize: 12, color: kBrandPurple, fontWeight: FontWeight.w600)),
+      ]),
+    );
+
+/// Full-screen "preview" shown in place of a locked module (e.g. the Composer).
+class LockedModule extends StatelessWidget {
+  const LockedModule({super.key, required this.icon, required this.title, required this.blurb});
+  final IconData icon;
+  final String title;
+  final String blurb;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 56, color: kBrandPurple),
+            const SizedBox(height: 16),
+            Text(tr(title), textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text(tr(blurb), textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: Colors.white70, height: 1.4)),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  backgroundColor: kBrandPurple, foregroundColor: const Color(0xFF0B0D18)),
+              onPressed: () => showUpgradeSheet(context),
+              icon: const Icon(Icons.lock_open),
+              label: Text(tr('Unlock — $kFullPrice')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

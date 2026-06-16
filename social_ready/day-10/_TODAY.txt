@@ -1,0 +1,21 @@
+=== 2026-06-24  (day 10) ===
+
+VIDEO  -> post to: TikTok, Instagram Reels, YouTube Shorts, Facebook Reels  (two styles per slot — pick one)
+   - vid-01-nod-volume-to-11.mp4   (narrated; caption in vid-01-nod-volume-to-11.txt)
+   - vid-01-nod-volume-to-11-motion.mp4   (animated; caption in vid-01-nod-volume-to-11-motion.txt)
+   - vid-02-angle-no-signup.mp4   (narrated; caption in vid-02-angle-no-signup.txt)
+   - vid-02-angle-no-signup-motion.mp4   (animated; caption in vid-02-angle-no-signup-motion.txt)
+
+X (Twitter):
+   - x-01.txt
+   - x-02.txt
+   - x-03.txt
+
+PINTEREST  (upload the .png, paste the .txt as title/description, set the link):
+   - pin-01-schumann.png  (caption in pin-01-schumann.txt)
+   - pin-02-focus.png  (caption in pin-02-focus.txt)
+   - pin-03-volume-11.png  (caption in pin-03-volume-11.txt)
+   - pin-04-no-account.png  (caption in pin-04-no-account.txt)
+
+INSTAGRAM  (feed post — square image; link in bio):
+   - ig-01-no-account.png  (caption in ig-01-no-account.txt)
