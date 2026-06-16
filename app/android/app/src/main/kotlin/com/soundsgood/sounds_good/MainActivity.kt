@@ -2,6 +2,7 @@ package com.soundsgood.sounds_good
 
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -87,6 +88,36 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // ---- Lock-screen / notification media controls ----
+        val mediaSessionChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sounds_good/media_session")
+        MediaController.actionChannel = mediaSessionChannel // native button presses -> Dart
+        mediaSessionChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "update" -> {
+                    MediaController.title = call.argument<String>("title") ?: "Sounds Good"
+                    MediaController.artist = call.argument<String>("artist") ?: ""
+                    MediaController.album = call.argument<String>("album") ?: ""
+                    MediaController.durationMs = (call.argument<Number>("durationMs"))?.toLong() ?: 0L
+                    MediaController.positionMs = (call.argument<Number>("positionMs"))?.toLong() ?: 0L
+                    MediaController.playing = call.argument<Boolean>("playing") ?: false
+                    MediaController.artPath = call.argument<String>("artPath")
+                    MediaController.ensure(this)
+                    MediaController.applyToSession()
+                    startMediaService("UPDATE")
+                    result.success(null)
+                }
+                "hide" -> { startMediaService("HIDE"); result.success(null) }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun startMediaService(action: String) {
+        val i = Intent(this, MediaService::class.java).setAction(action)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i) else startService(i)
+        } catch (e: Exception) { /* don't crash if the OS refuses (e.g. background limits) */ }
     }
 
     // Background worker for MediaStore queries + file copies (keeps the UI thread free).

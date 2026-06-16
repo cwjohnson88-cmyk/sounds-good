@@ -1126,6 +1126,44 @@ at 432):
   default view is now Playlists (_view=4). The integer→view mapping (0=Songs 1=Albums 2=Artists 3=Genres
   4=Playlists) is unchanged — only the chip display order and default differ — so all mode-keyed body
   logic stays correct.
+- LOCK-SCREEN MEDIA CONTROLS (2026-06-15, phone/Android only): added a notification + lock-screen media
+  control for My Music. PURELY ADDITIVE — mirrors the player, does NOT play audio (the C++ FFI engine still
+  does). Native (framework APIs, no new Gradle deps): MediaController.kt = a MediaSession (object singleton)
+  + MediaService (foreground service, type mediaPlayback). MediaController holds title/artist/album/art/
+  duration/position/playing; applyToSession() sets MediaMetadata + PlaybackState (actions PLAY/PAUSE/NEXT/
+  PREV/SEEK/STOP) so the Android 13+ system lock-screen controls render; buildNotification() = MediaStyle
+  notification (smallIcon ic_stat_lotus = white lotus silhouette generated at all densities; largeIcon =
+  album art bitmap; prev/playpause/next actions via PendingIntents to the service). Session callback +
+  notification buttons both forward to Dart. MainActivity adds channel 'sounds_good/media_session' (Dart→
+  native 'update'/'hide'; native→Dart 'action'/'seek') + startMediaService(). Manifest: FOREGROUND_SERVICE,
+  FOREGROUND_SERVICE_MEDIA_PLAYBACK, POST_NOTIFICATIONS + the <service> (foregroundServiceType=mediaPlayback).
+  Dart: lib/audio/media_session.dart (MediaNotification.update/hide/onAction/onSeek/ensurePermission). Wired
+  in music_page: _syncMedia() on play/pause/togglePlay/playIndex/next(gapless)/prev/stop/stopReset/stopForBus/
+  restoreNowPlaying + when duration loads in _tick + gapless auto-advance; onAction routes to the transport
+  methods; ensurePermission() on first play (Android 13+ notif permission). System controls update via
+  applyToSession even if the FGS can't (re)start in background (startForegroundService is try/caught).
+  NEEDS DEVICE VERIFICATION by user (can't see the lock screen via adb): play a song → GRANT the notification
+  prompt → lock screen / shade should show art + lotus + transport. Builds + installs + launches clean.
+- MEDIA CONTROL REWORKED TO CUSTOM NOTIFICATION (2026-06-15): user rejected the system media widget because
+  it forced the output-switcher / "cast / This device" chip (top-right), a phone-speaker swap, and a volume
+  slider — all SystemUI that can't be removed while a MediaSession exists. So MediaController.kt now uses a
+  PLAIN custom Notification (NO MediaSession, NO MediaStyle): lotus small icon + album-art large icon +
+  title/artist + prev/play-pause/next actions (PendingIntents → MediaService → dispatch to Dart). Removed
+  the MediaSession, applyToSession, PlaybackState/MediaMetadata, and the seek bar (user didn't want one).
+  MainActivity 'update' handler trimmed to title/artist/playing/artPath. TRADE-OFF (told user): without a
+  MediaSession, Bluetooth/wired-headset play/pause/skip buttons no longer route to the app (side volume
+  buttons still work; output never switches). Revert to MediaSession only if BT-button control matters more
+  than hiding the switcher. Dart media_session.dart unchanged (extra album/duration/position args ignored;
+  onSeek now dead).
+- MEDIA CONTROL: MediaSession RESTORED — FINAL DESIGN (2026-06-15): the custom-notification version broke the
+  lock-screen bar AND earbud routing (audio stuck on phone speaker, no switcher to route it back). KEY
+  ANDROID FACT: the lock-screen control bar is produced ONLY by a MediaSession+MediaStyle, and that same
+  session enables system media routing (Bluetooth earbuds) + headset transport buttons — the output-switcher
+  chip is part of the same widget and CANNOT be hidden. So MediaController.kt is back to MediaSession +
+  MediaStyle, plus setPlaybackToLocal(USAGE_MEDIA) so it defaults to the active media device not the speaker.
+  The output switcher returns by necessity; it defaults to the connected earbuds. MainActivity 'update'
+  restores applyToSession + duration/position. Net: lock bar + earbuds + BT buttons, with the unavoidable
+  switcher — this is the accepted final design.
 - SPLASH TWEAKS (2026-06-15): (1) Innermost ripple ring now starts just OUTSIDE the lotus —
   _RipplePainter minR 0.20→0.28 of box width (glyph is ~0.235 radius), so the first ring no longer cuts
   through the mark; outer rings unchanged (equidistant to 0.50). Both platforms. (2) DESKTOP splash made

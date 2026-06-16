@@ -9,6 +9,7 @@ import '../../widgets/brand_footer.dart';
 import 'media_store.dart';
 import '../../audio/sg_music_ffi.dart';
 import '../../audio/audio_bus.dart';
+import '../../audio/media_session.dart';
 import '../tune/eq_preset.dart';
 import '../../util/num_format.dart';
 import '../../entitlements.dart';
@@ -135,6 +136,53 @@ class _MusicPageState extends State<MusicPage> {
     _ticker = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
     Entitlements.instance.addListener(_onEnt);
     LocaleController.instance.addListener(_onEnt);
+    // Lock-screen / notification media controls route transport presses back here.
+    MediaNotification.ensureInit();
+    MediaNotification.onAction = (a) {
+      switch (a) {
+        case 'play': _play(); break;
+        case 'pause': _pause(); break;
+        case 'next': _next(); break;
+        case 'prev': _prev(); break;
+        case 'stop': _stopReset(); MediaNotification.hide(); break;
+      }
+    };
+    MediaNotification.onSeek = (s) {
+      _engine?.seek(s);
+      _posN.value = s;
+      _syncMedia();
+    };
+  }
+
+  // Push the current track + playback state to the lock-screen/notification media
+  // controls. Called on track change / play / pause / seek (not every tick — the
+  // notification's seek bar advances itself from the playback state).
+  void _syncMedia() {
+    if (!Platform.isAndroid) return;
+    if (_current < 0 || _current >= _queue.length) return;
+    final t = _queue[_current];
+    MediaNotification.update(
+      title: t.displayTitle,
+      artist: t.artist ?? '',
+      album: t.album ?? '',
+      durationSec: _duration,
+      positionSec: _posN.value,
+      playing: _playing,
+      artPath: _currentArtPath(),
+    );
+  }
+
+  // Cover-art file for the now-playing track (for the notification thumbnail).
+  // MediaStore tracks resolve art lazily, then refresh the notification.
+  String? _currentArtPath() {
+    if (_current < 0 || _current >= _queue.length) return null;
+    final t = _queue[_current];
+    if (t.artPath != null) return t.artPath;
+    if (t.isMediaStore) {
+      if (MediaStoreService.artResolved(t)) return MediaStoreService.artPathSync(t);
+      MediaStoreService.resolveArt(t).then((_) { if (mounted) _syncMedia(); });
+    }
+    return null;
   }
 
   Future<void> _autoScanIfGranted() async {
@@ -179,6 +227,7 @@ class _MusicPageState extends State<MusicPage> {
       _showList = !playing; // come back to the now-playing card if it's playing
     });
     if (playing) AudioBus.instance.claim(_busStop); // own the bus again
+    _syncMedia(); // reflect the reconnected track on the lock-screen controls
   }
 
   void _onEnt() { if (mounted) setState(() {}); }
@@ -214,12 +263,13 @@ class _MusicPageState extends State<MusicPage> {
       _posN.value = 0;
       setState(() { _duration = e.duration; _playing = true; });
       _saveNowPlaying();
+      _syncMedia(); // new track auto-started — update the lock-screen controls
       _preloadUpcoming();
       return;
     }
     final pos = e.position;
     final dur = e.duration;
-    if (dur != _duration) _duration = dur;
+    if (dur != _duration) { _duration = dur; _syncMedia(); } // duration now known -> refresh seek bar
     // End of track reached without a gapless preload swap — advance ourselves so
     // playback ALWAYS continues (this is the fallback when the next track wasn't
     // pre-rendered in time).
@@ -291,6 +341,7 @@ class _MusicPageState extends State<MusicPage> {
     AudioBus.instance.claim(_busStop);
     e.play();
     setState(() => _playing = true);
+    _syncMedia();
   }
 
   void _pause() {
@@ -298,6 +349,7 @@ class _MusicPageState extends State<MusicPage> {
     _engine!.pause();
     AudioBus.instance.release(_busStop);
     setState(() => _playing = false);
+    _syncMedia();
   }
 
   void _stopReset() {
@@ -308,6 +360,7 @@ class _MusicPageState extends State<MusicPage> {
     AudioBus.instance.release(_busStop);
     _posN.value = 0;
     setState(() => _playing = false);
+    _syncMedia();
   }
 
   void _playAll() { if (_library.isNotEmpty) _playQueue(List.of(_library), 0); }
@@ -361,7 +414,7 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   late final VoidCallback _busStop = _stopForBus;
-  void _stopForBus() { _engine?.pause(); if (mounted) setState(() => _playing = false); }
+  void _stopForBus() { _engine?.pause(); if (mounted) setState(() => _playing = false); _syncMedia(); }
 
   Future<void> _playIndex(int i) async {
     final e = _engine;
@@ -373,6 +426,8 @@ class _MusicPageState extends State<MusicPage> {
     e.silenceNow();
     _posN.value = 0;
     setState(() { _current = i; _showList = false; _playing = true; _duration = 0; });
+    MediaNotification.ensurePermission(); // first play prompts for notifications (Android 13+)
+    _syncMedia(); // show title/artist/art now; _tick fills in the duration once loaded
     // Auto-scanned (Android MediaStore) tracks have no direct path — copy the
     // file into the app cache once, then play that. Imported/desktop tracks
     // already have a real path. The copy runs off the UI thread.
@@ -418,11 +473,12 @@ class _MusicPageState extends State<MusicPage> {
   void _togglePlay() {
     final e = _engine;
     if (e == null) return;
-    if (_playing) { e.pause(); AudioBus.instance.release(_busStop); setState(() => _playing = false); return; }
+    if (_playing) { e.pause(); AudioBus.instance.release(_busStop); setState(() => _playing = false); _syncMedia(); return; }
     if (_current < 0) { if (_library.isNotEmpty) _playQueue(List.of(_library), 0); return; }
     AudioBus.instance.claim(_busStop);
     e.play();
     setState(() => _playing = true);
+    _syncMedia();
   }
 
   // Manual skip-forward: wraps past the last track back to the first. Uses the
@@ -437,6 +493,7 @@ class _MusicPageState extends State<MusicPage> {
       setState(() { _current = target; _playing = true; _showList = false; _duration = e.duration; });
       AudioBus.instance.claim(_busStop);
       _saveNowPlaying();
+      _syncMedia();
       _preloadedIndex = -1;
       _preloadUpcoming();
       return;
@@ -447,11 +504,11 @@ class _MusicPageState extends State<MusicPage> {
   void _prev() {
     final e = _engine;
     if (e == null) return;
-    if (_posN.value > 3) { e.seek(0); _posN.value = 0; }
+    if (_posN.value > 3) { e.seek(0); _posN.value = 0; _syncMedia(); }
     else if (_current > 0) { _playIndex(_current - 1); }
     else if (_queue.isNotEmpty) { _playIndex(_queue.length - 1); } // wrap to last
   }
-  void _stop() { _engine?.pause(); AudioBus.instance.release(_busStop); _posN.value = _duration; setState(() => _playing = false); }
+  void _stop() { _engine?.pause(); AudioBus.instance.release(_busStop); _posN.value = _duration; setState(() => _playing = false); _syncMedia(); }
 
   bool _isCurrent(MusicTrack t) => _current >= 0 && _current < _queue.length && _queue[_current].id == t.id;
 
