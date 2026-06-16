@@ -78,7 +78,7 @@ flutter_launcher_icons:
   android: true
   windows:
     generate: true
-    image_path: "../branding/icon_master.png"
+    image_path: "../branding/icon_windows_black.png"
     icon_size: 256
   image_path: "../branding/icon_master.png"
   adaptive_icon_background: "#FFFFFF"
