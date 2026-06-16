@@ -469,7 +469,6 @@ class _VoicePageState extends State<VoicePage> {
         ),
 
         const SizedBox(height: 12),
-        const Divider(),
         const BrandFooter(),
       ],
     );

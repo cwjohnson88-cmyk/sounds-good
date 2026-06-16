@@ -120,7 +120,6 @@ class GuidePage extends StatelessWidget {
           ),
 
           const SizedBox(height: 8),
-          const Divider(),
           const BrandFooter(),
         ],
       ),

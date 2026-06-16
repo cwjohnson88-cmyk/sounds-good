@@ -105,7 +105,6 @@ class _SolfeggioPageState extends State<SolfeggioPage> {
           const SizedBox(height: 16),
           ToneControls(_c),
           const SizedBox(height: 20),
-          const Divider(),
           const BrandFooter(),
         ],
       ),

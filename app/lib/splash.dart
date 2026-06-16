@@ -58,6 +58,12 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
+    // Scale the whole splash to the screen so it fills a big desktop window the
+    // way it fills a phone. Phones stay at the original 280 box (k≈1); desktop
+    // windows scale up. Baseline 280 = the original phone size.
+    final shortest = MediaQuery.sizeOf(context).shortestSide;
+    final box = (shortest * 0.62).clamp(280.0, 520.0);
+    final k = box / 280.0;
     return Scaffold(
       backgroundColor: _bg,
       body: Center(
@@ -69,20 +75,20 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
               mainAxisSize: MainAxisSize.min,
               children: [
                 SizedBox(
-                  width: 280,
-                  height: 280,
+                  width: 280 * k,
+                  height: 280 * k,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
                       // radiating sound ripples
                       CustomPaint(
-                        size: const Size(280, 280),
+                        size: Size(280 * k, 280 * k),
                         painter: _RipplePainter(_ripple.value, _glow.value),
                       ),
                       // soft glow behind the lotus
                       Container(
-                        width: 200,
-                        height: 200,
+                        width: 200 * k,
+                        height: 200 * k,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: RadialGradient(colors: [
@@ -96,37 +102,37 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                         scale: _lotusScale.value * breathe,
                         child: Opacity(
                           opacity: _lotusFade.value.clamp(0.0, 1.0),
-                          child: Image.asset('assets/branding/app_glyph.png', width: 132, height: 132),
+                          child: Image.asset('assets/branding/app_glyph.png', width: 132 * k, height: 132 * k),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: 6 * k),
                 // "Sounds Good" wordmark in brand purple
                 Opacity(
                   opacity: _wordFade.value.clamp(0.0, 1.0),
                   child: Transform.translate(
                     offset: Offset(0, _wordRise.value),
-                    child: const Text('Sounds Good',
+                    child: Text('Sounds Good',
                         style: TextStyle(
                           color: kBrandPurple,
-                          fontSize: 36,
+                          fontSize: 36 * k,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.5,
                         )),
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8 * k),
                 // tagline
                 Opacity(
                   opacity: _tagFade.value.clamp(0.0, 1.0),
                   child: Transform.translate(
                     offset: Offset(0, _tagRise.value),
                     child: Text(tr('Customize your vibe'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white70,
-                          fontSize: 15,
+                          fontSize: 15 * k,
                           letterSpacing: 1.5,
                         )),
                   ),
@@ -152,7 +158,10 @@ class _RipplePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final minR = size.width * 0.20;
+    // Start the innermost ring just OUTSIDE the lotus (the glyph is ~0.47 of this
+    // box wide, i.e. ~0.235 radius) so the first ring clears the mark cleanly
+    // instead of cutting through it. Outer rings stay equidistant out to the edge.
+    final minR = size.width * 0.28;
     final maxR = size.width * 0.50;
     for (var i = 0; i < _rings; i++) {
       final phase = (t + i / _rings) % 1.0;

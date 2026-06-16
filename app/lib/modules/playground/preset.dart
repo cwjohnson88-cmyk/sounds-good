@@ -14,6 +14,8 @@ class SgPreset {
     required this.volume,
     this.spatial = false,
     this.spatialMovement = 0.5,
+    this.space = false,
+    this.spaceAmount = 0.5,
   });
 
   final String name;
@@ -26,6 +28,8 @@ class SgPreset {
   final int volume;
   final bool spatial;
   final double spatialMovement;
+  final bool space;
+  final double spaceAmount;
 
   Map<String, dynamic> toJson() => {
         'name': name,
@@ -38,6 +42,8 @@ class SgPreset {
         'volume': volume,
         'spatial': spatial,
         'spatialMovement': spatialMovement,
+        'space': space,
+        'spaceAmount': spaceAmount,
       };
 
   factory SgPreset.fromJson(Map<String, dynamic> j) => SgPreset(
@@ -51,6 +57,8 @@ class SgPreset {
         volume: j['volume'] as int,
         spatial: j['spatial'] as bool? ?? false,                       // back-compat
         spatialMovement: (j['spatialMovement'] as num?)?.toDouble() ?? 0.5,
+        space: j['space'] as bool? ?? false,
+        spaceAmount: (j['spaceAmount'] as num?)?.toDouble() ?? 0.5,
       );
 }
 

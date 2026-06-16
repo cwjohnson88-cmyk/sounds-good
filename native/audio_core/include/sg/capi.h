@@ -32,6 +32,10 @@ SG_EXPORT void sg_set_volume_level(sg_engine* e, int level);     // 1..11
 SG_EXPORT void sg_set_spatial(sg_engine* e, int on);
 SG_EXPORT void sg_set_spatial_movement(sg_engine* e, float rate);
 
+// "Space" room reverb + width. on = 0/1; amount = 0..1.
+SG_EXPORT void sg_set_space(sg_engine* e, int on);
+SG_EXPORT void sg_set_space_amount(sg_engine* e, float amount);
+
 // Readouts (for the live L / center-beat / R display)
 SG_EXPORT double sg_left_freq(sg_engine* e);
 SG_EXPORT double sg_right_freq(sg_engine* e);

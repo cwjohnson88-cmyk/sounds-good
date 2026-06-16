@@ -72,6 +72,8 @@ class SgAudioEngine {
     _isPlaying = _lib.lookupFunction<_RetIntC, _RetIntD>('sg_is_playing');
     _setSpatial = _lib.lookupFunction<_SetIntC, _SetIntD>('sg_set_spatial');
     _setSpatialMovement = _lib.lookupFunction<_SetFloatC, _SetFloatD>('sg_set_spatial_movement');
+    _setSpace = _lib.lookupFunction<_SetIntC, _SetIntD>('sg_set_space');
+    _setSpaceAmount = _lib.lookupFunction<_SetFloatC, _SetFloatD>('sg_set_space_amount');
     _handle = _create(sampleRate);
   }
 
@@ -93,6 +95,8 @@ class SgAudioEngine {
   late final _RetIntD _isPlaying;
   late final _SetIntD _setSpatial;
   late final _SetFloatD _setSpatialMovement;
+  late final _SetIntD _setSpace;
+  late final _SetFloatD _setSpaceAmount;
   late final ffi.Pointer<ffi.Void> _handle;
   bool _disposed = false;
 
@@ -112,9 +116,13 @@ class SgAudioEngine {
   void stop() => _stop(_handle);
   bool get isPlaying => _isPlaying(_handle) == 1;
 
-  /// Spatial / "8D" layer (headphones): toggle and orbit speed (0..1).
+  /// Orbital sound layer (headphones): toggle and orbit speed (0..1).
   set spatial(bool on) => _setSpatial(_handle, on ? 1 : 0);
   set spatialMovement(double rate) => _setSpatialMovement(_handle, rate);
+
+  /// "Space" room reverb + width (same effect as My Music's Space control).
+  set space(bool on) => _setSpace(_handle, on ? 1 : 0);
+  set spaceAmount(double amount) => _setSpaceAmount(_handle, amount);
 
   /// Renders [frames] stereo samples. Returns interleaved-by-channel pair (L, R).
   (Float32List, Float32List) renderToFloat32(int frames) {

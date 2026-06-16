@@ -57,7 +57,7 @@ class _Layer {
   double azDeg = 0; // 0 = front, +90 right, ±180 behind, -90 left
   double elDeg = 0; // +90 above, -90 below
   double dist = 1.0; // 1 = reference; <1 nearer, >1 farther
-  bool orbit = false; // auto-circle around the head ("8D")
+  bool orbit = false; // auto-circle around the head (orbital sound)
   double orbitSpeed = 0.1; // revolutions per second
   // Timeline (shared playhead). stopSec 0 = plays until you stop.
   double startSec = 0, fadeInSec = 0, fadeOutSec = 0, stopSec = 0;
@@ -899,7 +899,6 @@ class _ComposerPageState extends State<ComposerPage> {
         ),
 
         const SizedBox(height: 12),
-        const Divider(),
         const BrandFooter(),
       ],
     );

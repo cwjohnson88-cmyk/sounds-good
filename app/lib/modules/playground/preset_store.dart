@@ -26,4 +26,23 @@ class PresetStore {
     await prefs.setString(
         _key, jsonEncode(presets.map((p) => p.toJson()).toList()));
   }
+
+  // ---- last-used state (so the Playground reopens exactly as you left it) ----
+  static const _lastKey = 'sg_playground_last_v1';
+
+  Future<void> saveLast(SgPreset p) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_lastKey, jsonEncode(p.toJson()));
+  }
+
+  Future<SgPreset?> loadLast() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_lastKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return SgPreset.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
 }

@@ -42,6 +42,8 @@ void sg_set_channel_gains(sg_engine* e, float l, float r) { if (!e) return; SG_L
 void sg_set_volume_level(sg_engine* e, int level)         { if (!e) return; SG_LOCK(e); e->out.core().setVolumeLevel(level); }
 void sg_set_spatial(sg_engine* e, int on)                 { if (!e) return; SG_LOCK(e); e->out.core().setSpatialEnabled(on != 0); }
 void sg_set_spatial_movement(sg_engine* e, float rate)    { if (!e) return; SG_LOCK(e); e->out.core().setSpatialMovement(rate); }
+void sg_set_space(sg_engine* e, int on)                   { if (!e) return; SG_LOCK(e); e->out.core().setSpaceEnabled(on != 0); }
+void sg_set_space_amount(sg_engine* e, float amount)      { if (!e) return; SG_LOCK(e); e->out.core().setSpaceAmount(amount); }
 
 double sg_left_freq(sg_engine* e)  { if (!e) return 0.0; SG_LOCK(e); return e->out.core().leftFreq(); }
 double sg_right_freq(sg_engine* e) { if (!e) return 0.0; SG_LOCK(e); return e->out.core().rightFreq(); }

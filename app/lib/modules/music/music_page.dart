@@ -108,6 +108,7 @@ class _MusicPageState extends State<MusicPage> {
     try { _engine = SgMusicEngine(); } catch (e) { _loadError = '$e'; }
     _store.load().then((t) {
       if (mounted) setState(() => _library = t);
+      _resolveDesktopArtIfNeeded(); // back-fill cover art for already-imported tracks
       // Reconnect the transport to whatever the (singleton) engine is already
       // playing — e.g. after the Android UI was recreated mid-song.
       _restoreNowPlaying();
@@ -117,7 +118,7 @@ class _MusicPageState extends State<MusicPage> {
     });
     _plStore.load().then((p) { if (mounted) setState(() => _playlists = p); });
     _mixStore.load().then((p) { if (mounted) setState(() => _mixPresets = p); });
-    // Restore the last-used mix (tuning / EQ / space / 8D / tone bed) so the
+    // Restore the last-used mix (tuning / EQ / space / orbital sound / tone bed) so the
     // player reopens exactly as the user left it — no need to re-dial it in.
     _mixStore.loadLast().then((m) {
       if (m == null || !mounted) return;
@@ -521,10 +522,12 @@ class _MusicPageState extends State<MusicPage> {
   Future<void> _addPaths(List<(String, String)> items) async {
     final have = {for (final t in _library) t.path};
     final added = <MusicTrack>[];
+    final artDir = await musicArtDir(); // cache extracted cover art here
     var i = 0;
     for (final (path, name) in items) {
       if (have.contains(path)) continue;
-      added.add(readTrackMetadata('${DateTime.now().microsecondsSinceEpoch}_${i++}_${name.hashCode}', path, name));
+      final id = '${DateTime.now().microsecondsSinceEpoch}_${i++}_${name.hashCode}';
+      added.add(await readTrackWithArt(id, path, name, artDir)); // tags + embedded cover art
     }
     if (added.isEmpty) return;
     setState(() => _library = [..._library, ...added]);
@@ -533,6 +536,26 @@ class _MusicPageState extends State<MusicPage> {
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('${added.length} ${tr(added.length == 1 ? 'track added' : 'tracks added')}')));
     }
+  }
+
+  // Desktop only: fill in cover art for tracks that don't have it yet (e.g.
+  // imported before art support, or where art lives in a folder.jpg). Runs once
+  // in the background after load; updates + persists the library when art is found.
+  Future<void> _resolveDesktopArtIfNeeded() async {
+    if (MediaStoreService.supported) return; // Android uses MediaStore art
+    final pending = _library.where((t) => t.artPath == null && t.path.isNotEmpty).toList();
+    if (pending.isEmpty) return;
+    final artDir = await musicArtDir();
+    final resolved = <String, String>{}; // track id -> art path
+    for (final t in pending) {
+      final ap = await resolveArtForTrack(t, artDir);
+      if (ap != null) resolved[t.id] = ap;
+    }
+    if (resolved.isEmpty || !mounted) return;
+    setState(() => _library = [
+          for (final t in _library) resolved.containsKey(t.id) ? t.copyWith(artPath: resolved[t.id]) : t,
+        ]);
+    await _store.save(_library);
   }
 
   Future<void> _deleteTrackById(String id) async {
@@ -674,11 +697,11 @@ class _MusicPageState extends State<MusicPage> {
     _markMixDirty();
   }
 
-  // ---- saved MIX presets (whole effects page: tuning + EQ + space + bed + 8D) ----
+  // ---- saved MIX presets (whole effects page: tuning + EQ + space + bed + orbital sound) ----
   Future<void> _saveMixPreset() async {
     final name = _eqNameController.text.trim();
     if (name.isEmpty) return;
-    final preset = _currentMix(name); // captures tuning/EQ/space/bed/8D + volume
+    final preset = _currentMix(name); // captures tuning/EQ/space/bed/orbital sound + volume
     setState(() {
       _mixPresets = [..._mixPresets, preset];
       _eqNameController.clear();
@@ -697,7 +720,7 @@ class _MusicPageState extends State<MusicPage> {
       if (p.volume != null) _volume = p.volume!; // restore saved volume (older presets: leave as-is)
       _activeEq = key;
     });
-    _pushFx(); // push tuning/eq/space/bed/8D + volume to the engine in one go
+    _pushFx(); // push tuning/eq/space/bed/orbital sound + volume to the engine in one go
     _markMixDirty();
     _preloadedIndex = -1; _preloadUpcoming(); // tuning may have changed -> refresh gapless preload
   }
@@ -735,6 +758,22 @@ class _MusicPageState extends State<MusicPage> {
             ]),
           ),
           const SizedBox(height: 12),
+          // Desktop has no device auto-scan, so make importing reachable from any
+          // tab (not just the Songs tab). Hidden on Android (MediaStore handles it).
+          if (!MediaStoreService.supported) ...[
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(
+                  onPressed: _import,
+                  icon: const Icon(Icons.note_add_outlined, size: 18),
+                  label: Text(tr('Import files')))),
+              const SizedBox(width: 8),
+              Expanded(child: OutlinedButton.icon(
+                  onPressed: _importFolder,
+                  icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                  label: Text(tr('Import folder')))),
+            ]),
+            const SizedBox(height: 12),
+          ],
           if (_view == 0) ..._libraryView()
           else if (_view == 4) ..._playlistsView()
           else ..._groupedView(_view),
@@ -755,7 +794,6 @@ class _MusicPageState extends State<MusicPage> {
         isFull ? _effectsPanel() : _lockedMix(context),
 
         const SizedBox(height: 12),
-        const Divider(),
         const BrandFooter(),
       ],
     );
@@ -891,6 +929,14 @@ class _MusicPageState extends State<MusicPage> {
           decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(radius)),
           child: Icon(fallbackIcon, color: Colors.white24, size: size * 0.42),
         );
+    // Imported (desktop) tracks carry their own extracted cover-art file.
+    if (t.artPath != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.file(File(t.artPath!), width: size, height: size, fit: BoxFit.cover,
+            gaplessPlayback: true, errorBuilder: (c, e, s) => fallback()),
+      );
+    }
     if (!MediaStoreService.supported || !t.isMediaStore) return fallback();
     if (MediaStoreService.artResolved(t)) {
       final p = MediaStoreService.artPathSync(t);
@@ -1084,6 +1130,7 @@ class _MusicPageState extends State<MusicPage> {
   // art is already resolved as present; otherwise the first (which lazily loads).
   MusicTrack _artistArtTrack(List<MusicTrack> tracks) {
     for (final t in tracks) {
+      if (t.artPath != null) return t; // imported (desktop) art
       if (MediaStoreService.artResolved(t) && MediaStoreService.artPathSync(t) != null) return t;
     }
     return tracks.first;
@@ -1196,7 +1243,7 @@ class _MusicPageState extends State<MusicPage> {
             if (_spatial)
               Slider(value: _spatialMove, min: 0, max: 1,
                   onChanged: (v) { setState(() => _spatialMove = v); _engine?.spatialMovement = v; _markMixDirty(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('8D · sound moves around you (headphones)')),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Orbital sound')),
                 subtitle: Text(tr('Slowly orbits the music around your head.')),
                 value: _eightD, activeThumbColor: _accent,
                 onChanged: (v) { setState(() => _eightD = v); _engine?.setEightD(v, _eightDRate); _markMixDirty(); }),
@@ -1237,7 +1284,7 @@ class _MusicPageState extends State<MusicPage> {
               FilledButton.tonal(onPressed: _saveMixPreset, child: Text(tr('Save'))),
             ]),
             Padding(padding: const EdgeInsets.only(top: 6),
-              child: Text(tr('Saves tuning, EQ, space, 8D and tone bed together.'),
+              child: Text(tr('Saves tuning, EQ, space, orbital sound and tone bed together.'),
                   style: const TextStyle(fontSize: 11, color: Colors.white54))),
           ],
         ),

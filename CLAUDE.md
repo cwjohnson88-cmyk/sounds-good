@@ -1126,6 +1126,48 @@ at 432):
   default view is now Playlists (_view=4). The integer→view mapping (0=Songs 1=Albums 2=Artists 3=Genres
   4=Playlists) is unchanged — only the chip display order and default differ — so all mode-keyed body
   logic stays correct.
+- SPLASH TWEAKS (2026-06-15): (1) Innermost ripple ring now starts just OUTSIDE the lotus —
+  _RipplePainter minR 0.20→0.28 of box width (glyph is ~0.235 radius), so the first ring no longer cuts
+  through the mark; outer rings unchanged (equidistant to 0.50). Both platforms. (2) DESKTOP splash made
+  much bigger: splash.dart build() now scales every dimension by k = clamp(shortestSide*0.62, 280, 520)/280
+  so it fills a large window like it fills a phone. Phone stays at the original 280 (k≈1, unchanged);
+  desktop windows scale up (~1.6–1.9×). All sizes (box/glow/lotus/wordmark/tagline/spacings) multiplied by k.
+- PLAYGROUND PRESET MODEL REWORK (2026-06-15): clarified the model — STARTING POINTS (curated chips) =
+  Hz/band only; SAVED presets = SOUND settings only (volume/spatial/space/waveform/channels), NOT the Hz.
+  The two are orthogonal and tracked by TWO independent highlight vars: _activeBand (curated) and _activeMix
+  (saved). (1) Band label at top is bandFor(_beat) and updates when a starting point is tapped (band-only
+  load sets _beat). (2) Highlight persistence: _apply({band}) clears only the relevant tracker — sound
+  changes (volume/spatial/space → _apply()) keep the starting point highlighted; only carrier/beat sliders
+  (_apply(band:true)) clear the band highlight. So tapping a starting point stays highlighted through
+  volume/effect tweaks. (3) _saveCurrent stores a preset but _loadPreset(band:false) applies SOUND fields
+  only (ignores carrier/beat) — so recalling a saved preset never changes the band you're on. Launch-restore
+  re-highlights the matching starting point if the restored Hz matches a curated band.
+- PLAYGROUND POLISH (2026-06-15): (1) Removed the "Orbital sound (headphones)" section label under the
+  volume — Spatial mode + Space·room&width now show cleanly with no header. (2) Playground now PERSISTS the
+  full last-used state (PresetStore.saveLast/loadLast, key sg_playground_last_v1) — saved debounced (500ms
+  Timer) from _apply()/_loadPreset() and restored in initState via _pushAll (no autoplay), so it reopens
+  exactly as left and stays until changed/saved. (3) Curated band chips (Delta/Alpha/…) now load BAND-ONLY
+  (_loadPreset(.., band:true) → sets carrier+beat only, keeps the user's volume/spatial/space/waveform/
+  channels) so switching bands no longer wipes the user's space/volume. Saved USER presets still restore
+  the full snapshot. SgPreset already captures space/spaceAmount (added with the Space feature).
+- PLAYGROUND "SPACE" ADDED (2026-06-15): added the Space (room reverb + width) control to Frequency
+  Playground, underneath Spatial mode (an ADDITION — orbit/Spatial mode kept). AudioCore gained a Reverb
+  member + setSpaceEnabled/setSpaceAmount (mirrors FilePlayer's Space: mid/side widen + reverb.processAdd
+  at amt*0.55, applied in render() after the spatializer, before master+limiter). New capi sg_set_space /
+  sg_set_space_amount; FFI sg_audio_ffi space/spaceAmount setters; SgPreset gained space/spaceAmount
+  (back-compat). UI: SwitchListTile 'Space · room & width' + amount slider. Reverb.cpp already in both
+  CMake builds (host + android) alongside AudioCore, so no build-graph change. New l10n string 'Opens the
+  sound up with a sense of room.' added to es/ru/th.
+- "8D" TERM DROPPED (2026-06-15): the brand term "8D" is no longer used anywhere user- or
+  advertising-facing. UI labels renamed to "Orbital sound" — My Music switch ('8D · sound moves around
+  you (headphones)' → 'Orbital sound'), Playground section ('Spatial · "8D" (headphones)' → 'Orbital sound
+  (headphones)'), and the saved-mix subtitle ('...space, 8D and tone bed...' → '...space, orbital sound and
+  tone bed...'). l10n keys+values updated in es/ru/th ("Sonido orbital" / "Орбитальный звук" /
+  "เสียงหมุนรอบทิศ"). Marketing/social scrubbed: removed the #8daudio hashtag + "8d audio" SEO keyword from
+  generate_social_calendar.py and all social_ready/*. IMPORTANT: this was a WORDING-ONLY change — NO
+  functional/structural changes (the orbit effect, Space/room controls, etc. all work exactly as before).
+  Internal code identifiers (eightD_, setEightD, sg_music_set_eightd) were intentionally LEFT AS-IS to avoid
+  structural churn — they're not user-visible. ("Spatial mode" label in Playground also left as-is.)
 - VOLUME IN MIX PRESETS (2026-06-15): MixPreset gained `int? volume` (nullable — older presets without it
   leave volume unchanged). _currentMix captures _volume; _saveMixPreset now reuses _currentMix(name);
   _applyMixPreset restores p.volume (when non-null) then _pushFx() pushes it; the VolumeBar onChanged marks

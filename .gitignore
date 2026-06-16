@@ -65,3 +65,7 @@ cmake_install.cmake
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Python cache
+**/__pycache__/
+*.pyc

@@ -101,7 +101,6 @@ class _ChakraPageState extends State<ChakraPage> {
           const SizedBox(height: 16),
           ToneControls(_c),
           const SizedBox(height: 20),
-          const Divider(),
           const BrandFooter(),
         ],
       ),

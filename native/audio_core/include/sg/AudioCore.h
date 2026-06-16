@@ -5,6 +5,8 @@
 #pragma once
 #include "sg/Generators.h"
 #include "sg/Spatializer.h"
+#include "sg/Reverb.h"
+#include <vector>
 
 namespace sg {
 
@@ -31,6 +33,11 @@ public:
     void setSpatialEnabled(bool on) { spatial_.setEnabled(on); }
     void setSpatialMovement(float r) { spatial_.setMovement(r); }
 
+    // "Space" — room reverb + gentle stereo width (same effect as My Music's
+    // Space control). Independent of the orbit layer above.
+    void setSpaceEnabled(bool on) { spaceOn_ = on; if (!on) reverb_.reset(); }
+    void setSpaceAmount(float a)  { spaceAmt_ = a < 0 ? 0 : (a > 1 ? 1 : a); }
+
     Mode   mode() const      { return mode_; }
     double leftFreq() const  { return binaural_.leftFreq(); }
     double rightFreq() const { return binaural_.rightFreq(); }
@@ -44,6 +51,10 @@ private:
     BinauralGenerator   binaural_;
     IsochronicGenerator iso_;
     Spatializer         spatial_;
+    Reverb              reverb_;          // "Space" room reverb
+    bool                spaceOn_  = false;
+    float               spaceAmt_ = 0.5f; // 0..1
+    std::vector<float>  spaceMono_;       // scratch for the reverb send
     SoftLimiter         limiter_;
     SmoothedValue       masterGain_; // smoothed volume + start/stop fade
     Mode   mode_         = Mode::Binaural;

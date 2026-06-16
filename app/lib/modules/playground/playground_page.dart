@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../audio/sg_audio_ffi.dart';
 import '../../audio/audio_bus.dart';
@@ -43,9 +44,15 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
   int _volume = 7;
   bool _spatial = false;
   double _spatialMovement = 0.5;
+  bool _space = false;
+  double _spaceAmount = 0.5;
   bool _playing = false;
   List<SgPreset> _userPresets = [];
-  String? _activePreset; // key of the applied preset, e.g. 'c:Alpha · calm focus' / 'u:0'
+  // The selected STARTING POINT (curated band, sets Hz only) and the selected
+  // saved SOUND preset (volume/spatial/space) are tracked separately so each can
+  // stay highlighted independently of the other.
+  String? _activeBand; // e.g. 'c:Alpha · calm focus'
+  String? _activeMix;  // e.g. 'u:0'
 
   @override
   void initState() {
@@ -57,6 +64,24 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
       _loadError = '$err';
     }
     _store.load().then((p) => setState(() => _userPresets = p));
+    // Reopen with the last-used settings (everything: band, volume, spatial, space).
+    _store.loadLast().then((p) {
+      if (p == null || !mounted) return;
+      setState(() {
+        _carrier = p.carrier; _beat = p.beat; _waveform = p.waveform;
+        _volL = p.volL; _volR = p.volR; _volume = p.volume;
+        _spatial = p.spatial; _spatialMovement = p.spatialMovement;
+        _space = p.space; _spaceAmount = p.spaceAmount;
+        // Re-highlight the matching starting point, if the restored Hz is one.
+        for (final c in kCuratedPresets) {
+          if ((c.carrier - p.carrier).abs() < 0.01 && (c.beat - p.beat).abs() < 0.01) {
+            _activeBand = 'c:${c.name}';
+            break;
+          }
+        }
+      });
+      _pushAll(); // apply to the engine (does not start playback)
+    });
     Entitlements.instance.addListener(_onEnt);
     LocaleController.instance.addListener(_onEnt);
   }
@@ -67,6 +92,7 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
   void dispose() {
     Entitlements.instance.removeListener(_onEnt);
     LocaleController.instance.removeListener(_onEnt);
+    _saveDebounce?.cancel();
     _nameController.dispose();
     _engine?.dispose();
     super.dispose();
@@ -83,12 +109,36 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
       ..volumeLevel = _volume
       ..setChannelGains(_volL, _volR)
       ..spatial = _spatial
-      ..spatialMovement = _spatialMovement;
+      ..spatialMovement = _spatialMovement
+      ..space = _space
+      ..spaceAmount = _spaceAmount;
   }
 
-  void _apply() {
+  // band=true → a manual Hz change (carrier/beat), which no longer matches the
+  // selected starting point. band=false → a sound change (volume/spatial/space/…),
+  // which no longer matches a saved sound preset but KEEPS the starting point
+  // highlighted (that's what the user wants).
+  void _apply({bool band = false}) {
     _pushAll();
-    setState(() => _activePreset = null); // manual change no longer matches a preset
+    _saveLast();
+    setState(() {
+      if (band) { _activeBand = null; } else { _activeMix = null; }
+    });
+  }
+
+  // Persist the FULL current state (debounced) so the Playground reopens exactly
+  // as the user left it, and stays put until they change/save something new.
+  Timer? _saveDebounce;
+  void _saveLast() {
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 500), () {
+      _store.saveLast(SgPreset(
+        name: '_last', mode: _mode, carrier: _carrier, beat: _beat, waveform: _waveform,
+        volL: _volL, volR: _volR, volume: _volume,
+        spatial: _spatial, spatialMovement: _spatialMovement,
+        space: _space, spaceAmount: _spaceAmount,
+      ));
+    });
   }
 
   late final VoidCallback _busStop = _stopForBus;
@@ -107,34 +157,49 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
     setState(() => _playing = e.isPlaying);
   }
 
-  void _loadPreset(SgPreset p, String key) {
+  void _loadPreset(SgPreset p, String key, {bool band = false}) {
     setState(() {
-      // mode is always binaural now (the steady-tone option was removed)
-      _carrier = p.carrier;
-      _beat = p.beat;
-      _waveform = p.waveform;
-      _volL = p.volL;
-      _volR = p.volR;
-      _volume = p.volume;
-      _spatial = p.spatial;
-      _spatialMovement = p.spatialMovement;
-      _activePreset = key;
+      if (band) {
+        // Starting point (Delta/Alpha/…): change ONLY the frequency band; keep the
+        // user's volume, spatial, space, waveform and channel levels as they are.
+        _carrier = p.carrier;
+        _beat = p.beat;
+        _activeBand = key; // stays highlighted; sound changes won't clear it
+      } else {
+        // Saved SOUND preset: apply volume/spatial/space (NOT the Hz/band), so it
+        // layers onto whatever starting point is currently playing.
+        _waveform = p.waveform;
+        _volL = p.volL;
+        _volR = p.volR;
+        _volume = p.volume;
+        _spatial = p.spatial;
+        _spatialMovement = p.spatialMovement;
+        _space = p.space;
+        _spaceAmount = p.spaceAmount;
+        _activeMix = key;
+      }
     });
     _pushAll();
+    _saveLast();
   }
 
   Future<void> _saveCurrent() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
+    // A saved preset captures the SOUND settings only (volume/spatial/space/…),
+    // not the Hz/starting point. carrier/beat are stored for completeness but are
+    // ignored when the preset is recalled (see _loadPreset), so loading it never
+    // changes the band you're on.
     final preset = SgPreset(
       name: name, mode: _mode, carrier: _carrier, beat: _beat,
       waveform: _waveform, volL: _volL, volR: _volR, volume: _volume,
       spatial: _spatial, spatialMovement: _spatialMovement,
+      space: _space, spaceAmount: _spaceAmount,
     );
     setState(() {
       _userPresets = [..._userPresets, preset];
       _nameController.clear();
-      _activePreset = 'u:${_userPresets.length - 1}'; // the just-saved preset is now active
+      _activeMix = 'u:${_userPresets.length - 1}'; // the just-saved preset is now active
     });
     await _store.save(_userPresets);
   }
@@ -142,7 +207,7 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
   Future<void> _deletePreset(int index) async {
     setState(() {
       _userPresets = [..._userPresets]..removeAt(index);
-      _activePreset = null; // indices shifted; clear the highlight
+      _activeMix = null; // indices shifted; clear the highlight
     });
     await _store.save(_userPresets);
   }
@@ -208,8 +273,8 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
               for (final p in kCuratedPresets)
                 ChoiceChip(
                   label: Text(tr(p.name)),
-                  selected: _activePreset == 'c:${p.name}',
-                  onSelected: (_) => _loadPreset(p, 'c:${p.name}'),
+                  selected: _activeBand == 'c:${p.name}',
+                  onSelected: (_) => _loadPreset(p, 'c:${p.name}', band: true),
                 ),
             ],
           ),
@@ -220,12 +285,12 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _Slider(
                 label: tr('Carrier frequency'), value: _carrier, min: 40, max: 600, suffix: 'Hz',
-                onChanged: (v) { _carrier = v; _apply(); },
+                onChanged: (v) { _carrier = v; _apply(band: true); },
               ),
               _Slider(
                 label: tr('Beat rate (L/R difference)'),
                 value: _beat, min: 0.5, max: 45, suffix: 'Hz',
-                onChanged: (v) { _beat = v; _apply(); },
+                onChanged: (v) { _beat = v; _apply(band: true); },
               ),
               _Slider(label: tr('Left level'), value: _volL * 100, min: 0, max: 100, suffix: '',
                   onChanged: (v) { _volL = v / 100; _apply(); }),
@@ -239,7 +304,6 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
           Gated(
             locked: !isFull,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _SectionLabel(tr('Spatial · "8D" (headphones)')),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(tr('Spatial mode')),
@@ -254,6 +318,20 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
                 _Slider(label: tr('Movement (orbit speed)'), value: _spatialMovement * 100,
                     min: 0, max: 100, suffix: '',
                     onChanged: (v) { _spatialMovement = v / 100; _apply(); }),
+
+              // Space — room reverb + width (same effect as My Music's Space).
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Space · room & width')),
+                subtitle: Text(tr('Opens the sound up with a sense of room.')),
+                value: _space,
+                activeThumbColor: _accent,
+                onChanged: (v) { _space = v; _apply(); },
+              ),
+              if (_space)
+                _Slider(label: tr('Space · room & width'), value: _spaceAmount * 100,
+                    min: 0, max: 100, suffix: '',
+                    onChanged: (v) { _spaceAmount = v / 100; _apply(); }),
 
               const SizedBox(height: 16),
               _SectionLabel(tr('Save current as a preset')),
@@ -285,7 +363,7 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
                     for (int i = 0; i < _userPresets.length; i++)
                       InputChip(
                         label: Text(_userPresets[i].name),
-                        selected: _activePreset == 'u:$i',
+                        selected: _activeMix == 'u:$i',
                         onPressed: () => _loadPreset(_userPresets[i], 'u:$i'),
                         onDeleted: () => _deletePreset(i),
                       ),
@@ -300,7 +378,6 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
-          const Divider(),
           const BrandFooter(),
         ],
     );

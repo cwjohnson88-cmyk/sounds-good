@@ -356,7 +356,6 @@ class _DriftPageState extends State<DriftPage> {
           ),
 
         const SizedBox(height: 20),
-        const Divider(),
         const BrandFooter(),
       ],
     );

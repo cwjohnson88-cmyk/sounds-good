@@ -35,7 +35,7 @@ const List<EqPreset> kBuiltInEqPresets = [
 
 /// A full saved "mix" — the whole My Music effects page in one preset:
 /// reference tuning, the 6-band EQ, Space (room/width), the binaural tone bed,
-/// and the 8D orbit. Migration-safe: missing fields fall back to neutral.
+/// and the orbital sound effect. Migration-safe: missing fields fall back to neutral.
 class MixPreset {
   const MixPreset({
     required this.name,
