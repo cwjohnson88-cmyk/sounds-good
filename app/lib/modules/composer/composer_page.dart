@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../audio/sg_scene_ffi.dart';
+import '../../audio/sg_voice_ffi.dart';
 import '../../audio/audio_bus.dart';
+import '../voice/voice_take.dart' show saveVoiceWav;
 import '../../entitlements.dart';
 import '../../upgrade.dart';
 import '../../l10n/l10n.dart';
@@ -72,6 +76,7 @@ class ComposerPage extends StatefulWidget {
 
 class _ComposerPageState extends State<ComposerPage> {
   SgSceneEngine? _engine;
+  SgVoiceEngine? _voice; // mic capture for the in-composer voice recorder
   String? _loadError;
   final List<_Layer> _layers = [];
   bool _playing = false;
@@ -95,6 +100,7 @@ class _ComposerPageState extends State<ComposerPage> {
   void initState() {
     super.initState();
     try { _engine = SgSceneEngine(); } catch (e) { _loadError = '$e'; }
+    try { _voice = SgVoiceEngine(); } catch (_) {/* recording just won't be available */}
     // ~20 fps tick that advances any auto-orbiting sounds around the head.
     _orbitTimer = Timer.periodic(const Duration(milliseconds: 50), (_) => _tickOrbit());
     _sceneStore.load().then((s) { if (mounted) setState(() => _scenes = s); });
@@ -115,8 +121,19 @@ class _ComposerPageState extends State<ComposerPage> {
         moved = true;
       }
     }
-    // Follow the shared playhead while playing (unless the user is scrubbing).
-    if (_playing && _engine != null && !_scrubbing) { _pos = _engine!.positionSec; moved = true; }
+    // Follow the shared playhead while playing (unless the user is scrubbing), and
+    // STOP at the end of the track instead of running on past the set length.
+    if (_playing && _engine != null && !_scrubbing) {
+      _pos = _engine!.positionSec;
+      if (_pos >= _sessionLen) {
+        _engine!.stop();
+        _engine!.seekSec(0);
+        AudioBus.instance.release(_busStop);
+        _pos = 0;
+        _playing = false;
+      }
+      moved = true;
+    }
     if (moved) setState(() {}); // animate the dots on the stage
   }
 
@@ -261,6 +278,7 @@ class _ComposerPageState extends State<ComposerPage> {
     LocaleController.instance.removeListener(_onEnt);
     _orbitTimer?.cancel();
     _engine?.dispose();
+    _voice?.dispose();
     super.dispose();
   }
 
@@ -387,7 +405,11 @@ class _ComposerPageState extends State<ComposerPage> {
     if (e == null) return;
     await runExportFlow(context,
         defaultName: 'My meditation',
-        export: (path, secs, br) => e.exportMp3(path, secs, bitrateKbps: br));
+        // Length is already set on the timeline — render exactly that, no length picker.
+        fixedSeconds: _sessionLen,
+        sheetTitle: tr('Save your track'),
+        sheetSubtitle: tr('Renders your track to an MP3 you can keep, share, or sell.'),
+        export: (path, secs, br) => e.exportMp3Async(path, secs, bitrateKbps: br));
     if (mounted) setState(() => _playing = false); // export stops playback
   }
 
@@ -548,7 +570,7 @@ class _ComposerPageState extends State<ComposerPage> {
       StatefulBuilder(builder: (ctx, setSheet) => SafeArea(child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text(tr('Instruments'), style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(tr('Tap to add to your mix. Remove ones you don’t want, or add your own.'))),
+              subtitle: Text(tr('Tap to add to your track. Remove ones you don’t want, or add your own.'))),
           for (final p in _palette)
             ListTile(
               leading: Icon(p.icon, color: _accent),
@@ -728,6 +750,92 @@ class _ComposerPageState extends State<ComposerPage> {
     _add(id, f.name, Icons.audiotrack, 0.6, kind: 'file', params: {'path': f.path});
   }
 
+  Future<bool> _ensureMic() async {
+    if (Platform.isAndroid || Platform.isIOS) {
+      return (await Permission.microphone.request()).isGranted;
+    }
+    return true; // desktop relies on the OS mic setting
+  }
+
+  // Record your voice right inside the composer; on stop it's added as a normal
+  // layer (with the same timing / fade / volume / loop / 3D dropdown as the rest).
+  void _recordVoiceSheet() {
+    final v = _voice;
+    if (v == null) return;
+    bool rec = false;
+    bool hasTake = false;
+    double secs = 0;
+    Timer? recT;
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetCtx) => StatefulBuilder(builder: (sheetCtx, setSheet) {
+        final messenger = ScaffoldMessenger.of(sheetCtx);
+        Future<void> toggle() async {
+          if (rec) {
+            v.stopRecord();
+            recT?.cancel();
+            setSheet(() { rec = false; secs = v.recordedSeconds; hasTake = v.takeFrames > 0; });
+            return;
+          }
+          AudioBus.instance.stopActive(); // silence playback before recording
+          if (!await _ensureMic()) {
+            messenger.showSnackBar(SnackBar(content: Text(tr('Microphone permission is needed to record.'))));
+            return;
+          }
+          if (!v.startRecord()) {
+            messenger.showSnackBar(SnackBar(content: Text(tr('Could not open the microphone.'))));
+            return;
+          }
+          setSheet(() { rec = true; hasTake = false; secs = 0; });
+          recT = Timer.periodic(const Duration(milliseconds: 200), (_) => setSheet(() => secs = v.recordedSeconds));
+        }
+        Future<void> addLayer() async {
+          final nav = Navigator.of(sheetCtx);
+          final samples = v.copyTake();
+          if (samples.isEmpty) return;
+          final path = await saveVoiceWav(samples, 48000);
+          final id = _engine?.addFile(path, true, 0.85) ?? 0;
+          if (id <= 0) {
+            messenger.showSnackBar(SnackBar(content: Text(tr("Couldn't read that file."))));
+            return;
+          }
+          nav.pop();
+          _add(id, tr('Voice'), Icons.mic_none, 0.85, kind: 'file', params: {'path': path});
+        }
+        return SafeArea(top: false, child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(contentPadding: EdgeInsets.zero,
+                title: Text(tr('Record voice'), style: const TextStyle(fontWeight: FontWeight.bold))),
+            const SizedBox(height: 8),
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: toggle,
+              icon: Icon(rec ? Icons.stop : Icons.mic),
+              label: Text(rec ? '${tr('Recording…')}  ${secs.toStringAsFixed(1)}s' : tr('Tap to record')),
+              style: FilledButton.styleFrom(
+                backgroundColor: rec ? Colors.redAccent.shade200 : _accent,
+                foregroundColor: const Color(0xFF0B0D18),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            )),
+            const SizedBox(height: 12),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+              onPressed: (hasTake && !rec) ? addLayer : null,
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(tr('Add to track')),
+            )),
+          ]),
+        ));
+      }),
+    ).whenComplete(() {
+      // Safety: if the sheet is dismissed mid-record, stop the mic + timer.
+      recT?.cancel();
+      if (rec) { v.stopRecord(); }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!isFull) {
@@ -746,7 +854,7 @@ class _ComposerPageState extends State<ComposerPage> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text(tr('Layer instruments, tones, ambience, and your own audio into a meditation mix.'),
+        Text(tr('Layer instruments, tones, ambience, and your own audio into a meditation track.'),
             style: TextStyle(color: Colors.white70)),
         const SizedBox(height: 12),
         SizedBox(
@@ -764,6 +872,7 @@ class _ComposerPageState extends State<ComposerPage> {
           OutlinedButton.icon(onPressed: _addBinauralSheet, icon: const Icon(Icons.graphic_eq, size: 18), label: Text(tr('Binaural'))),
           OutlinedButton.icon(onPressed: _addAmbienceSheet, icon: const Icon(Icons.waves, size: 18), label: Text(tr('Ambience'))),
           OutlinedButton.icon(onPressed: _addFile, icon: const Icon(Icons.audiotrack, size: 18), label: Text(tr('Audio file'))),
+          OutlinedButton.icon(onPressed: _recordVoiceSheet, icon: const Icon(Icons.mic_none, size: 18), label: Text(tr('Voice'))),
         ]),
         const SizedBox(height: 8),
         Row(children: [
@@ -880,7 +989,7 @@ class _ComposerPageState extends State<ComposerPage> {
           child: FilledButton.icon(
             onPressed: _layers.isEmpty ? null : _togglePlay,
             icon: Icon(_playing ? Icons.stop_rounded : Icons.play_arrow_rounded),
-            label: Text(_playing ? tr('Stop') : tr('Play mix')),
+            label: Text(_playing ? tr('Stop') : tr('Play track')),
             style: FilledButton.styleFrom(
               backgroundColor: _playing ? Colors.redAccent.shade200 : _accent,
               foregroundColor: const Color(0xFF0B0D18),
@@ -895,7 +1004,7 @@ class _ComposerPageState extends State<ComposerPage> {
         OutlinedButton.icon(
           onPressed: _layers.isEmpty ? null : _export,
           icon: const Icon(Icons.download, size: 18),
-          label: Text(tr('Save mix to phone (MP3)')),
+          label: Text(tr('Save track to phone (MP3)')),
         ),
 
         const SizedBox(height: 12),

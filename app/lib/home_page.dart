@@ -11,7 +11,6 @@ import 'modules/guide/guide_page.dart';
 import 'modules/solfeggio/solfeggio_page.dart';
 import 'modules/chakra/chakra_page.dart';
 import 'modules/drift/drift_page.dart';
-import 'modules/voice/voice_page.dart';
 import 'modules/composer/composer_page.dart';
 
 /// App shell with a navigation drawer. Pages live in an IndexedStack so each
@@ -63,7 +62,6 @@ class _HomePageState extends State<HomePage> {
     'Solfeggio Tones',
     'Chakra Tones',
     'Sleep · Drift',
-    'Voice',
     'Meditation Composer',
     'How to use',
   ];
@@ -73,7 +71,6 @@ class _HomePageState extends State<HomePage> {
     SolfeggioPage(),
     ChakraPage(),
     DriftPage(),
-    VoicePage(),
     ComposerPage(),
     GuidePage(),
   ];
@@ -129,7 +126,6 @@ class _HomePageState extends State<HomePage> {
           NavigationDrawerDestination(icon: const Icon(Icons.spa_outlined), label: Text(tr('Chakra'))),
           _Section('Relax & create'),
           NavigationDrawerDestination(icon: const Icon(Icons.bedtime_outlined), label: Text(tr('Sleep · Drift'))),
-          NavigationDrawerDestination(icon: const Icon(Icons.mic_none), label: Text(tr('Voice'))),
           NavigationDrawerDestination(icon: const Icon(Icons.layers_outlined), label: Text(tr('Meditation Composer'))),
           _Section('Help'),
           NavigationDrawerDestination(icon: const Icon(Icons.help_outline), label: Text(tr('How to use'))),

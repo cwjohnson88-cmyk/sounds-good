@@ -4,6 +4,7 @@
 #pragma once
 #include "sg/Soundscape.h"
 #include "sg/Generators.h" // BinauralGenerator for the delta bed
+#include "sg/Reverb.h"      // "Space" room reverb
 #include "sg/Dsp.h"
 #include <mutex>
 #include <vector>
@@ -18,6 +19,9 @@ public:
     void setScape(int scape);                       // 0=rain 1=ocean 2=drone 3=river 4=brook (-1=none)
     void setBed(bool on, double beat, float level); // binaural bed, selectable beat (Delta/Theta/Alpha)
     void setTone(double hz, float level);           // optional Solfeggio/Chakra tone layer (hz<=0 = off)
+    void setScapeLevel(float level);                // 0..1 independent soundscape volume
+    void setSpaceEnabled(bool on);                  // "Space" room reverb + width (whole mix)
+    void setSpaceAmount(float amount);              // 0..1
     bool loadFile(const char* path);                // drop in your own track (decoded to memory); returns false on fail
     void setFileLevel(float level);                 // 0..1 mix level for the dropped file (0 = muted)
     void clearFile();                               // remove the dropped file
@@ -40,9 +44,14 @@ private:
     double            sr_;
     std::mutex        mtx_;
     Soundscape        scape_;
+    SmoothedValue     scapeGain_;     // independent soundscape volume (0..1)
     BinauralGenerator bed_;
     Oscillator        tone_;          // optional Solfeggio/Chakra tone layer
     SmoothedValue     toneGain_;
+    Reverb            reverb_;        // "Space" room reverb
+    bool              spaceOn_  = false;
+    float             spaceAmt_ = 0.5f;
+    std::vector<float> spaceMono_, sbL_, sbR_; // scratch: reverb send + scape buffer
     SoftLimiter       limiter_;
     SmoothedValue     master_;
     bool              scapeOn_ = true;  // false = no soundscape (just the dropped track / bed / tone)

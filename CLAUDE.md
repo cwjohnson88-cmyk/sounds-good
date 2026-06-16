@@ -1164,6 +1164,76 @@ at 432):
   The output switcher returns by necessity; it defaults to the connected earbuds. MainActivity 'update'
   restores applyToSession + duration/position. Net: lock bar + earbuds + BT buttons, with the unavoidable
   switcher — this is the accepted final design.
+- "MIX" → "TRACK" WORDING (2026-06-15): user wants the word "mix" called "track" everywhere user-visible
+  ("that's the name of a song/recording"). Changed all visible strings (kept code identifiers MixPreset/
+  _mixStore/_activeMix/storage keys UNCHANGED): export sheet (Save your track / Renders your current track…/
+  Rendering your track…/ My track), composer (Play track / Add to track / "into a meditation track" / Tap to
+  add to your track), drift (Save track to phone / over the track / My sleep track), My Music effects panel
+  (Track · tune & effects / Saved tracks / Save this track / Name this track… / Playlist track / Set playlist
+  track / Remove track (use last-used) / "· track: name"), guide ("music tracks" / "custom sleep track"),
+  upgrade bullet ("My Music track studio"). New track-labels translated in es/ru/th; long strings fall back
+  to English. NOTE: My Music's effects "mix" presets are now also called "track" per the user's "every word".
+- TONES PAGES: SPACE CONTROL (2026-06-15): Solfeggio + Chakra (shared tone_player.dart) now have a
+  "Space · room & width" toggle + amount slider in ToneControls. SceneEngine already has a room reverb
+  (reverbAmount, fed by every layer's revSend); TonePlayer.setSpace/setSpaceAmount map the 0..1 slider to
+  reverbAmount 0..2 (default on at 0.5 ≈ the prior default room). Each page has its own TonePlayer → independent.
+- SLEEP CUSTOM TIMER (2026-06-15): drift timer chips gained a "Custom…" chip → _editTimer dialog (type
+  minutes, clamp 0..600) + _isCustomTimer getter (true when _timerMin isn't a preset). New l10n 'Custom
+  timer'/'Minutes'.
+- DESKTOP ICON RESET-PROOFING (2026-06-15): after a PC restart the shortcut reverted to the generic icon
+  (Windows icon-cache rebuild dropped it; the exe still embeds the lotus). Fix: copied app_icon.ico to
+  %LOCALAPPDATA%\SoundsGood\sounds_good.ico and pointed the desktop shortcut's IconLocation at that standalone
+  .ico (more cache-stable than exe,0). NOTE: the harness sandbox BLOCKS `del` of the IconCache db, so the
+  aggressive cache rebuild can't be scripted — used ie4uinit -show. If it reverts again, a fresh .ico-path
+  shortcut + sign-out/in is the fallback.
+- SLEEP/DRIFT: SPACE + SOUNDSCAPE VOLUME + EXPORT-CRASH FIX (2026-06-15): (1) Added "Space · room & width"
+  (reverb) to DriftEngine — Reverb member + setSpaceEnabled/setSpaceAmount, applied in renderBlock (mid/side
+  widen + reverb.processAdd at amt*0.55) over the whole mix before master/limiter; tone now mixed BEFORE
+  Space so reverb covers it. capi sg_drift_set_space/_space_amount; FFI space/spaceAmount; UI gated toggle +
+  slider. (2) Independent SOUNDSCAPE volume: DriftEngine scapeGain_ (SmoothedValue, default 1.0) + setScapeLevel;
+  scape now rendered into a scratch buffer and added * scapeGain (was added raw). capi sg_drift_set_scape_level;
+  FFI scapeLevel; UI "Soundscape level" slider shown when a scape is selected. (3) EXPORT CRASH (Sleep "save"
+  killed the app) — root cause: export ran SYNCHRONOUSLY on the UI thread → long render froze the app → Android
+  ANR-kill. Fix: SgDriftEngine.exportMp3Async + SgSceneEngine.exportMp3Async run the render on a background
+  isolate (Isolate.run; pass _handle.address + re-open lib + Pointer.fromAddress). runExportFlow's `export`
+  callback is now `Future<bool>` and awaited; composer + drift pass exportMp3Async. New l10n 'Soundscape level'.
+- COMPOSER PLAYBACK + EXPORT TWEAKS (2026-06-15): (1) Playback now AUTO-STOPS at the end of the track — in
+  _tickOrbit, when _pos >= _sessionLen it stops the engine, seeks 0, releases the bus, sets _pos=0 &
+  _playing=false (was running on forever past the set length). (2) Composer export button renamed "Save mix
+  to phone" → "Save track to phone (MP3)" ("all recordings are tracks"); Sleep/Drift keeps "Save mix".
+  (3) runExportFlow gained optional fixedSeconds / sheetTitle / sheetSubtitle: the Composer passes
+  fixedSeconds=_sessionLen (+ "Save your track" wording) so the export sheet NO LONGER shows a length picker
+  (length is already set on the timeline); Sleep/Drift passes nothing → keeps the length picker + "mix"
+  wording. renderSeconds = fixedSeconds ?? opts.minutes*60. New l10n: 'Save track to phone (MP3)',
+  'Save your track', 'Renders your track to an MP3…' (es/ru/th).
+- MP3 EXPORT: REAL "SAVE TO…" LOCATION PICKER ON ANDROID (2026-06-15): the export used to dump the MP3 into
+  the app's PRIVATE documents dir (not user-retrievable) and only offer Share — no location choice. Now on
+  Android runExportFlow uses the Storage Access Framework: native channel 'sounds_good/saf' (MainActivity)
+  → 'pickSaveUri' launches ACTION_CREATE_DOCUMENT (system Save-to dialog; user picks internal/SD/Downloads/
+  Drive + filename, returns a content URI via onActivityResult/pendingSaf) → Dart renders the MP3 to a temp
+  file → 'writeUri' copies temp→chosen URI (returns the display name). _SavedDialog shows "Saved to the
+  location you chose, as: <name>" (+ Share still works off the temp file). iOS unchanged (docs dir + share);
+  desktop unchanged (file_selector getSaveLocation). New l10n 'Saved to the location you chose, as:'.
+- VOICE MERGED INTO COMPOSER (2026-06-15): the standalone Voice page was removed (deleted voice_page.dart;
+  dropped from home_page _titles/_pages/destinations + import — nav is now 7 entries). Voice recording now
+  lives in the Meditation Composer as a "Voice" palette button → _recordVoiceSheet (modal record/stop +
+  live timer using SgVoiceEngine mic capture) → on "Add to mix" it saves a WAV (new saveVoiceWav() helper
+  in voice_take.dart, reuses _wavMono16) and adds it as a normal file LAYER (e.addFile) so it gets the same
+  per-layer dropdown as everything else (volume/start/fade in/fade out/stop/loop/3D). Composer gained _voice
+  (SgVoiceEngine) + _ensureMic(). New l10n 'Record voice'/'Add to mix' (es/ru/th). VoiceEngine.cpp already
+  in the build (no native change). NOTE: the old Voice page's non-destructive clean-up/EQ/ambience/tone-bed
+  extras did NOT carry over — composer voice is record→layer (the take is auto-normalized by VoiceEngine).
+- PLAN — 7-DAY FREE TRIAL (user idea 2026-06-15, do at IAP-wiring time): first download = 1 week of full
+  unlock, then reverts to the paywall; ONE-TIME PER GOOGLE ACCOUNT (reinstalls can't reset it). Enforcement
+  MUST be via Google Play Billing (a free trial / intro offer on the product, which Google tracks per
+  account) or a small license backend — NOT a local timer (resets on reinstall = the scam to prevent). Build
+  it when wiring the real $19.99 purchase into purchaseFullUnlock()/restore. Rationale: a week of full use
+  should lift conversion. See [[project_sounds_good_app]] pricing notes.
+- PLAYGROUND PRECISE SLIDERS (2026-06-15): Carrier frequency + Beat rate sliders now have − / + nudge
+  buttons (like the Composer's precise time sliders) for exact dial-in. playground_page _Slider gained an
+  optional `step` param: when set it renders remove_circle_outline / add_circle_outline flanking the slider
+  and snaps to the step grid ((value/step).round()*step ± step). Carrier step=1 (exact Hz), Beat step=0.1.
+  Both platforms.
 - SPLASH TWEAKS (2026-06-15): (1) Innermost ripple ring now starts just OUTSIDE the lotus —
   _RipplePainter minR 0.20→0.28 of box width (glyph is ~0.235 radius), so the first ring no longer cuts
   through the mark; outer rings unchanged (equidistant to 0.50). Both platforms. (2) DESKTOP splash made

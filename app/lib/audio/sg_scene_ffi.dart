@@ -1,6 +1,7 @@
 // Dart FFI bindings for the native SceneEngine (capi.h sg_scene_*).
 import 'dart:ffi' as ffi;
 import 'dart:io' show Platform;
+import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 
 typedef _CreateC = ffi.Pointer<ffi.Void> Function(ffi.Double);
@@ -148,6 +149,19 @@ class SgSceneEngine {
   bool exportMp3(String path, double seconds, {int bitrateKbps = 192}) {
     final p = path.toNativeUtf8();
     try { return _exportMp3(_handle, p, seconds, bitrateKbps) == 1; } finally { malloc.free(p); }
+  }
+
+  /// Same render, but OFF the UI thread (a background isolate) so a long export
+  /// can't freeze the app and trigger an Android "not responding" kill.
+  Future<bool> exportMp3Async(String path, double seconds, {int bitrateKbps = 192}) {
+    final addr = _handle.address;
+    return Isolate.run(() {
+      final lib = _open();
+      final fn = lib.lookupFunction<_ExportC, _ExportD>('sg_scene_export_mp3');
+      final p = path.toNativeUtf8();
+      try { return fn(ffi.Pointer.fromAddress(addr), p, seconds, bitrateKbps) == 1; }
+      finally { malloc.free(p); }
+    });
   }
 
   void dispose() {

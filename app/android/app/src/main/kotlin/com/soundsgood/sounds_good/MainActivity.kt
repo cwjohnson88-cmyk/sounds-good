@@ -8,9 +8,11 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.app.Activity
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -32,6 +34,11 @@ class MainActivity : FlutterActivity() {
     private var focusChannel: MethodChannel? = null
     private var audioManager: AudioManager? = null
     private var focusRequest: AudioFocusRequest? = null
+
+    // Storage Access Framework "save to…" dialog (let the user choose where the
+    // exported MP3 goes — internal storage, SD card, Downloads, Drive, etc.).
+    private var pendingSaf: MethodChannel.Result? = null
+    private val safCreateRequest = 4011
 
     // When focus is lost (e.g. an incoming call), tell Flutter to stop playback.
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
@@ -111,6 +118,63 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // ---- Storage Access Framework: let the user pick where to save the MP3 ----
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sounds_good/saf").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "pickSaveUri" -> {
+                    if (pendingSaf != null) { result.error("busy", "a save is already in progress", null); return@setMethodCallHandler }
+                    val name = call.argument<String>("name") ?: "mix.mp3"
+                    pendingSaf = result
+                    try {
+                        val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("audio/mpeg")
+                            .putExtra(Intent.EXTRA_TITLE, name)
+                        startActivityForResult(i, safCreateRequest)
+                    } catch (e: Exception) {
+                        pendingSaf = null
+                        result.error("no_saf", e.message, null)
+                    }
+                }
+                "writeUri" -> {
+                    val src = call.argument<String>("src")
+                    val uri = call.argument<String>("uri")
+                    if (src == null || uri == null) { result.error("bad_args", "src and uri required", null) }
+                    else io.execute {
+                        var disp: String? = null
+                        val ok = try {
+                            contentResolver.openOutputStream(Uri.parse(uri))?.use { out ->
+                                File(src).inputStream().use { it.copyTo(out) }
+                            }
+                            disp = safDisplayName(Uri.parse(uri))
+                            true
+                        } catch (e: Exception) { false }
+                        runOnUiThread { result.success(if (ok) (disp ?: "") else null) }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == safCreateRequest) {
+            val r = pendingSaf
+            pendingSaf = null
+            val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
+            r?.success(uri?.toString())
+        }
+    }
+
+    /** The user-facing file name for a SAF document URI (for the "Saved" message). */
+    private fun safDisplayName(uri: Uri): String? {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        } catch (e: Exception) { null }
     }
 
     private fun startMediaService(action: String) {

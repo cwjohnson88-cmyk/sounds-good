@@ -97,6 +97,9 @@ SG_EXPORT void      sg_drift_destroy(sg_drift* d);
 SG_EXPORT void      sg_drift_set_scape(sg_drift* d, int scape);   // 0=rain,1=ocean,2=drone
 SG_EXPORT void      sg_drift_set_bed(sg_drift* d, int on, double beat, float level); // binaural bed
 SG_EXPORT void      sg_drift_set_tone(sg_drift* d, double hz, float level);          // tone layer (hz<=0 off)
+SG_EXPORT void      sg_drift_set_scape_level(sg_drift* d, float level);              // soundscape volume 0..1
+SG_EXPORT void      sg_drift_set_space(sg_drift* d, int on);                         // room reverb on/off
+SG_EXPORT void      sg_drift_set_space_amount(sg_drift* d, float amount);            // room reverb amount 0..1
 SG_EXPORT int       sg_drift_load_file(sg_drift* d, const char* path);               // drop in your own track (1 ok, 0 fail)
 SG_EXPORT void      sg_drift_set_file_level(sg_drift* d, float level);               // dropped-file mix level
 SG_EXPORT void      sg_drift_clear_file(sg_drift* d);

@@ -39,7 +39,7 @@ Future<void> restorePurchase(BuildContext context) async {
 /// What the unlock includes — shown in the sheet.
 const List<String> _unlockPoints = [
   'The full Meditation Composer — 3D spatial, layers, file import',
-  'My Music mix studio — tuning, EQ, space, tone bed',
+  'My Music track studio — tuning, EQ, space, tone bed',
   'Voice clean-up, EQ, ambience & binaural layers',
   'Manual Playground control + saved presets',
   'Sleep binaural bed + tone layering, all soundscapes',

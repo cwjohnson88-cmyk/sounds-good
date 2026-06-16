@@ -119,6 +119,9 @@ void sg_drift_destroy(sg_drift* d)                  { delete d; }
 void sg_drift_set_scape(sg_drift* d, int scape)     { if (d) d->d.setScape(scape); }
 void sg_drift_set_bed(sg_drift* d, int on, double beat, float level) { if (d) d->d.setBed(on != 0, beat, level); }
 void sg_drift_set_tone(sg_drift* d, double hz, float level) { if (d) d->d.setTone(hz, level); }
+void sg_drift_set_scape_level(sg_drift* d, float level)     { if (d) d->d.setScapeLevel(level); }
+void sg_drift_set_space(sg_drift* d, int on)               { if (d) d->d.setSpaceEnabled(on != 0); }
+void sg_drift_set_space_amount(sg_drift* d, float amount)  { if (d) d->d.setSpaceAmount(amount); }
 int  sg_drift_load_file(sg_drift* d, const char* path) { return (d && path && d->d.loadFile(path)) ? 1 : 0; }
 void sg_drift_set_file_level(sg_drift* d, float level) { if (d) d->d.setFileLevel(level); }
 void sg_drift_clear_file(sg_drift* d) { if (d) d->d.clearFile(); }

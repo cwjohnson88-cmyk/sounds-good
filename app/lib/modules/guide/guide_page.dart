@@ -54,7 +54,7 @@ class GuidePage extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             tr('Sounds Good is your personal sound studio — create tones, music '
-                'mixes, meditations, and immersive 3D audio, all on your own device. '
+                'tracks, meditations, and immersive 3D audio, all on your own device. '
                 'Here is what you can make and what makes it different.'),
             style: const TextStyle(height: 1.45, color: Colors.white70),
           ),
@@ -78,7 +78,7 @@ class GuidePage extends StatelessWidget {
             title: tr('Creative ways to use it'),
             points: [
               tr('Build your own guided meditation or relaxation session.'),
-              tr('Wind down at night with a custom sleep mix and timer.'),
+              tr('Wind down at night with a custom sleep track and timer.'),
               tr('Make focus or study soundscapes.'),
               tr('Record affirmations or notes in your own voice.'),
               tr("Sound-design a children's story or an audiobook — add ambience, effects, and 3D placement."),

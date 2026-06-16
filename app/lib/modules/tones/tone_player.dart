@@ -16,6 +16,7 @@ class TonePlayer extends ChangeNotifier {
   TonePlayer() {
     try {
       _engine = SgSceneEngine()..volumeLevel = volume;
+      _pushSpace();
     } catch (err) {
       loadError = '$err';
     }
@@ -28,8 +29,14 @@ class TonePlayer extends ChangeNotifier {
   final Map<int, int> _active = {};
   int volume = 7;
   bool overlay = false;
+  bool space = true;        // "Space" room reverb — on by default (a gentle room)
+  double spaceAmount = 0.5; // 0..1 -> engine reverbAmount 0..2
   int timerMin = 0; // 0 = off
   Timer? _timer;
+
+  void _pushSpace() => _engine?.reverbAmount = space ? spaceAmount * 2.0 : 0.0;
+  void setSpace(bool v) { space = v; _pushSpace(); notifyListeners(); }
+  void setSpaceAmount(double v) { spaceAmount = v; if (space) _pushSpace(); notifyListeners(); }
 
   static const int overlayBeatHz = 6;
   static const double _toneLevel = 0.5;
@@ -142,6 +149,16 @@ class ToneControls extends StatelessWidget {
           activeThumbColor: toneAccent,
           onChanged: c.setOverlay,
         ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr('Space · room & width')),
+          subtitle: Text(tr('Opens the sound up with a sense of room.')),
+          value: c.space,
+          activeThumbColor: toneAccent,
+          onChanged: c.setSpace,
+        ),
+        if (c.space)
+          Slider(value: c.spaceAmount, min: 0, max: 1, onChanged: c.setSpaceAmount),
         const SizedBox(height: 8),
         _ctlLabel(tr('Auto-stop timer')),
         Wrap(

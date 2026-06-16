@@ -399,7 +399,7 @@ class _MusicPageState extends State<MusicPage> {
     showModalBottomSheet(context: context, showDragHandle: true, isScrollControlled: true,
       builder: (_) => SafeArea(top: false, child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(title: Text(tr('Playlist mix'), style: const TextStyle(fontWeight: FontWeight.bold))),
+          ListTile(title: Text(tr('Playlist track'), style: const TextStyle(fontWeight: FontWeight.bold))),
           ListTile(leading: const Icon(Icons.tune, color: _accent), title: Text(tr('Use current settings')),
               subtitle: Text(tr('Save the effects you have dialed in now.')),
               onTap: () { Navigator.pop(context); _assignPlaylistMix(pl, _currentMix(tr('Custom'))); }),
@@ -407,7 +407,7 @@ class _MusicPageState extends State<MusicPage> {
             ListTile(leading: const Icon(Icons.bookmark_outline), title: Text(m.name),
                 onTap: () { Navigator.pop(context); _assignPlaylistMix(pl, m); }),
           if (pl.mix != null)
-            ListTile(leading: const Icon(Icons.clear), title: Text(tr('Remove mix (use last-used)')),
+            ListTile(leading: const Icon(Icons.clear), title: Text(tr('Remove track (use last-used)')),
                 onTap: () { Navigator.pop(context); _assignPlaylistMix(pl, null); }),
         ]),
       )));
@@ -1218,7 +1218,7 @@ class _MusicPageState extends State<MusicPage> {
             Card(child: ExpansionTile(
               title: Text(pl.name),
               subtitle: Text('${pl.trackIds.length} ${tr(pl.trackIds.length == 1 ? 'track' : 'tracks')}'
-                  '${pl.mix != null ? ' · ${tr('mix')}: ${pl.mix!.name}' : ''}'),
+                  '${pl.mix != null ? ' · ${tr('track')}: ${pl.mix!.name}' : ''}'),
               children: [
                 Row(children: [
                   TextButton.icon(
@@ -1234,7 +1234,7 @@ class _MusicPageState extends State<MusicPage> {
                 // Associate a saved mix with this playlist (always used when it plays).
                 Align(alignment: Alignment.centerLeft, child: TextButton.icon(
                   icon: const Icon(Icons.tune, size: 18),
-                  label: Text(pl.mix == null ? tr('Set playlist mix') : '${tr('Mix')}: ${pl.mix!.name}'),
+                  label: Text(pl.mix == null ? tr('Set playlist track') : '${tr('Track')}: ${pl.mix!.name}'),
                   onPressed: () => _setPlaylistMix(pl),
                 )),
                 for (final t in _tracksOf(pl))
@@ -1253,7 +1253,7 @@ class _MusicPageState extends State<MusicPage> {
 
   Widget _effectsPanel() => Card(
         child: ExpansionTile(
-          title: Text(tr('Mix · tune & effects')),
+          title: Text(tr('Track · tune & effects')),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
             _label(tr('Reference tuning')),
@@ -1283,7 +1283,7 @@ class _MusicPageState extends State<MusicPage> {
             ]),
             if (_mixPresets.isNotEmpty) ...[
               const SizedBox(height: 8),
-              _label(tr('Saved mixes')),
+              _label(tr('Saved tracks')),
               Wrap(spacing: 8, runSpacing: 4, children: [
                 for (int i = 0; i < _mixPresets.length; i++)
                   InputChip(label: Text(_mixPresets[i].name), selected: _activeEq == 'm:$i',
@@ -1332,10 +1332,10 @@ class _MusicPageState extends State<MusicPage> {
             VolumeBar(value: _volume, onChanged: (v) { setState(() => _volume = v); _engine?.volumeLevel = v; _markMixDirty(); }),
 
             const Divider(height: 24),
-            _label(tr('Save this mix')),
+            _label(tr('Save this track')),
             Row(children: [
               Expanded(child: TextField(controller: _eqNameController,
-                  decoration: InputDecoration(hintText: tr('Name this mix…'), isDense: true, border: const OutlineInputBorder()),
+                  decoration: InputDecoration(hintText: tr('Name this track…'), isDense: true, border: const OutlineInputBorder()),
                   onSubmitted: (_) => _saveMixPreset())),
               const SizedBox(width: 8),
               FilledButton.tonal(onPressed: _saveMixPreset, child: Text(tr('Save'))),
@@ -1350,7 +1350,7 @@ class _MusicPageState extends State<MusicPage> {
   Widget _lockedMix(BuildContext context) => Card(
         child: ListTile(
           leading: const Icon(Icons.tune, color: _accent),
-          title: Text(tr('Mix · tune & effects')),
+          title: Text(tr('Track · tune & effects')),
           subtitle: Text(tr('Tuning, EQ, space & tone bed — part of the full unlock')),
           trailing: const Icon(Icons.lock, size: 18, color: _accent),
           onTap: () => showUpgradeSheet(context),

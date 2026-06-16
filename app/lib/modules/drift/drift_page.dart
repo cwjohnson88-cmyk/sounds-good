@@ -41,6 +41,9 @@ class _DriftPageState extends State<DriftPage> {
 
   Scape _scape = Scape.rain;
   bool _scapeNone = false; // "just run my track" (no soundscape)
+  double _scapeLevel = 1.0; // independent soundscape volume
+  bool _space = false;      // "Space" room reverb + width
+  double _spaceAmount = 0.5;
   String? _fileName;       // dropped-in track
   double _fileLevel = 0.7;
   bool _bed = false;
@@ -85,6 +88,9 @@ class _DriftPageState extends State<DriftPage> {
     final e = _engine;
     if (e == null) return;
     if (_scapeNone) { e.setScapeNone(); } else { e.scape = _scape; }
+    e.scapeLevel = _scapeLevel;
+    e.space = _space;
+    e.spaceAmount = _spaceAmount;
     e.volumeLevel = _volume;
     if (_fileName != null) e.fileLevel = _fileLevel;
     _pushBed();
@@ -123,17 +129,46 @@ class _DriftPageState extends State<DriftPage> {
 
   void _pushBed() => _engine?.setBed(_bed, const [2.0, 6.0, 10.0][_bedBand], _bedLevel);
 
+  bool get _isCustomTimer => _timerMin > 0 && !const [10, 15, 30, 45, 60].contains(_timerMin);
+
+  // Type in an exact sleep-timer length (minutes).
+  void _editTimer() {
+    final c = TextEditingController(text: _timerMin > 0 ? '$_timerMin' : '');
+    showDialog(context: context, builder: (ctx) => AlertDialog(
+      title: Text(tr('Custom timer')),
+      content: TextField(
+        controller: c, keyboardType: TextInputType.number, autofocus: true,
+        decoration: InputDecoration(suffixText: tr('min'), hintText: tr('Minutes')),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+        FilledButton(
+          onPressed: () {
+            final v = int.tryParse(c.text.trim()) ?? 0;
+            Navigator.pop(ctx);
+            setState(() => _timerMin = v < 0 ? 0 : (v > 600 ? 600 : v));
+            _arm();
+          },
+          child: Text(tr('Set')),
+        ),
+      ],
+    ));
+  }
+
   Future<void> _export() async {
     final e = _engine;
     if (e == null) return;
     if (_scapeNone) { e.setScapeNone(); } else { e.scape = _scape; }
+    e.scapeLevel = _scapeLevel;
+    e.space = _space;
+    e.spaceAmount = _spaceAmount;
     e.volumeLevel = _volume;
     _pushBed();
     _pushTone();
     if (_fileName != null) e.fileLevel = _fileLevel;
     await runExportFlow(context,
-        defaultName: 'My sleep mix',
-        export: (path, secs, br) => e.exportMp3(path, secs, bitrateKbps: br));
+        defaultName: 'My sleep track',
+        export: (path, secs, br) => e.exportMp3Async(path, secs, bitrateKbps: br));
     if (mounted) setState(() { _playing = false; _endAt = null; });
   }
 
@@ -223,6 +258,12 @@ class _DriftPageState extends State<DriftPage> {
             onSelected: (_) { setState(() => _scapeNone = true); _engine?.setScapeNone(); },
           ),
         ),
+        // Independent soundscape volume (separate from the tones + overall volume).
+        if (!_scapeNone) ...[
+          _Label(tr('Soundscape level')),
+          Slider(value: _scapeLevel, min: 0, max: 1,
+              onChanged: (v) { setState(() => _scapeLevel = v); _engine?.scapeLevel = v; }),
+        ],
         const SizedBox(height: 16),
 
         // Drop in your own track
@@ -296,7 +337,7 @@ class _DriftPageState extends State<DriftPage> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(tr('Tone layer')),
-              subtitle: Text(tr('Lay a Solfeggio or Chakra tone over the mix.')),
+              subtitle: Text(tr('Lay a Solfeggio or Chakra tone over the track.')),
               value: _toneOn,
               activeThumbColor: _accent,
               onChanged: (v) { setState(() => _toneOn = v); _pushTone(); },
@@ -324,13 +365,31 @@ class _DriftPageState extends State<DriftPage> {
           ]),
         ),
 
+        // Space — room reverb + width over the whole mix (full unlock).
+        Gated(
+          locked: !isFull,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr('Space · room & width')),
+              subtitle: Text(tr('Opens the sound up with a sense of room.')),
+              value: _space,
+              activeThumbColor: _accent,
+              onChanged: (v) { setState(() => _space = v); _engine?.space = v; },
+            ),
+            if (_space)
+              Slider(value: _spaceAmount, min: 0, max: 1,
+                  onChanged: (v) { setState(() => _spaceAmount = v); _engine?.spaceAmount = v; }),
+          ]),
+        ),
+
         VolumeBar(value: _volume, onChanged: (v) { setState(() => _volume = v); _engine?.volumeLevel = v; }),
 
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: _engine == null ? null : (isFull ? _export : () => showUpgradeSheet(context)),
           icon: Icon(isFull ? Icons.download : Icons.lock, size: 18),
-          label: Text(tr('Save mix to phone (MP3)')),
+          label: Text(tr('Save track to phone (MP3)')),
         ),
 
         const SizedBox(height: 8),
@@ -344,6 +403,12 @@ class _DriftPageState extends State<DriftPage> {
                 selected: _timerMin == m,
                 onSelected: (_) { setState(() => _timerMin = m); _arm(); },
               ),
+            // Type in any number of minutes.
+            ChoiceChip(
+              label: Text(_isCustomTimer ? '${_timerMin}m' : tr('Custom…')),
+              selected: _isCustomTimer,
+              onSelected: (_) => _editTimer(),
+            ),
           ],
         ),
         if (remaining != null)

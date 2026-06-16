@@ -8,6 +8,12 @@ namespace sg {
 
 DriftEngine::DriftEngine(double sampleRate) : sr_(sampleRate) {
     scape_.setSampleRate(sr_);
+    scapeGain_.setSampleRate(sr_);
+    scapeGain_.setTimeMs(25.0);
+    scapeGain_.snapTo(1.0f);            // soundscape at full by default
+    reverb_.setSampleRate(sr_);
+    reverb_.setRoomSize(0.7f);
+    reverb_.setDamping(0.5f);
     bed_.setSampleRate(sr_);
     bed_.setCarrier(100.0);
     bed_.setBeat(2.0);                  // ~2 Hz = delta (default)
@@ -43,6 +49,18 @@ void DriftEngine::setTone(double hz, float level) {
     std::lock_guard<std::mutex> lk(mtx_);
     if (hz > 0.0) { tone_.setFrequency(hz); toneGain_.setTarget(level); }
     else { toneGain_.setTarget(0.0f); }
+}
+void DriftEngine::setScapeLevel(float level) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    scapeGain_.setTarget(level < 0 ? 0 : (level > 1 ? 1 : level));
+}
+void DriftEngine::setSpaceEnabled(bool on) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    spaceOn_ = on; if (!on) reverb_.reset();
+}
+void DriftEngine::setSpaceAmount(float amount) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    spaceAmt_ = amount < 0 ? 0 : (amount > 1 ? 1 : amount);
 }
 bool DriftEngine::loadFile(const char* path) {
     if (!path) return false;
@@ -101,7 +119,12 @@ void DriftEngine::beginOffline() {
 void DriftEngine::renderBlock(float* L, float* R, int frames) {
     std::lock_guard<std::mutex> lk(mtx_);
     for (int i = 0; i < frames; ++i) { L[i] = 0.0f; R[i] = 0.0f; }
-    if (scapeOn_) scape_.render(L, R, frames);
+    if (scapeOn_) {                     // soundscape at its own (smoothed) level
+        if (static_cast<int>(sbL_.size()) < frames) { sbL_.assign(frames, 0.0f); sbR_.assign(frames, 0.0f); }
+        for (int i = 0; i < frames; ++i) { sbL_[i] = 0.0f; sbR_[i] = 0.0f; }
+        scape_.render(sbL_.data(), sbR_.data(), frames);
+        for (int i = 0; i < frames; ++i) { const float g = scapeGain_.next(); L[i] += sbL_[i] * g; R[i] += sbR_[i] * g; }
+    }
     bed_.render(L, R, frames);          // channel gains (smoothed) control on/off + level
     if (fileOn_ && fileLen_ > 0) {      // dropped-in track (loops under the mix)
         for (int i = 0; i < frames; ++i) {
@@ -115,11 +138,28 @@ void DriftEngine::renderBlock(float* L, float* R, int frames) {
         filePos_ += frames;
         if (fileLoop_) { filePos_ %= fileLen_; } else if (filePos_ > fileLen_) { filePos_ = fileLen_; }
     }
+    // Tone layer mixed in before Space so the reverb covers it too.
     for (int i = 0; i < frames; ++i) {
-        const float t = static_cast<float>(tone_.next()) * toneGain_.next(); // tone layer
+        const float t = static_cast<float>(tone_.next()) * toneGain_.next();
+        L[i] += t; R[i] += t;
+    }
+    // "Space" — gentle stereo widen + room reverb over the whole mix.
+    if (spaceOn_) {
+        const float amt = spaceAmt_;
+        if (static_cast<int>(spaceMono_.size()) < frames) spaceMono_.assign(frames, 0.0f);
+        const float w = 1.0f + amt * 0.5f;
+        for (int i = 0; i < frames; ++i) {
+            spaceMono_[i] = (L[i] + R[i]) * 0.5f;
+            const float mid = (L[i] + R[i]) * 0.5f;
+            const float side = (L[i] - R[i]) * 0.5f * w;
+            L[i] = mid + side; R[i] = mid - side;
+        }
+        reverb_.processAdd(spaceMono_.data(), L, R, frames, amt * 0.55f);
+    }
+    for (int i = 0; i < frames; ++i) {
         const float m = master_.next();
-        L[i] = limiter_.process((L[i] + t) * m);
-        R[i] = limiter_.process((R[i] + t) * m);
+        L[i] = limiter_.process(L[i] * m);
+        R[i] = limiter_.process(R[i] * m);
     }
 }
 

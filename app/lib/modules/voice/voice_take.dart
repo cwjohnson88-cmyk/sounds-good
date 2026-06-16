@@ -68,6 +68,18 @@ class VoiceTakeStore {
   }
 }
 
+/// Write a mono recording to a WAV file (in the on-device voice folder) and return
+/// its path. Used by the Meditation Composer to drop a recorded voice in as a layer.
+Future<String> saveVoiceWav(Float32List samples, int sampleRate, [String? id]) async {
+  final docs = await getApplicationDocumentsDirectory();
+  final dir = Directory('${docs.path}/sounds_good_voice');
+  if (!await dir.exists()) await dir.create(recursive: true);
+  final name = id ?? '${DateTime.now().microsecondsSinceEpoch}';
+  final path = '${dir.path}/$name.wav';
+  await File(path).writeAsBytes(_wavMono16(samples, sampleRate));
+  return path;
+}
+
 Uint8List _wavMono16(Float32List s, int sr) {
   final dataLen = s.length * 2;
   final out = BytesBuilder();

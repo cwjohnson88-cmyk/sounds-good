@@ -285,11 +285,13 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               _Slider(
                 label: tr('Carrier frequency'), value: _carrier, min: 40, max: 600, suffix: 'Hz',
+                step: 1, // − / + lands on an exact Hz
                 onChanged: (v) { _carrier = v; _apply(band: true); },
               ),
               _Slider(
                 label: tr('Beat rate (L/R difference)'),
                 value: _beat, min: 0.5, max: 45, suffix: 'Hz',
+                step: 0.1, // fine 0.1 Hz steps
                 onChanged: (v) { _beat = v; _apply(band: true); },
               ),
               _Slider(label: tr('Left level'), value: _volL * 100, min: 0, max: 100, suffix: '',
@@ -419,22 +421,45 @@ class _Readout extends StatelessWidget {
 class _Slider extends StatelessWidget {
   const _Slider({
     required this.label, required this.value, required this.min, required this.max,
-    required this.onChanged, required this.suffix,
+    required this.onChanged, required this.suffix, this.step,
   });
   final String label;
   final double value, min, max;
   final String suffix;
+  // When set, show − / + nudge buttons that step by exactly [step] and snap to
+  // that grid, so you can dial in an exact value (e.g. an exact Hz). Like the
+  // Meditation Composer's precise sliders.
+  final double? step;
   final ValueChanged<double> onChanged;
   @override
   Widget build(BuildContext context) {
+    final label2 = '$label: ${suffix == 'Hz' ? fmtHz(value) : value.toStringAsFixed(0)} $suffix';
+    final slider = Slider(value: value.clamp(min, max).toDouble(), min: min, max: max, onChanged: onChanged);
+    if (step == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text(label2)),
+          slider,
+        ],
+      );
+    }
+    void bump(double dir) {
+      final s = step!;
+      final snapped = (value / s).round() * s;     // align to the step grid…
+      onChanged((snapped + dir * s).clamp(min, max).toDouble()); // …then ± one step
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text('$label: ${suffix == 'Hz' ? fmtHz(value) : value.toStringAsFixed(0)} $suffix'),
-        ),
-        Slider(value: value, min: min, max: max, onChanged: onChanged),
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text(label2)),
+        Row(children: [
+          IconButton(visualDensity: VisualDensity.compact, iconSize: 24,
+              icon: const Icon(Icons.remove_circle_outline), tooltip: '−$step', onPressed: () => bump(-1)),
+          Expanded(child: slider),
+          IconButton(visualDensity: VisualDensity.compact, iconSize: 24,
+              icon: const Icon(Icons.add_circle_outline), tooltip: '+$step', onPressed: () => bump(1)),
+        ]),
       ],
     );
   }

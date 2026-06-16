@@ -4,34 +4,83 @@
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../l10n/l10n.dart';
 
 const _accent = Color(0xFF9D7BFF);
+const _saf = MethodChannel('sounds_good/saf'); // Android "save to…" picker
 
 /// [export] does the native render: (path, seconds, bitrateKbps) -> success.
 /// It runs synchronously (offline render is far faster than realtime).
 Future<void> runExportFlow(
   BuildContext context, {
   required String defaultName,
-  required bool Function(String path, double seconds, int bitrateKbps) export,
+  required Future<bool> Function(String path, double seconds, int bitrateKbps) export,
+  double? fixedSeconds, // when set, skip the length picker and render this duration
+  String? sheetTitle,
+  String? sheetSubtitle,
 }) async {
   final opts = await showModalBottomSheet<_ExportOpts>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (_) => _ExportOptionsSheet(defaultName: defaultName),
+    builder: (_) => _ExportOptionsSheet(
+      defaultName: defaultName,
+      fixedSeconds: fixedSeconds,
+      title: sheetTitle,
+      subtitle: sheetSubtitle,
+    ),
   );
   if (opts == null) return;
   if (!context.mounted) return;
 
-  // Choose where to save.
-  String? path;
+  final renderSeconds = fixedSeconds ?? (opts.minutes * 60.0);
   final fileName = '${_safeName(opts.name)}.mp3';
-  if (Platform.isAndroid || Platform.isIOS) {
-    // Mobile: save into the app's documents folder (visible to the OS file
-    // picker / shareable). Public Downloads/Music integration is a follow-up.
+
+  // ---- Android: let the user pick the exact save location (internal storage,
+  // SD card, Downloads, Drive, …) via the system "Save to…" dialog (SAF). ----
+  if (Platform.isAndroid) {
+    String? uri;
+    try {
+      uri = await _saf.invokeMethod<String>('pickSaveUri', {'name': fileName});
+    } catch (_) {
+      uri = null;
+    }
+    if (uri == null || !context.mounted) return; // cancelled / unavailable
+    // Render to a temp file, then copy it into the chosen location.
+    final tmp = '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}$fileName';
+    if (!context.mounted) return;
+    showDialog(context: context, barrierDismissible: false, builder: (_) => const _RenderingDialog());
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    bool ok = false;
+    try { ok = await export(tmp, renderSeconds, opts.bitrate); } catch (_) { ok = false; }
+    String? savedAs;
+    if (ok) {
+      try {
+        savedAs = await _saf.invokeMethod<String>('writeUri', {'src': tmp, 'uri': uri});
+        ok = savedAs != null;
+      } catch (_) { ok = false; }
+    }
+    if (context.mounted) Navigator.of(context, rootNavigator: true).pop(); // close progress
+    if (!context.mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't save the file.")));
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _SavedDialog(path: tmp, name: opts.name, savedAs: savedAs),
+    );
+    return;
+  }
+
+  // Choose where to save (iOS = app documents + share; desktop = save dialog).
+  String? path;
+  if (Platform.isIOS) {
+    // iOS: save into the app's documents folder, then the share sheet is how the
+    // user files it (e.g. into the Files app). No SAF on iOS.
     final dir = await getApplicationDocumentsDirectory();
     path = '${dir.path}${Platform.pathSeparator}$fileName';
   } else {
@@ -54,7 +103,7 @@ Future<void> runExportFlow(
   await Future<void>.delayed(const Duration(milliseconds: 60));
   bool ok = false;
   try {
-    ok = export(path, opts.minutes * 60.0, opts.bitrate);
+    ok = await export(path, renderSeconds, opts.bitrate);
   } catch (_) {
     ok = false;
   }
@@ -83,7 +132,7 @@ Future<void> shareAudioFile(String path, String name) async {
 }
 
 String _safeName(String s) {
-  final t = s.trim().isEmpty ? 'My mix' : s.trim();
+  final t = s.trim().isEmpty ? 'My track' : s.trim();
   return t.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
 }
 
@@ -107,8 +156,11 @@ class _ExportOpts {
 }
 
 class _ExportOptionsSheet extends StatefulWidget {
-  const _ExportOptionsSheet({required this.defaultName});
+  const _ExportOptionsSheet({required this.defaultName, this.fixedSeconds, this.title, this.subtitle});
   final String defaultName;
+  final double? fixedSeconds; // when set, the length is fixed (no length picker)
+  final String? title;
+  final String? subtitle;
   @override
   State<_ExportOptionsSheet> createState() => _ExportOptionsSheetState();
 }
@@ -130,9 +182,9 @@ class _ExportOptionsSheetState extends State<_ExportOptionsSheet> {
       child: SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(tr('Save your mix'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        Text(widget.title ?? tr('Save your track'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         const SizedBox(height: 4),
-        Text(tr('Renders your current mix to an MP3 you can keep, share, or sell.'),
+        Text(widget.subtitle ?? tr('Renders your current track to an MP3 you can keep, share, or sell.'),
             style: const TextStyle(fontSize: 12, color: Colors.white60)),
         const SizedBox(height: 14),
         TextField(
@@ -140,15 +192,19 @@ class _ExportOptionsSheetState extends State<_ExportOptionsSheet> {
           decoration: InputDecoration(labelText: tr('Name'), isDense: true, border: const OutlineInputBorder()),
         ),
         const SizedBox(height: 16),
-        Text('${tr('Length')} · ${_fmtMinutes(_minutes)}'),
-        Slider(value: _minutes, min: 1, max: 60, divisions: 59, label: _fmtMinutes(_minutes),
-            activeColor: _accent, onChanged: (v) => setState(() => _minutes = v)),
-        Wrap(spacing: 8, children: [
-          for (final m in const [1.0, 5.0, 10.0, 20.0, 30.0, 60.0])
-            ChoiceChip(label: Text(_fmtMinutes(m)), selected: _minutes == m,
-                onSelected: (_) => setState(() => _minutes = m)),
-        ]),
-        const SizedBox(height: 16),
+        // Length picker — only when the caller hasn't already fixed the length
+        // (the Composer sets the length on its timeline before recording).
+        if (widget.fixedSeconds == null) ...[
+          Text('${tr('Length')} · ${_fmtMinutes(_minutes)}'),
+          Slider(value: _minutes, min: 1, max: 60, divisions: 59, label: _fmtMinutes(_minutes),
+              activeColor: _accent, onChanged: (v) => setState(() => _minutes = v)),
+          Wrap(spacing: 8, children: [
+            for (final m in const [1.0, 5.0, 10.0, 20.0, 30.0, 60.0])
+              ChoiceChip(label: Text(_fmtMinutes(m)), selected: _minutes == m,
+                  onSelected: (_) => setState(() => _minutes = m)),
+          ]),
+          const SizedBox(height: 16),
+        ],
         Text(tr('Quality')),
         const SizedBox(height: 6),
         SegmentedButton<int>(
@@ -185,9 +241,10 @@ String _fmtMinutes(double m) {
 }
 
 class _SavedDialog extends StatelessWidget {
-  const _SavedDialog({required this.path, required this.name});
+  const _SavedDialog({required this.path, required this.name, this.savedAs});
   final String path;
   final String name;
+  final String? savedAs; // SAF display name (Android): the file the user chose
 
   @override
   Widget build(BuildContext context) {
@@ -199,7 +256,12 @@ class _SavedDialog extends StatelessWidget {
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('"$name" ${tr('was rendered to an MP3.')}', style: const TextStyle(fontSize: 14)),
         const SizedBox(height: 8),
-        SelectableText(path, style: const TextStyle(fontSize: 11, color: Colors.white54)),
+        if (savedAs != null && savedAs!.isNotEmpty) ...[
+          Text(tr('Saved to the location you chose, as:'), style: const TextStyle(fontSize: 12, color: Colors.white60)),
+          const SizedBox(height: 2),
+          SelectableText(savedAs!, style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600)),
+        ] else
+          SelectableText(path, style: const TextStyle(fontSize: 11, color: Colors.white54)),
       ]),
       actions: [
         if (isDesktop)
@@ -228,7 +290,7 @@ class _RenderingDialog extends StatelessWidget {
       content: Row(children: [
         const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3, color: _accent)),
         const SizedBox(width: 18),
-        Expanded(child: Text(tr('Rendering your mix…'))),
+        Expanded(child: Text(tr('Rendering your track…'))),
       ]),
     );
   }

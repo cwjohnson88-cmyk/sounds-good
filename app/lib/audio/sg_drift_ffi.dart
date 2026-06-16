@@ -1,6 +1,7 @@
 // Dart FFI bindings for the native Sleep/Drift engine (capi.h sg_drift_*).
 import 'dart:ffi' as ffi;
 import 'dart:io' show Platform;
+import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 
 typedef _CreateC = ffi.Pointer<ffi.Void> Function(ffi.Double);
@@ -40,6 +41,9 @@ class SgDriftEngine {
     _setScape = _lib.lookupFunction<_SetIntC, _SetIntD>('sg_drift_set_scape');
     _setBed = _lib.lookupFunction<_BedC, _BedD>('sg_drift_set_bed');
     _setTone = _lib.lookupFunction<_ToneC, _ToneD>('sg_drift_set_tone');
+    _setScapeLevel = _lib.lookupFunction<_SetFloatC, _SetFloatD>('sg_drift_set_scape_level');
+    _setSpace = _lib.lookupFunction<_SetIntC, _SetIntD>('sg_drift_set_space');
+    _setSpaceAmount = _lib.lookupFunction<_SetFloatC, _SetFloatD>('sg_drift_set_space_amount');
     _loadFile = _lib.lookupFunction<_LoadC, _LoadD>('sg_drift_load_file');
     _setFileLevel = _lib.lookupFunction<_SetFloatC, _SetFloatD>('sg_drift_set_file_level');
     _clearFile = _lib.lookupFunction<_VoidC, _VoidD>('sg_drift_clear_file');
@@ -55,9 +59,10 @@ class SgDriftEngine {
   final ffi.DynamicLibrary _lib;
   late final _CreateD _create;
   late final _VoidD _destroy, _stop;
-  late final _SetIntD _setScape, _setVolume;
+  late final _SetIntD _setScape, _setVolume, _setSpace;
   late final _BedD _setBed;
   late final _ToneD _setTone;
+  late final _SetFloatD _setScapeLevel, _setSpaceAmount;
   late final _LoadD _loadFile;
   late final _SetFloatD _setFileLevel;
   late final _VoidD _clearFile;
@@ -71,6 +76,9 @@ class SgDriftEngine {
   void setScapeNone() => _setScape(_handle, -1); // no soundscape
   void setBed(bool on, double beat, double level) => _setBed(_handle, on ? 1 : 0, beat, level);
   void setTone(double hz, double level) => _setTone(_handle, hz, level);
+  set scapeLevel(double level) => _setScapeLevel(_handle, level);
+  set space(bool on) => _setSpace(_handle, on ? 1 : 0);
+  set spaceAmount(double amount) => _setSpaceAmount(_handle, amount);
   /// Drop in your own track (decoded to memory, loops under the mix). Returns false on failure.
   bool loadFile(String path) {
     final p = path.toNativeUtf8();
@@ -88,6 +96,19 @@ class SgDriftEngine {
   bool exportMp3(String path, double seconds, {int bitrateKbps = 192}) {
     final p = path.toNativeUtf8();
     try { return _exportMp3(_handle, p, seconds, bitrateKbps) == 1; } finally { malloc.free(p); }
+  }
+
+  /// Same render, but OFF the UI thread (a background isolate) so a long export
+  /// can't freeze the app and trigger an Android "not responding" kill.
+  Future<bool> exportMp3Async(String path, double seconds, {int bitrateKbps = 192}) {
+    final addr = _handle.address;
+    return Isolate.run(() {
+      final lib = _open();
+      final fn = lib.lookupFunction<_ExportC, _ExportD>('sg_drift_export_mp3');
+      final p = path.toNativeUtf8();
+      try { return fn(ffi.Pointer.fromAddress(addr), p, seconds, bitrateKbps) == 1; }
+      finally { malloc.free(p); }
+    });
   }
 
   void dispose() {
