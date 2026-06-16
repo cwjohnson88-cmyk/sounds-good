@@ -11,7 +11,16 @@ class Entitlements extends ChangeNotifier {
 
   static const _key = 'full_unlock_v1';
   bool _full = false;
-  bool get isFull => _full;
+
+  // Desktop (Windows/macOS/Linux) builds are always fully unlocked — the paid
+  // "Full Unlock" model is for the mobile app stores only. Mobile keeps the gate.
+  static bool get _desktopUnlocked =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
+  bool get isFull => _full || _desktopUnlocked;
 
   /// Load the persisted flag at startup. Safe to call fire-and-forget; it
   /// notifies listeners when done so any already-built screens refresh.
