@@ -76,8 +76,12 @@ flutter_native_splash:
 # Source art lives in ../branding (lotus + rising sound ripples, purple on white).
 flutter_launcher_icons:
   android: true
+  # Windows icon is a hand-built MULTI-SIZE .ico (16–256) at
+  # windows/runner/resources/app_icon.ico — flutter_launcher_icons only emits a
+  # single 256px entry, which the runtime LoadIcon / taskbar can't render (blank
+  # icon). Keep generate:false so it never overwrites the good multi-size icon.
   windows:
-    generate: true
+    generate: false
     image_path: "../branding/icon_windows_black.png"
     icon_size: 256
   image_path: "../branding/icon_master.png"
