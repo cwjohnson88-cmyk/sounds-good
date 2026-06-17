@@ -50,6 +50,10 @@ Tagline: "Enhanced frequency tuning experience."
   release built + deployed to both install paths (sandboxed + real LOCALAPPDATA);
   APK built + pushed to phone. `flutter analyze` clean. NOT yet committed.
 - Diagnostic kept: native/audio_core/tests/crackle_probe.cpp (measures Drift bed+Space).
+- FOLLOW-UP (2026-06-17): the "Saved settings" chip now highlights by CONTENT MATCH
+  (_mixMatchesCurrent) instead of the old `_activeEq` key, so the active saved setting
+  lights up however it was applied — tapped, opened from a playlist, or restored on
+  launch. Removed the now-unused `_activeEq` field. Both platforms rebuilt + deployed.
 
 ## Tech stack (decided)
 - Flutter (Dart) for the app UI.

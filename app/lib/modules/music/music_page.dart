@@ -92,7 +92,6 @@ class _MusicPageState extends State<MusicPage> {
   final _mixStore = MixPresetStore();
   List<MixPreset> _mixPresets = [];
   final _eqNameController = TextEditingController();
-  String? _activeEq; // 'b:Name' built-in / 'c:idx' custom / 'm:idx' saved mix
   bool _bedOn = false;
   int _bedIndex = 3; // Alpha · Relaxation
   double _bedLevel = 0.18;
@@ -749,10 +748,28 @@ class _MusicPageState extends State<MusicPage> {
     return true;
   }
 
+  // True when a saved setting (MixPreset) equals the settings currently dialed in.
+  // Drives the "Saved settings" chip highlight by CONTENT, so the active setting
+  // lights up however it was applied (tapped, opened from a playlist, restored on
+  // launch) — visual confirmation of which saved setting is on.
+  bool _mixMatchesCurrent(MixPreset m) {
+    if (m.tuning != _tuning) return false;
+    for (var i = 0; i < 6; i++) { if (m.eq[i].round() != _eq[i].round()) return false; }
+    if (m.spaceOn != _spatial) return false;
+    if (m.spaceOn && (m.spaceAmt - _spatialMove).abs() > 0.01) return false;
+    if (m.bedOn != _bedOn) return false;
+    if (m.bedOn && m.bedIndex != _bedIndex) return false;
+    if (m.bedOn && (m.bedLevel - _bedLevel).abs() > 0.005) return false;
+    if (m.eightDOn != _eightD) return false;
+    if (m.eightDOn && (m.eightDRate - _eightDRate).abs() > 0.01) return false;
+    if (m.volume != null && m.volume != _volume) return false;
+    return true;
+  }
+
   // ---- EQ presets (quick built-in curves) ----
   void _applyEqPreset(List<double> gains, String key) {
     for (var i = 0; i < 6 && i < gains.length; i++) { _eq[i] = gains[i]; _engine?.setEqBand(i, gains[i]); }
-    setState(() => _activeEq = null); // a manual EQ pick is no longer a saved mix
+    setState(() {}); // refresh chip highlights (built-in EQ + any matching saved setting)
     _markMixDirty();
   }
 
@@ -764,9 +781,8 @@ class _MusicPageState extends State<MusicPage> {
     setState(() {
       _mixPresets = [..._mixPresets, preset];
       _eqNameController.clear();
-      _activeEq = 'm:${_mixPresets.length - 1}';
     });
-    await _mixStore.save(_mixPresets);
+    await _mixStore.save(_mixPresets); // new preset matches current settings -> auto-highlights
   }
 
   void _applyMixPreset(MixPreset p, String key) {
@@ -777,7 +793,6 @@ class _MusicPageState extends State<MusicPage> {
       _bedOn = p.bedOn; _bedIndex = p.bedIndex; _bedLevel = p.bedLevel;
       _eightD = p.eightDOn; _eightDRate = p.eightDRate;
       if (p.volume != null) _volume = p.volume!; // restore saved volume (older presets: leave as-is)
-      _activeEq = key;
     });
     _pushFx(); // push tuning/eq/space/bed/orbital sound + volume to the engine in one go
     _markMixDirty();
@@ -785,7 +800,7 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   Future<void> _deleteMixPreset(int index) async {
-    setState(() { _mixPresets = [..._mixPresets]..removeAt(index); _activeEq = null; });
+    setState(() { _mixPresets = [..._mixPresets]..removeAt(index); });
     await _mixStore.save(_mixPresets);
   }
 
@@ -1283,7 +1298,7 @@ class _MusicPageState extends State<MusicPage> {
                 Expanded(child: Column(children: [
                   SizedBox(height: 110, child: RotatedBox(quarterTurns: 3, child: Slider(
                     value: _eq[i], min: -12, max: 12,
-                    onChanged: (v) { setState(() { _eq[i] = v; _activeEq = null; }); _engine?.setEqBand(i, v); _markMixDirty(); },
+                    onChanged: (v) { setState(() { _eq[i] = v; }); _engine?.setEqBand(i, v); _markMixDirty(); },
                   ))),
                   Text(_eqLabels[i], style: const TextStyle(fontSize: 10, color: Colors.white54)),
                   Text(_eq[i].toStringAsFixed(0), style: const TextStyle(fontSize: 10)),
@@ -1294,7 +1309,7 @@ class _MusicPageState extends State<MusicPage> {
               _label(tr('Saved settings')),
               Wrap(spacing: 8, runSpacing: 4, children: [
                 for (int i = 0; i < _mixPresets.length; i++)
-                  InputChip(label: Text(_mixPresets[i].name), selected: _activeEq == 'm:$i',
+                  InputChip(label: Text(_mixPresets[i].name), selected: _mixMatchesCurrent(_mixPresets[i]),
                       onPressed: () => _applyMixPreset(_mixPresets[i], 'm:$i'),
                       onDeleted: () => _deleteMixPreset(i)),
               ]),
