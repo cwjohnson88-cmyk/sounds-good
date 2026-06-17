@@ -74,6 +74,12 @@ private:
     // tuning change is heard immediately (then backfills the earlier part). Used
     // for 432/440/444 switches mid-song instead of a full off-to-the-side render.
     void   spawnRetuneInPlace();
+    // Render the track forward FROM a seek point on demand. When the user drags
+    // the timeline past the part that's been progressively rendered (common on
+    // long 432 songs that render slower than they play), this cancels the slow
+    // sequential render and fills [startAt, total) so audio resumes right away at
+    // the seek position instead of waiting for the render to crawl there.
+    void   spawnSeekRender(long long startAt);
 
     double             sampleRate_;
     std::mutex         mtx_;
@@ -81,7 +87,11 @@ private:
     std::string        curPath_;          // last loaded file (re-rendered when tuning changes)
     std::vector<float> bufL_, bufR_;     // playback buffer (pitch already baked in)
     long long          total_    = 0;    // full track length in frames
-    long long          rendered_ = 0;    // frames pitch-rendered so far (progressive; == total_ when done)
+    // The contiguous rendered/playable window is [renderedLo_, rendered_). It's
+    // [0, rendered_) for a normal load; a seek past the rendered point re-anchors
+    // it at the seek position (see spawnSeekRender) so playback resumes quickly.
+    long long          renderedLo_ = 0;  // low edge of the ready window
+    long long          rendered_ = 0;    // high edge (frames ready); == total_ when fully loaded
     std::atomic<bool>  rendering_{false};// a progressive render is filling the buffer
     long long          playhead_ = 0;
     bool               loaded_   = false;

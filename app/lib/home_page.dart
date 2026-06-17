@@ -1,7 +1,6 @@
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'audio/audio_bus.dart';
 import 'brand.dart';
 import 'disclaimer.dart';
 import 'l10n/l10n.dart';
@@ -111,7 +110,11 @@ class _HomePageState extends State<HomePage> {
       drawer: NavigationDrawer(
         selectedIndex: _index,
         onDestinationSelected: (i) {
-          if (i != _index) AudioBus.instance.stopActive(); // never layer across pages
+          // Switching pages no longer stops playback — music (or any source)
+          // keeps playing while you browse other pages. The AudioBus still
+          // guarantees only one source at a time: whenever another page actually
+          // STARTS a sound it claims the bus and stops the previous owner. So
+          // your music persists until you tap a tone/sound somewhere else.
           _goTo(i);
           Navigator.pop(context);
         },

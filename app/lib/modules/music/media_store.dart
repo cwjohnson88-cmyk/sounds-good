@@ -39,12 +39,15 @@ class MediaStoreService {
   }
 
   /// Copy a MediaStore track into the app cache and return a playable path.
-  static Future<String?> cachePath(MusicTrack t) async {
+  /// [priority] routes the actively-tapped track to a dedicated worker so its
+  /// copy isn't queued behind background prefetch/art copies (snappier switches).
+  static Future<String?> cachePath(MusicTrack t, {bool priority = false}) async {
     if (!supported || t.mediaUri == null) return t.path;
     return _ch.invokeMethod<String>('cacheUri', {
       'uri': t.mediaUri,
       'id': t.id,
       'name': t.name,
+      'priority': priority,
     });
   }
 

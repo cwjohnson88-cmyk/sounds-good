@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
+#include <thread>
+#include <chrono>
 
 using namespace sg;
 
@@ -24,6 +26,10 @@ int main() {
     int ok = sg_music_load(m, "out/player_input_440.wav");
     std::printf("  load=%d  duration=%.2fs\n", ok, sg_music_duration(m));
     sg_music_set_tuning(m, 432.0);
+    // The retune runs on a background thread (in the app, playback continues live
+    // while it renders). For this OFFLINE check, wait for it to finish before we
+    // render so we measure the retuned buffer, not the not-yet-rendered one.
+    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
 
     std::vector<float> L(n), R(n);
     int done = 0;
@@ -38,9 +44,18 @@ int main() {
     for (int i = sr; i < 2 * sr; ++i) peak = std::max(peak, static_cast<double>(std::fabs(L[i])));
     std::printf("  rendered, mid-peak=%.3f\n", peak);
 
+    // Seek sanity: jump to 2.0s and confirm playback resumes with real audio
+    // there (not silence) — guards the seek path / ready-window logic.
+    sg_music_seek(m, 2.0);
+    std::vector<float> sL(sr / 2), sR(sr / 2);
+    sg_music_render_offline(m, sL.data(), sR.data(), sr / 2);
+    double seekPeak = 0.0;
+    for (int i = sr / 8; i < sr / 2; ++i) seekPeak = std::max(seekPeak, static_cast<double>(std::fabs(sL[i])));
+    std::printf("  after seek to 2.0s, peak=%.3f\n", seekPeak);
+
     sg_music_destroy(m);
 
-    bool pass = ok && wrote && peak > 0.05;
+    bool pass = ok && wrote && peak > 0.05 && seekPeak > 0.05;
     std::printf(pass ? "PASS: file player decoded + retuned + rendered\n" : "FAIL\n");
     return pass ? 0 : 1;
 }

@@ -81,9 +81,13 @@ class MainActivity : FlutterActivity() {
                     val uri = call.argument<String>("uri")
                     val id = call.argument<String>("id")
                     val name = call.argument<String>("name") ?: "track"
+                    // The track the user just TAPPED runs on a dedicated executor so its
+                    // copy is never stuck behind background prefetch/art copies (which
+                    // was the intermittent "few seconds" album-switch delay).
+                    val priority = call.argument<Boolean>("priority") ?: false
                     if (uri == null || id == null) {
                         result.error("bad_args", "uri and id required", null)
-                    } else io.execute {
+                    } else (if (priority) ioPlay else io).execute {
                         try { val r = cacheUri(uri, id, name); runOnUiThread { result.success(r) } }
                         catch (e: Exception) { runOnUiThread { result.error("cache_failed", e.message, null) } }
                     }
@@ -186,6 +190,9 @@ class MainActivity : FlutterActivity() {
 
     // Background worker for MediaStore queries + file copies (keeps the UI thread free).
     private val io = java.util.concurrent.Executors.newFixedThreadPool(2)
+    // Dedicated single worker for the actively-tapped track's copy so it isn't
+    // queued behind background prefetch/album-art work on the shared pool.
+    private val ioPlay = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     /** All music tracks across every external volume, with tags. */
     private fun queryAudio(): List<Map<String, Any?>> {

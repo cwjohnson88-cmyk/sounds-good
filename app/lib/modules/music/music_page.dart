@@ -399,15 +399,15 @@ class _MusicPageState extends State<MusicPage> {
     showModalBottomSheet(context: context, showDragHandle: true, isScrollControlled: true,
       builder: (_) => SafeArea(top: false, child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(title: Text(tr('Playlist track'), style: const TextStyle(fontWeight: FontWeight.bold))),
+          ListTile(title: Text(tr('Playlist settings'), style: const TextStyle(fontWeight: FontWeight.bold))),
           ListTile(leading: const Icon(Icons.tune, color: _accent), title: Text(tr('Use current settings')),
-              subtitle: Text(tr('Save the effects you have dialed in now.')),
+              subtitle: Text(tr('Save the tuning & effects you have dialed in now.')),
               onTap: () { Navigator.pop(context); _assignPlaylistMix(pl, _currentMix(tr('Custom'))); }),
           for (final m in _mixPresets)
             ListTile(leading: const Icon(Icons.bookmark_outline), title: Text(m.name),
                 onTap: () { Navigator.pop(context); _assignPlaylistMix(pl, m); }),
           if (pl.mix != null)
-            ListTile(leading: const Icon(Icons.clear), title: Text(tr('Remove track (use last-used)')),
+            ListTile(leading: const Icon(Icons.clear), title: Text(tr('Remove setting (use last-used)')),
                 onTap: () { Navigator.pop(context); _assignPlaylistMix(pl, null); }),
         ]),
       )));
@@ -433,7 +433,9 @@ class _MusicPageState extends State<MusicPage> {
     // already have a real path. The copy runs off the UI thread.
     String? path = t.path;
     if (t.isMediaStore) {
-      path = _cachePaths[t.id] ?? await MediaStoreService.cachePath(t);
+      // Priority copy: the user is waiting on THIS track, so it jumps ahead of
+      // any background prefetch/art copies.
+      path = _cachePaths[t.id] ?? await MediaStoreService.cachePath(t, priority: true);
       // A newer tap superseded this one while we were copying — abort so we don't
       // clobber the new track and "start over".
       if (gen != _playGen) return;
@@ -1218,7 +1220,12 @@ class _MusicPageState extends State<MusicPage> {
             Card(child: ExpansionTile(
               title: Text(pl.name),
               subtitle: Text('${pl.trackIds.length} ${tr(pl.trackIds.length == 1 ? 'track' : 'tracks')}'
-                  '${pl.mix != null ? ' · ${tr('track')}: ${pl.mix!.name}' : ''}'),
+                  '${pl.mix != null ? ' · ${tr('setting')}: ${pl.mix!.name}' : ''}'),
+              // Opening a playlist activates ITS OWN saved setting (tuning/EQ/etc.)
+              // so the effects panel "pops up" with that playlist's setting rather
+              // than the last-used one. Playlists with no saved setting are left
+              // untouched (they keep whatever's currently dialed in).
+              onExpansionChanged: (open) { if (open && pl.mix != null) _applyMixPreset(pl.mix!, 'pl'); },
               children: [
                 Row(children: [
                   TextButton.icon(
@@ -1231,10 +1238,11 @@ class _MusicPageState extends State<MusicPage> {
                   TextButton.icon(onPressed: () => _deletePlaylist(pl),
                       icon: const Icon(Icons.delete_outline), label: Text(tr('Delete'))),
                 ]),
-                // Associate a saved mix with this playlist (always used when it plays).
+                // Bind a saved setting (tuning/EQ/effects) to this playlist — it's
+                // applied whenever the playlist is opened or played.
                 Align(alignment: Alignment.centerLeft, child: TextButton.icon(
                   icon: const Icon(Icons.tune, size: 18),
-                  label: Text(pl.mix == null ? tr('Set playlist track') : '${tr('Track')}: ${pl.mix!.name}'),
+                  label: Text(pl.mix == null ? tr('Save settings to this playlist') : '${tr('Setting')}: ${pl.mix!.name}'),
                   onPressed: () => _setPlaylistMix(pl),
                 )),
                 for (final t in _tracksOf(pl))
@@ -1341,7 +1349,7 @@ class _MusicPageState extends State<MusicPage> {
               FilledButton.tonal(onPressed: _saveMixPreset, child: Text(tr('Save'))),
             ]),
             Padding(padding: const EdgeInsets.only(top: 6),
-              child: Text(tr('Saves tuning, EQ, space, orbital sound and tone bed together.'),
+              child: Text(tr('Saves tuning, EQ, space, orbital sound, tone bed and volume together.'),
                   style: const TextStyle(fontSize: 11, color: Colors.white54))),
           ],
         ),

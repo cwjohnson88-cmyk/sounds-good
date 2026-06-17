@@ -151,7 +151,7 @@ void FilePlayer::spawnLoad(const std::string& path, bool preservePos) {
                 if (gen != loadGen_.load()) return;
                 const long long nt = static_cast<long long>(L.size());
                 bufL_ = std::move(L); bufR_ = std::move(R);
-                total_ = nt; rendered_ = nt; rendering_.store(false);
+                total_ = nt; renderedLo_ = 0; rendered_ = nt; rendering_.store(false);
                 playhead_ = std::min(playhead_, nt); loaded_ = true;
                 startNeeded = !playing_;
             }
@@ -174,7 +174,7 @@ void FilePlayer::spawnLoad(const std::string& path, bool preservePos) {
             if (gen != loadGen_.load()) { ma_decoder_uninit(&dec); return; }
             bufL_.clear(); bufR_.clear();
             if (n > 0) { bufL_.reserve(static_cast<size_t>(n)); bufR_.reserve(static_cast<size_t>(n)); }
-            total_ = n > 0 ? n : 1; rendered_ = 0; rendering_.store(true);
+            total_ = n > 0 ? n : 1; renderedLo_ = 0; rendered_ = 0; rendering_.store(true);
             playhead_ = 0; loaded_ = true;
             eq_.reset(); reverb_.reset(); eightD_.reset();
         }
@@ -281,6 +281,10 @@ void FilePlayer::spawnRetuneInPlace() {
         startAt = playhead_;
         totalAtStart = total_;
         factor = currentFactor();
+        // The retune re-renders the WHOLE buffer from the file (audible region
+        // then backfill), so the full track becomes playable again — reset the
+        // ready window to the whole buffer (it may have been re-anchored by a seek).
+        renderedLo_ = 0; rendered_ = totalAtStart;
     }
     // Edge case: the track is still buffering its first seconds — fall back to the
     // safe full render-and-swap path rather than racing the in-flight loader.
@@ -375,9 +379,11 @@ bool FilePlayer::loadFile(const char* path) {
     long long n = 0;
     if (!decodeFile(path, gen, loadGen_, L, R, n)) return false;
     std::lock_guard<std::mutex> lk(mtx_);
+    curPath_ = path;            // so a later tuning change can re-render this file too
     bufL_ = std::move(L);
     bufR_ = std::move(R);
     total_ = n;
+    renderedLo_ = 0;
     rendered_ = n;
     rendering_.store(false);
     playhead_ = 0;
@@ -390,7 +396,7 @@ bool FilePlayer::loadFile(const char* path) {
 
 void FilePlayer::silenceNow() {
     std::lock_guard<std::mutex> lk(mtx_);
-    loaded_ = false; playhead_ = 0; total_ = 0; rendered_ = 0; rendering_.store(false);
+    loaded_ = false; playhead_ = 0; total_ = 0; renderedLo_ = 0; rendered_ = 0; rendering_.store(false);
 }
 
 void FilePlayer::loadAsyncAndPlay(const char* path) {
@@ -437,7 +443,7 @@ bool FilePlayer::advanceToPreloaded() {
         std::lock_guard<std::mutex> lk(mtx_);
         if (!nextReady_.load()) return false;
         bufL_ = std::move(nextL_); bufR_ = std::move(nextR_);
-        total_ = nextTotal_; rendered_ = nextTotal_; rendering_.store(false);
+        total_ = nextTotal_; renderedLo_ = 0; rendered_ = nextTotal_; rendering_.store(false);
         playhead_ = 0; loaded_ = true;
         nextReady_.store(false);
         startNeeded = !playing_;
@@ -465,15 +471,15 @@ void FilePlayer::renderBlock(float* L, float* R, int frames) {
     // progressive render hasn't caught up yet, output brief silence and wait. When
     // the track ends and a preloaded next is ready, swap it in — TRUE gapless.
     for (int i = 0; i < frames; ) {
-        if (playhead_ < rendered_) {
+        if (playhead_ >= renderedLo_ && playhead_ < rendered_) {
             srcL_[i] = bufL_[static_cast<size_t>(playhead_)];
             srcR_[i] = bufR_[static_cast<size_t>(playhead_)];
             ++playhead_; ++i;
         } else if (rendering_.load() && playhead_ < total_) {
-            srcL_[i] = 0.0f; srcR_[i] = 0.0f; ++i; // render catching up — wait (don't advance)
+            srcL_[i] = 0.0f; srcR_[i] = 0.0f; ++i; // render catching up (forward or after a seek) — wait
         } else if (playhead_ >= total_ && nextReady_.load()) {
             bufL_ = std::move(nextL_); bufR_ = std::move(nextR_);
-            total_ = nextTotal_; rendered_ = nextTotal_; rendering_.store(false);
+            total_ = nextTotal_; renderedLo_ = 0; rendered_ = nextTotal_; rendering_.store(false);
             playhead_ = 0;
             nextReady_.store(false);
             justAdvanced_.store(true); // tell the UI to update the now-playing info
@@ -562,12 +568,128 @@ void FilePlayer::pause() {
 }
 
 void FilePlayer::seekSeconds(double s) {
-    std::lock_guard<std::mutex> lk(mtx_);
-    long long p = static_cast<long long>(s * sampleRate_);
-    playhead_ = std::max(0LL, std::min(p, total_));
-    eq_.reset();
-    reverb_.reset();
-    eightD_.reset();
+    bool needRender = false;
+    long long target = 0;
+    {
+        std::lock_guard<std::mutex> lk(mtx_);
+        target = std::max(0LL, std::min(static_cast<long long>(s * sampleRate_), total_));
+        playhead_ = target;
+        eq_.reset();
+        reverb_.reset();
+        eightD_.reset();
+        // In the ready window -> instant. Otherwise the buffer hasn't been
+        // rendered there yet (a long 432 song still rendering, or seeking back
+        // out of a re-anchored window): render from the seek point so audio
+        // resumes right away instead of waiting for the sequential render.
+        if (!(target >= renderedLo_ && target < rendered_) && loaded_ && total_ > 0 && !curPath_.empty()) {
+            needRender = true;
+        }
+    }
+    if (needRender) spawnSeekRender(target);
+}
+
+// Cancel any in-flight load and render the track forward from `startAt`, growing
+// the ready window so playback resumes at the seek point within a fraction of a
+// second (one decode chunk, +pitch-shifter latency at 432) rather than after the
+// whole rest of the track is sequentially rendered.
+void FilePlayer::spawnSeekRender(long long startAt) {
+    std::string path;
+    long long tot = 0;
+    double factor = 1.0;
+    {
+        std::lock_guard<std::mutex> lk(mtx_);
+        path = curPath_;
+        tot = total_;
+        if (path.empty() || !loaded_ || tot <= 0) return;
+        if (startAt < 0) startAt = 0;
+        if (startAt > tot) startAt = tot;
+        factor = currentFactor();
+        // Make the buffer full-length so we can write at absolute indices from
+        // the seek point (a still-streaming load may have only grown part-way).
+        if (static_cast<long long>(bufL_.size()) < tot) {
+            bufL_.resize(static_cast<size_t>(tot), 0.0f);
+            bufR_.resize(static_cast<size_t>(tot), 0.0f);
+        }
+        renderedLo_ = startAt;       // window re-anchors at the seek point
+        rendered_   = startAt;       // nothing past it is ready yet
+        playhead_   = std::min(playhead_, tot);
+        rendering_.store(true);
+    }
+    const int gen = ++loadGen_;      // cancels the in-flight sequential load
+    std::thread([this, path, gen, factor, startAt, tot]() {
+#ifdef __ANDROID__
+        setpriority(PRIO_PROCESS, 0, 4); // just under the audio thread — finish fast
+#endif
+        const bool retune = std::fabs(factor - 1.0) >= 1e-4;
+        const long long fadeF = static_cast<long long>(0.015 * sampleRate_); // 15ms fade-in at the seek edge
+        ma_decoder_config dcfg = ma_decoder_config_init(ma_format_f32, 2, static_cast<ma_uint32>(sampleRate_));
+        ma_decoder dec;
+        if (ma_decoder_init_file(path.c_str(), &dcfg, &dec) != MA_SUCCESS) {
+            std::lock_guard<std::mutex> lk(mtx_); if (gen == loadGen_.load()) rendering_.store(false); return;
+        }
+        ma_decoder_seek_to_pcm_frame(&dec, static_cast<ma_uint64>(startAt));
+        const ma_uint64 chunk = 8192;
+        std::vector<float> tmp(static_cast<size_t>(chunk) * 2);
+
+        if (!retune) {
+            long long w = startAt;
+            for (;;) {
+                if (gen != loadGen_.load()) { ma_decoder_uninit(&dec); return; }
+                ma_uint64 got = 0;
+                ma_result r = ma_decoder_read_pcm_frames(&dec, tmp.data(), chunk, &got);
+                {
+                    std::lock_guard<std::mutex> lk(mtx_);
+                    if (gen != loadGen_.load()) { ma_decoder_uninit(&dec); return; }
+                    for (ma_uint64 i = 0; i < got && w < tot && w < static_cast<long long>(bufL_.size()); ++i, ++w) {
+                        float gl = tmp[static_cast<size_t>(i) * 2], gr = tmp[static_cast<size_t>(i) * 2 + 1];
+                        const long long d = w - startAt;
+                        if (d < fadeF) { const float g = static_cast<float>(d) / static_cast<float>(fadeF); gl *= g; gr *= g; }
+                        bufL_[static_cast<size_t>(w)] = gl; bufR_[static_cast<size_t>(w)] = gr;
+                    }
+                    rendered_ = w;
+                }
+                if (r != MA_SUCCESS || got < chunk || w >= tot) break;
+                std::this_thread::yield();
+            }
+        } else {
+            PitchShifter ps; ps.prepare(sampleRate_, 2); ps.setFactor(factor);
+            const long long lat = ps.latencySamples();
+            std::vector<float> inL(chunk), inR(chunk), outCL(chunk), outCR(chunk);
+            long long produced = 0, w = startAt;
+            bool decEof = false;
+            const long long guard = (tot - startAt) + lat + 64LL * chunk;
+            while (w < tot && produced < guard) {
+                if (gen != loadGen_.load()) { ma_decoder_uninit(&dec); return; }
+                ma_uint64 got = 0;
+                if (!decEof) { ma_result r = ma_decoder_read_pcm_frames(&dec, tmp.data(), chunk, &got); if (r != MA_SUCCESS || got < chunk) decEof = true; }
+                for (ma_uint64 k = 0; k < chunk; ++k) {
+                    if (k < got) { inL[k] = tmp[static_cast<size_t>(k) * 2]; inR[k] = tmp[static_cast<size_t>(k) * 2 + 1]; }
+                    else { inL[k] = 0.0f; inR[k] = 0.0f; }
+                }
+                const float* inP[2] = { inL.data(), inR.data() };
+                float* outP[2] = { outCL.data(), outCR.data() };
+                ps.process(inP, outP, static_cast<int>(chunk));
+                {
+                    std::lock_guard<std::mutex> lk(mtx_);
+                    if (gen != loadGen_.load()) { ma_decoder_uninit(&dec); return; }
+                    for (ma_uint64 k = 0; k < chunk; ++k) {
+                        const long long gp = produced + static_cast<long long>(k);
+                        if (gp < lat) continue;
+                        if (w >= tot || w >= static_cast<long long>(bufL_.size())) break;
+                        float gl = outCL[k], gr = outCR[k];
+                        const long long d = w - startAt;
+                        if (d < fadeF) { const float g = static_cast<float>(d) / static_cast<float>(fadeF); gl *= g; gr *= g; }
+                        bufL_[static_cast<size_t>(w)] = gl; bufR_[static_cast<size_t>(w)] = gr; ++w;
+                    }
+                    rendered_ = w;
+                }
+                produced += chunk;
+                std::this_thread::yield();
+            }
+        }
+        ma_decoder_uninit(&dec);
+        { std::lock_guard<std::mutex> lk(mtx_); if (gen == loadGen_.load()) rendering_.store(false); }
+    }).detach();
 }
 
 // Changing the tuning re-renders the loaded track (offline, on a thread) at the

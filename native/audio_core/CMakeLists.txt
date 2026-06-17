@@ -120,3 +120,9 @@ add_custom_command(TARGET click_test PRE_BUILD
 # 3D spatializer (full-sphere binaural placer) unit test.
 add_executable(spatial3d_test tests/spatial3d_test.cpp)
 target_link_libraries(spatial3d_test PRIVATE sg_audio_core)
+
+# Crackle probe: measures the Sleep bed+Space scenario (diagnostic).
+add_executable(crackle_probe tests/crackle_probe.cpp)
+target_link_libraries(crackle_probe PRIVATE sg_audio_core_ffi)
+add_custom_command(TARGET crackle_probe PRE_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:crackle_probe>/out)

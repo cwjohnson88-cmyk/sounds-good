@@ -3,6 +3,54 @@
 Sounds Good is a cross-platform (iOS + Android) sound and frequency app.
 Tagline: "Enhanced frequency tuning experience."
 
+## 7-fix batch (2026-06-17) — My Music + Sleep + page persistence
+1. **SEEK-NEAR-END no longer stalls (FilePlayer).** Dragging the timeline past the
+   progressively-rendered point (common on long 432 songs that render slower than
+   they play) used to output silence until the sequential render crawled there.
+   Added a ready WINDOW `[renderedLo_, rendered_)` that always contains the playhead;
+   `seekSeconds` now, when the target is outside the window, calls new
+   `spawnSeekRender(startAt)` which cancels the in-flight load (loadGen_) and renders
+   FORWARD from the seek point (15ms fade-in at the edge), so audio resumes in a
+   fraction of a second. Normal in-window seeks stay instant. renderedLo_ reset to 0
+   in every buffer-(re)establishing path; spawnRetuneInPlace resets the window to full.
+2. **REVERB denormal flush (Reverb.h `sgFlushDenorm`).** Comb/allpass feedback is now
+   flushed below ~1e-15 so the reverb tail decaying to silence can't drift into
+   denormal range (x86/desktop denormal arithmetic is ~100x slower -> CPU spikes ->
+   faint crackle). Fixes the desktop silent-tail case. NOTE: the user's PHONE
+   "binaural-beat + Space = tick like a record" was MEASURED clean offline
+   (crackle_probe.cpp: steady level, 0 kinks/30s, limiter never pinned; bed
+   continuously excites the reverb so no denormals there) -> that symptom is a
+   realtime delivery artifact (almost certainly Bluetooth earbuds, the documented
+   gotcha), NOT a DSP bug. Pending user confirm: BT vs wired.
+3. **MUSIC PERSISTS ACROSS PAGES (home_page.dart).** Removed `AudioBus.stopActive()`
+   on drawer page-switch. Music keeps playing while you browse; the AudioBus still
+   stops it the moment another page CLAIMS the bus (starts a tone/sound). Removed the
+   now-unused audio_bus import.
+4. **Volume in save-setting description (music_page).** "Saves tuning, EQ, space,
+   orbital sound, tone bed and volume together." (volume was already saved). es/ru/th updated.
+5. **ALBUM-SWITCH LAG (MainActivity.kt + media_store + music_page).** Root cause: a
+   single shared 2-thread `io` executor handled query + prefetch copies + album-art,
+   so the just-TAPPED track's copy queued behind background work (intermittent "few
+   seconds"). Added a dedicated `ioPlay` single-thread executor; `cacheUri` takes a
+   `priority` flag; `cachePath(priority:true)` for the tapped track (_playIndex),
+   background prefetch stays on `io`.
+6. **TUNING never slips (verified).** Audited every load/preload/gapless/retune path —
+   all apply `currentFactor()` consistently and re-preload on tuning change. Found +
+   fixed one real gap: `loadFile` (sync path) never set `curPath_`, so a sync-loaded
+   file couldn't retune; now it does. file_player_test was failing 440 (PRE-EXISTING,
+   proven by stashing my changes) because of that + an async-retune race; fixed the
+   test to wait for the async retune, now passes 432. App path (loadAsyncAndPlay) was
+   always fine.
+7. **PER-PLAYLIST EQ settings (music_page).** Opening (expanding) a playlist now applies
+   ITS saved setting via `onExpansionChanged` (the saved tuning/EQ "pops up"), not just
+   on play. Playlists with no saved setting are left untouched. Relabeled the binding
+   from "track" to "setting"/"settings" to match the EQ panel wording; new strings in
+   es/ru/th. (MixPreset/pl.mix data model unchanged.)
+- Native: full suite + click_test PASS (all clicks=0), numpy parity PASS. Windows
+  release built + deployed to both install paths (sandboxed + real LOCALAPPDATA);
+  APK built + pushed to phone. `flutter analyze` clean. NOT yet committed.
+- Diagnostic kept: native/audio_core/tests/crackle_probe.cpp (measures Drift bed+Space).
+
 ## Tech stack (decided)
 - Flutter (Dart) for the app UI.
 - A shared C++ audio/DSP core, called from Dart via FFI. All real-time audio lives here.
