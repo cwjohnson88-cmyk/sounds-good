@@ -101,11 +101,17 @@ class _MusicPageState extends State<MusicPage> {
   double _eightDRate = 0.4;
   int _volume = 8;
   bool _mixDirty = false; // a mix control changed; _tick persists it (debounced)
+  // The GLOBAL (all-songs/albums) setting. Restored whenever non-playlist content
+  // plays; a playlist temporarily overrides it with its own saved setting.
+  MixPreset? _globalMix;
+  bool _playlistContext = false;     // a playlist's setting is the active override
+  bool _applyingPlaylistMix = false; // guard: a playlist/auto apply isn't a user edit to the global
 
   @override
   void initState() {
     super.initState();
     try { _engine = SgMusicEngine(); } catch (e) { _loadError = '$e'; }
+    _globalMix = _currentMix('last'); // baseline all-songs setting until the saved one loads
     _store.load().then((t) {
       if (mounted) setState(() => _library = t);
       _resolveDesktopArtIfNeeded(); // back-fill cover art for already-imported tracks
@@ -130,6 +136,7 @@ class _MusicPageState extends State<MusicPage> {
         _eightD = m.eightDOn; _eightDRate = m.eightDRate;
         if (m.volume != null) _volume = m.volume!;
       });
+      _globalMix = m; // the persisted all-songs setting
       _pushFx(); // apply to the engine (doesn't start playback)
     });
     _ticker = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
@@ -246,13 +253,17 @@ class _MusicPageState extends State<MusicPage> {
     super.dispose();
   }
 
-  // Mark the current mix changed; _tick persists it (debounced so dragging an EQ
-  // slider doesn't hammer storage). Restored on next launch (see initState).
-  void _markMixDirty() => _mixDirty = true;
+  // Mark the GLOBAL (all-songs) setting changed; _tick persists it (debounced).
+  // Only general-context edits update the global — playlist applies/previews are
+  // guarded so they never redefine your all-songs setting.
+  void _markMixDirty() {
+    if (_applyingPlaylistMix || _playlistContext) return;
+    _mixDirty = true;
+  }
 
   void _tick() {
     // Persist the last-used mix even while paused (runs before the play guard).
-    if (_mixDirty) { _mixDirty = false; _mixStore.saveLast(_currentMix('last')); }
+    if (_mixDirty) { _mixDirty = false; _globalMix = _currentMix('last'); _mixStore.saveLast(_globalMix!); }
     final e = _engine;
     if (e == null || !_playing || _seeking) return;
     // The engine may have GAPLESSLY advanced into the preloaded next track —
@@ -326,9 +337,16 @@ class _MusicPageState extends State<MusicPage> {
   void _playQueue(List<MusicTrack> queue, int index, {MixPreset? mix}) {
     _shuffle = false;
     _queue = queue;
-    // A playlist applies its own saved mix; normal song play keeps the
-    // last-used settings (so it just uses whatever's currently dialed in).
-    if (mix != null) _applyMixPreset(mix, 'pl');
+    // A playlist applies its OWN saved setting; non-playlist songs/albums revert
+    // to the global (all-songs) setting. Guarded so neither apply is mistaken for
+    // a user edit to the global.
+    if (mix != null) {
+      _playlistContext = true;
+      _applyingPlaylistMix = true; _applyMixPreset(mix, 'pl'); _applyingPlaylistMix = false;
+    } else {
+      _playlistContext = false;
+      if (_globalMix != null) { _applyingPlaylistMix = true; _applyMixPreset(_globalMix!, 'global'); _applyingPlaylistMix = false; }
+    }
     _playIndex(index);
   }
 
@@ -1240,7 +1258,7 @@ class _MusicPageState extends State<MusicPage> {
               // so the effects panel "pops up" with that playlist's setting rather
               // than the last-used one. Playlists with no saved setting are left
               // untouched (they keep whatever's currently dialed in).
-              onExpansionChanged: (open) { if (open && pl.mix != null) _applyMixPreset(pl.mix!, 'pl'); },
+              onExpansionChanged: (open) { if (open && pl.mix != null) { _playlistContext = true; _applyingPlaylistMix = true; _applyMixPreset(pl.mix!, 'pl'); _applyingPlaylistMix = false; } },
               children: [
                 Row(children: [
                   TextButton.icon(

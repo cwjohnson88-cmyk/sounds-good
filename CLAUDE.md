@@ -54,6 +54,19 @@ Tagline: "Enhanced frequency tuning experience."
   (_mixMatchesCurrent) instead of the old `_activeEq` key, so the active saved setting
   lights up however it was applied — tapped, opened from a playlist, or restored on
   launch. Removed the now-unused `_activeEq` field. Both platforms rebuilt + deployed.
+- FOLLOW-UP 2 (2026-06-17): GLOBAL vs PLAYLIST setting. A playlist's setting used to
+  "stick" after you played a non-playlist song. Now music_page tracks a `_globalMix`
+  (the all-songs setting, persisted via mixStore.saveLast) + `_playlistContext`:
+  `_playQueue(mix!=null)` -> playlist context (apply playlist setting); `mix==null`
+  (library/album/genre/artist) -> general context (RESTORE _globalMix). `_markMixDirty`
+  only persists the global when NOT in playlist context (guarded by `_applyingPlaylistMix`
+  during playlist/auto applies), so opening/playing a playlist never overwrites the
+  global. _globalMix seeded in initState + from loadLast.
+- DESKTOP ICON -> matches phone (2026-06-17): regenerated app_icon.ico from a WHITE
+  tile with CURVED corners (tools/make_desktop_icon_master.py rounds icon_master.png at
+  ~22% radius, transparent outside) for cross-platform consistency. make_ico_bmp.py now
+  derives the 1bpp AND mask from alpha so the rounded/transparent corners render on every
+  icon path. Shortcut repointed to a fresh-named lotus_white.ico (dodges the icon cache).
 
 ## Tech stack (decided)
 - Flutter (Dart) for the app UI.

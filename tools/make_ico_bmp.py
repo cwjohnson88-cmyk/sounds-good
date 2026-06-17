@@ -26,10 +26,18 @@ def dib_for(size):
         for x in range(size):
             r, g, b, a = px[x, y]
             xor += bytes((b, g, r, a))
-    # AND mask: 1bpp, rows padded to 4 bytes, all 0 (fully opaque)
+    # AND mask: 1bpp, rows padded to 4 bytes, bottom-up. Bit=1 => transparent.
+    # Derived from alpha so rounded/transparent corners render correctly on every
+    # icon path (modern Windows uses the 32bpp alpha; the legacy path uses this).
     row_bytes = ((size + 31) // 32) * 4
-    andmask = bytes(row_bytes * size)
-    return hdr + bytes(xor) + andmask
+    andmask = bytearray()
+    for y in range(size - 1, -1, -1):
+        row = bytearray(row_bytes)
+        for x in range(size):
+            if px[x, y][3] < 128:        # transparent pixel
+                row[x >> 3] |= (0x80 >> (x & 7))
+        andmask += row
+    return hdr + bytes(xor) + bytes(andmask)
 
 entries = [(s, dib_for(s)) for s in SIZES]
 
