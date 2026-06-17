@@ -62,6 +62,16 @@ Tagline: "Enhanced frequency tuning experience."
   only persists the global when NOT in playlist context (guarded by `_applyingPlaylistMix`
   during playlist/auto applies), so opening/playing a playlist never overwrites the
   global. _globalMix seeded in initState + from loadLast.
+- REMOVE TRACK FROM APP (2026-06-17): long-press (phone) / right-click (desktop) on any
+  song row -> `_trackActions` bottom sheet (Add to playlist / Remove from app). "Remove
+  from app" = `_removeTrackFromApp`: drops it from the library AND (for MediaStore tracks)
+  adds the id to a persisted hidden set (HiddenTracksStore, key sg_hidden_tracks_v1) that
+  `_scanDevice` + the initial library load now filter by, so a device re-scan can't bring
+  it back. App-level only — does NOT delete the file from the device. Undo snackbar restores
+  it (`_restoreHiddenTrack`). Wired on _songTile (songs/albums/artists/genres) and playlist
+  rows. _hidden loaded BEFORE the first scan in initState. Replaced the old non-persistent
+  `_deleteTrackById`. Trailing delete icon now also persists; in playlists the trailing icon
+  still means "remove from playlist" (distinct from the menu's app-wide removal). es/ru/th added.
 - DESKTOP ICON -> matches phone (2026-06-17): regenerated app_icon.ico from a WHITE
   tile with CURVED corners (tools/make_desktop_icon_master.py rounds icon_master.png at
   ~22% radius, transparent outside) for cross-platform consistency. make_ico_bmp.py now

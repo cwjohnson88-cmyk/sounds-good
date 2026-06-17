@@ -196,6 +196,23 @@ class MusicPlaylistStore {
   }
 }
 
+/// Ids of tracks the user removed from the app. Persisted so a device re-scan
+/// (Android MediaStore) doesn't bring them back. App-level only — this never
+/// deletes the actual audio file from the device.
+class HiddenTracksStore {
+  static const _key = 'sg_hidden_tracks_v1';
+
+  Future<Set<String>> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getStringList(_key) ?? const <String>[]).toSet();
+  }
+
+  Future<void> save(Set<String> ids) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_key, ids.toList());
+  }
+}
+
 class MusicLibraryStore {
   static const _key = 'sg_music_library_v1';
 

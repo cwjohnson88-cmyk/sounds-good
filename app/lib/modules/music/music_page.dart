@@ -58,6 +58,8 @@ class _MusicPageState extends State<MusicPage> {
   String? _loadError;
   final _store = MusicLibraryStore();
   final _plStore = MusicPlaylistStore();
+  final _hiddenStore = HiddenTracksStore();
+  Set<String> _hidden = {}; // track ids removed from the app (persist across scans)
   Timer? _ticker;
 
   int _view = 4; // 0=Songs 1=Albums 2=Artists 3=Genres 4=Playlists (opens on Playlists)
@@ -112,8 +114,12 @@ class _MusicPageState extends State<MusicPage> {
     super.initState();
     try { _engine = SgMusicEngine(); } catch (e) { _loadError = '$e'; }
     _globalMix = _currentMix('last'); // baseline all-songs setting until the saved one loads
-    _store.load().then((t) {
-      if (mounted) setState(() => _library = t);
+    // Load the hidden set FIRST so the library load + device scan both exclude
+    // tracks the user removed from the app.
+    _hiddenStore.load().then((h) {
+      _hidden = h;
+      _store.load().then((t) {
+      if (mounted) setState(() => _library = t.where((x) => !_hidden.contains(x.id)).toList());
       _resolveDesktopArtIfNeeded(); // back-fill cover art for already-imported tracks
       // Reconnect the transport to whatever the (singleton) engine is already
       // playing — e.g. after the Android UI was recreated mid-song.
@@ -121,6 +127,7 @@ class _MusicPageState extends State<MusicPage> {
       // On Android, if audio access is already granted, refresh the device
       // library quietly so newly added music shows up without a manual tap.
       _autoScanIfGranted();
+      });
     });
     _plStore.load().then((p) { if (mounted) setState(() => _playlists = p); });
     _mixStore.load().then((p) { if (mounted) setState(() => _mixPresets = p); });
@@ -634,8 +641,47 @@ class _MusicPageState extends State<MusicPage> {
     await _store.save(_library);
   }
 
-  Future<void> _deleteTrackById(String id) async {
-    setState(() => _library = [..._library]..removeWhere((t) => t.id == id));
+  // Long-press (phone) / right-click (desktop) actions for a track.
+  void _trackActions(MusicTrack t) {
+    final artist = t.artist?.trim();
+    showModalBottomSheet(context: context, showDragHandle: true, builder: (_) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+          title: Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: (artist != null && artist.isNotEmpty)
+              ? Text(artist, maxLines: 1, overflow: TextOverflow.ellipsis) : null,
+        ),
+        const Divider(height: 1),
+        ListTile(leading: const Icon(Icons.playlist_add), title: Text(tr('Add to playlist')),
+            onTap: () { Navigator.pop(context); _addTrackMenu(t); }),
+        ListTile(
+          leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+          title: Text(tr('Remove from app'), style: const TextStyle(color: Colors.redAccent)),
+          subtitle: Text(tr("Hides it from songs, albums and artists. Won't delete the file from your device.")),
+          onTap: () { Navigator.pop(context); _removeTrackFromApp(t); },
+        ),
+      ]),
+    ));
+  }
+
+  // Remove a track from the app's library entirely (songs/albums/artists/genres
+  // and, by extension, playlists). Persisted via the hidden set so a device
+  // re-scan won't bring it back. Does NOT delete the file from the device.
+  Future<void> _removeTrackFromApp(MusicTrack t) async {
+    setState(() => _library = [..._library]..removeWhere((x) => x.id == t.id));
+    if (t.isMediaStore) { _hidden.add(t.id); await _hiddenStore.save(_hidden); }
+    await _store.save(_library);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('${tr('Removed from app')}: ${t.displayTitle}'),
+      action: SnackBarAction(label: tr('Undo'), onPressed: () => _restoreHiddenTrack(t)),
+    ));
+  }
+
+  Future<void> _restoreHiddenTrack(MusicTrack t) async {
+    if (t.isMediaStore) { _hidden.remove(t.id); await _hiddenStore.save(_hidden); }
+    setState(() { if (!_library.any((x) => x.id == t.id)) _library = [..._library, t]; });
     await _store.save(_library);
   }
 
@@ -662,7 +708,8 @@ class _MusicPageState extends State<MusicPage> {
     }
     if (mounted) setState(() => _scanning = true);
     try {
-      final found = await MediaStoreService.query();
+      // Exclude tracks the user removed from the app (so they don't reappear).
+      final found = (await MediaStoreService.query()).where((t) => !_hidden.contains(t.id)).toList();
       // Keep anything the user imported by hand; replace the scanned set.
       final imported = _library.where((t) => !t.isMediaStore).toList();
       if (!mounted) return;
@@ -1045,8 +1092,12 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   // One song row, played within [queue] at [index]. Shows cover art + title/artist.
-  Widget _songTile(MusicTrack t, List<MusicTrack> queue, int index) => ListTile(
+  // Long-press (phone) / right-click (desktop) opens the track actions menu.
+  Widget _songTile(MusicTrack t, List<MusicTrack> queue, int index) => GestureDetector(
+      onSecondaryTap: () => _trackActions(t), // desktop right-click
+      child: ListTile(
         contentPadding: EdgeInsets.zero,
+        onLongPress: () => _trackActions(t),  // phone long-press
         leading: GestureDetector(
           onTap: () { if (_isCurrent(t)) { _togglePlay(); } else { _playQueue(queue, index); } },
           child: Stack(alignment: Alignment.center, children: [
@@ -1068,10 +1119,10 @@ class _MusicPageState extends State<MusicPage> {
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(icon: const Icon(Icons.playlist_add), tooltip: tr('Add to playlist'),
               onPressed: () => _addTrackMenu(t)),
-          IconButton(icon: const Icon(Icons.delete_outline), tooltip: tr('Remove'),
-              onPressed: () => _deleteTrackById(t.id)),
+          IconButton(icon: const Icon(Icons.delete_outline), tooltip: tr('Remove from app'),
+              onPressed: () => _removeTrackFromApp(t)),
         ]),
-      );
+      ));
 
   // ---- browse by album / artist / genre ----
   String _albumKey(MusicTrack t) => (t.album?.trim().isNotEmpty ?? false) ? t.album!.trim() : tr('Unknown album');
@@ -1279,14 +1330,21 @@ class _MusicPageState extends State<MusicPage> {
                   onPressed: () => _setPlaylistMix(pl),
                 )),
                 for (final t in _tracksOf(pl))
-                  ListTile(
-                    dense: true,
-                    leading: Icon(_isCurrent(t) && _playing ? Icons.graphic_eq : Icons.music_note,
-                        color: Colors.white54, size: 20),
-                    title: Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    onTap: () { final tracks = _tracksOf(pl); _playQueue(tracks, tracks.indexWhere((x) => x.id == t.id), mix: pl.mix); },
-                    trailing: IconButton(icon: const Icon(Icons.remove_circle_outline),
-                        onPressed: () => _removeFromPlaylist(pl, t.id)),
+                  GestureDetector(
+                    onSecondaryTap: () => _trackActions(t), // desktop right-click
+                    child: ListTile(
+                      dense: true,
+                      onLongPress: () => _trackActions(t), // phone long-press
+                      leading: Icon(_isCurrent(t) && _playing ? Icons.graphic_eq : Icons.music_note,
+                          color: Colors.white54, size: 20),
+                      title: Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      onTap: () { final tracks = _tracksOf(pl); _playQueue(tracks, tracks.indexWhere((x) => x.id == t.id), mix: pl.mix); },
+                      // Trailing icon = remove from THIS playlist (the menu's
+                      // "Remove from app" is the different, app-wide removal).
+                      trailing: IconButton(icon: const Icon(Icons.remove_circle_outline),
+                          tooltip: tr('Remove from playlist'),
+                          onPressed: () => _removeFromPlaylist(pl, t.id)),
+                    ),
                   ),
               ],
             )),
