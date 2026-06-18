@@ -62,18 +62,22 @@ Tagline: "Enhanced frequency tuning experience."
   only persists the global when NOT in playlist context (guarded by `_applyingPlaylistMix`
   during playlist/auto applies), so opening/playing a playlist never overwrites the
   global. _globalMix seeded in initState + from loadLast.
-- ARTISTS GROUPED BY ALBUM ARTIST / compilations de-scattered (2026-06-17): adding
-  compilation albums flooded the Artists list with every track's individual artist.
-  Fix (standard music-player behavior): the Artists view now groups by ALBUM ARTIST.
-  MusicTrack gained `albumArtist`; MainActivity.queryAudio reads the "album_artist"
-  MediaStore column (projection guarded — falls back if a provider lacks it);
-  media_store parses it. `_artistGroupKey` = albumArtist if set, else "Various Artists"
-  for detected compilations, else track artist. Compilation detection
-  (`_compilationAlbumKeys`, used when there's no album-artist tag) = an album (by
-  albumId/name) crediting >=3 distinct artists. Albums/Genres/Songs views unchanged;
-  a compilation still appears as one album. Needs a device re-scan to populate
-  albumArtist (auto-runs on launch when permission's granted); the heuristic works
-  without it. 'Various Artists' added to es/ru/th.
+- ARTISTS GROUPED BY ALBUM ARTIST + FOLDER (2026-06-17): compilations were flooding
+  the Artists list with every track's individual artist. The Artists view now groups
+  by ALBUM ARTIST for normal bands (they consolidate, even across album subfolders),
+  and — crucially — by the containing FOLDER for compilations (the user organizes
+  music by folder, so the folder name is the source of truth). MusicTrack gained
+  `albumArtist` + `folder`; MainActivity.queryAudio reads the "album_artist" column
+  and BUCKET_DISPLAY_NAME (projection guarded — query falls back without them if a
+  provider lacks them); media_store parses both. `_compilationFolders` = a folder
+  crediting >=4 distinct (album)artists -> compilation; `_artistGroupKey` = folder
+  name if it's a compilation folder, else albumArtist, else artist, else folder.
+  `_folderName` = MediaStore bucket (Android) or parent-dir name (desktop). A normal
+  band folder credits one artist so it's never flagged. Albums/Genres/Songs views
+  unchanged. NEEDS A DEVICE RE-SCAN to populate folder/albumArtist (auto-runs on
+  launch when audio permission is granted). (The earlier album-based heuristic +
+  'Various Artists' bucket was replaced by the folder approach per user; the
+  'Various Artists' l10n keys are now unused but harmless.) Threshold (>=4) tunable.
 - SCAN BUTTON ON EVERY TAB (2026-06-17): after a fresh reinstall the app opens on the
   Playlists tab with an empty library, but the "Scan device for music" button lived ONLY
   inside the Songs tab (_libraryView) -> looked like there was no way to populate. Fixed:

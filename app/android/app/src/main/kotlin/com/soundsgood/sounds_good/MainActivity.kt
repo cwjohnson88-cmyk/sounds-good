@@ -210,9 +210,12 @@ class MainActivity : FlutterActivity() {
             MediaStore.Audio.Media.ALBUM_ID
         )
         // ALBUM_ARTIST groups compilations under one entry instead of scattering
-        // each track's artist. Some providers lack the column, so we fall back.
+        // each track's artist. BUCKET_DISPLAY_NAME = the folder the file lives in
+        // (the user organizes by folder, so it's the truth for compilations).
+        // Some providers lack these columns, so the query falls back without them.
         val albumArtistKey = "album_artist"
-        val projection = baseProjection + albumArtistKey
+        val bucketKey = MediaStore.Audio.Media.BUCKET_DISPLAY_NAME
+        val projection = baseProjection + albumArtistKey + bucketKey
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
 
         // Query every external volume so SD-card audio is included, not just primary.
@@ -244,12 +247,14 @@ class MainActivity : FlutterActivity() {
                 val nameCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
                 val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                 val albumArtistCol = c.getColumnIndex(albumArtistKey) // -1 if absent
+                val bucketCol = c.getColumnIndex(bucketKey)           // -1 if absent
                 while (c.moveToNext()) {
                     val id = c.getLong(idCol)
                     val uri = ContentUris.withAppendedId(collection, id).toString()
                     val artist = c.getString(artistCol)
                     val album = c.getString(albumCol)
                     val albumArtist = if (albumArtistCol >= 0) c.getString(albumArtistCol) else null
+                    val folder = if (bucketCol >= 0) c.getString(bucketCol) else null
                     var track = c.getInt(trackCol)
                     if (track > 1000) track %= 1000 // MediaStore encodes disc# as 1xxx
                     out.add(
@@ -260,6 +265,7 @@ class MainActivity : FlutterActivity() {
                             "artist" to if (artist == "<unknown>") null else artist,
                             "album" to album,
                             "albumArtist" to if (albumArtist == "<unknown>") null else albumArtist,
+                            "folder" to folder,
                             "genre" to genreById[id],
                             "duration" to c.getLong(durCol),
                             "track" to if (track > 0) track else null,

@@ -11,7 +11,7 @@ import '../tune/eq_preset.dart';
 class MusicTrack {
   const MusicTrack({required this.id, required this.name, required this.path,
       this.title, this.artist, this.album, this.genre, this.trackNo, this.mediaUri, this.albumId,
-      this.artPath, this.albumArtist});
+      this.artPath, this.albumArtist, this.folder});
   final String id;
   final String name; // filename (fallback)
   final String path; // real file path (desktop / imported); '' for MediaStore tracks
@@ -19,6 +19,10 @@ class MusicTrack {
   // Album artist (the credited artist for the whole album). Used to group the
   // Artists view so compilations stay one entry instead of scattering by track.
   final String? albumArtist;
+  // Name of the folder the file lives in (Android: MediaStore bucket; desktop:
+  // parent dir). The user organizes music by folder, so it's the truth for the
+  // Artists grouping — a compilation folder becomes one entry under its own name.
+  final String? folder;
   final int? trackNo;
   // Cached cover-art file extracted from the file's tags on import (desktop).
   // Android tracks get art via MediaStore instead, so this stays null there.
@@ -43,6 +47,7 @@ class MusicTrack {
         if (albumId != null) 'albumId': albumId,
         if (artPath != null) 'artPath': artPath,
         if (albumArtist != null) 'albumArtist': albumArtist,
+        if (folder != null) 'folder': folder,
       };
   factory MusicTrack.fromJson(Map<String, dynamic> j) => MusicTrack(
         id: j['id'] as String, name: j['name'] as String, path: j['path'] as String,
@@ -53,12 +58,13 @@ class MusicTrack {
         albumId: j['albumId'] as String?,
         artPath: j['artPath'] as String?,
         albumArtist: j['albumArtist'] as String?,
+        folder: j['folder'] as String?,
       );
 
   MusicTrack copyWith({String? artPath}) => MusicTrack(
         id: id, name: name, path: path, title: title, artist: artist, album: album,
         genre: genre, trackNo: trackNo, mediaUri: mediaUri, albumId: albumId,
-        artPath: artPath ?? this.artPath, albumArtist: albumArtist,
+        artPath: artPath ?? this.artPath, albumArtist: albumArtist, folder: folder,
       );
 }
 

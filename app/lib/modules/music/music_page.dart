@@ -1141,31 +1141,48 @@ class _MusicPageState extends State<MusicPage> {
   String Function(MusicTrack) _keyer(int mode) =>
       mode == 1 ? _albumKey : (mode == 2 ? _artistKey : _genreKey);
 
-  // Album-identity key (prefers the stable MediaStore album id; falls back to name).
-  String _albumIdKey(MusicTrack t) => t.albumId ?? _albumKey(t);
-
-  // Albums whose tracks credit MANY different artists -> treat as a compilation.
-  // Used so compilations don't scatter every track's artist across the Artists list
-  // when there's no album-artist tag to group them by.
-  Set<String> _compilationAlbumKeys() {
-    final artistsByAlbum = <String, Set<String>>{};
-    for (final t in _library) {
-      final ar = t.artist?.trim().toLowerCase();
-      if (ar == null || ar.isEmpty) continue;
-      (artistsByAlbum[_albumIdKey(t)] ??= <String>{}).add(ar);
+  // The folder a track lives in — Android's MediaStore bucket, or the parent dir
+  // name on desktop. The user organizes music by folder, so this is the truth for
+  // grouping compilations (a "Nineties Rock" folder becomes one entry).
+  String? _folderName(MusicTrack t) {
+    final f = t.folder?.trim();
+    if (f != null && f.isNotEmpty) return f;
+    if (t.path.isNotEmpty) {
+      final parts = t.path.split(RegExp(r'[\\/]'));
+      if (parts.length >= 2) { final p = parts[parts.length - 2].trim(); if (p.isNotEmpty) return p; }
     }
-    return {for (final e in artistsByAlbum.entries) if (e.value.length >= 3) e.key};
+    return null;
   }
 
-  // The name a track files under in the Artists view: the ALBUM ARTIST when set
-  // (keeps a whole album — incl. compilations — under one entry), otherwise
-  // "Various Artists" for detected compilations, otherwise the track artist.
-  String _artistGroupKey(MusicTrack t, Set<String> comps) {
+  // Folders that hold a COMPILATION — i.e. one folder crediting many different
+  // (album) artists. Those collapse to a single Artists entry named after the
+  // FOLDER, instead of scattering each track's artist across the list. A normal
+  // band folder credits one (album) artist, so it's never flagged.
+  Set<String> _compilationFolders() {
+    final artistsByFolder = <String, Set<String>>{};
+    for (final t in _library) {
+      final folder = _folderName(t);
+      if (folder == null) continue;
+      final a = (t.albumArtist?.trim().isNotEmpty ?? false)
+          ? t.albumArtist!.trim().toLowerCase()
+          : (t.artist?.trim().toLowerCase() ?? '');
+      if (a.isEmpty) continue;
+      (artistsByFolder[folder] ??= <String>{}).add(a);
+    }
+    return {for (final e in artistsByFolder.entries) if (e.value.length >= 4) e.key};
+  }
+
+  // The name a track files under in the Artists view. A compilation folder wins
+  // (grouped under the folder name — what the files are actually organized as);
+  // otherwise the album artist, then the track artist, then the folder name.
+  String _artistGroupKey(MusicTrack t, Set<String> compFolders) {
+    final folder = _folderName(t);
+    if (folder != null && compFolders.contains(folder)) return folder;
     final aa = t.albumArtist?.trim();
     if (aa != null && aa.isNotEmpty) return aa;
-    if (comps.contains(_albumIdKey(t))) return tr('Various Artists');
     final ar = t.artist?.trim();
-    return (ar != null && ar.isNotEmpty) ? ar : tr('Unknown artist');
+    if (ar != null && ar.isNotEmpty) return ar;
+    return folder ?? tr('Unknown artist');
   }
 
   Map<String, List<MusicTrack>> _groupBy(String Function(MusicTrack) keyer) {
@@ -1270,7 +1287,7 @@ class _MusicPageState extends State<MusicPage> {
   // Grouped by album artist (compilations collapse to one entry instead of
   // scattering each track's artist across the list).
   List<Widget> _artistsView() {
-    final comps = _compilationAlbumKeys();
+    final comps = _compilationFolders();
     final artists = _groupBy((t) => _artistGroupKey(t, comps));
 
     // Level 0 — list of artists.

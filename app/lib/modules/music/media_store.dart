@@ -32,6 +32,7 @@ class MediaStoreService {
         artist: _clean(m['artist'] as String?),
         album: _clean(m['album'] as String?),
         albumArtist: _clean(m['albumArtist'] as String?),
+        folder: _clean(m['folder'] as String?),
         genre: _clean(m['genre'] as String?),
         trackNo: (m['track'] as num?)?.toInt(),
       ));
