@@ -897,9 +897,18 @@ class _MusicPageState extends State<MusicPage> {
             ]),
           ),
           const SizedBox(height: 12),
-          // Desktop has no device auto-scan, so make importing reachable from any
-          // tab (not just the Songs tab). Hidden on Android (MediaStore handles it).
-          if (!MediaStoreService.supported) ...[
+          // Make populating the library reachable from EVERY tab (not just Songs),
+          // so a fresh install — which opens on Playlists — always shows a way to
+          // add music. Android = scan the device; desktop = import files/folder.
+          if (MediaStoreService.supported) ...[
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                onPressed: _scanning ? null : () => _scanDevice(),
+                icon: _scanning
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.library_music_outlined, size: 18),
+                label: Text(tr('Scan device for music')))),
+            const SizedBox(height: 12),
+          ] else ...[
             Row(children: [
               Expanded(child: OutlinedButton.icon(
                   onPressed: _import,

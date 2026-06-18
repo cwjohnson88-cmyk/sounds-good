@@ -62,6 +62,12 @@ Tagline: "Enhanced frequency tuning experience."
   only persists the global when NOT in playlist context (guarded by `_applyingPlaylistMix`
   during playlist/auto applies), so opening/playing a playlist never overwrites the
   global. _globalMix seeded in initState + from loadLast.
+- SCAN BUTTON ON EVERY TAB (2026-06-17): after a fresh reinstall the app opens on the
+  Playlists tab with an empty library, but the "Scan device for music" button lived ONLY
+  inside the Songs tab (_libraryView) -> looked like there was no way to populate. Fixed:
+  the top-of-list control block now shows, on EVERY tab, a full-width "Scan device for
+  music" button on Android (and the existing Import files/folder buttons on desktop). The
+  Songs-tab empty-state CTA is still there too.
 - REMOVE TRACK FROM APP (2026-06-17): long-press (phone) / right-click (desktop) on any
   song row -> `_trackActions` bottom sheet (Add to playlist / Remove from app). "Remove
   from app" = `_removeTrackFromApp`: drops it from the library AND (for MediaStore tracks)
