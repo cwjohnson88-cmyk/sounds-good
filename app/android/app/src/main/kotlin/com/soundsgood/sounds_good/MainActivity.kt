@@ -194,6 +194,28 @@ class MainActivity : FlutterActivity() {
     // queued behind background prefetch/album-art work on the shared pool.
     private val ioPlay = java.util.concurrent.Executors.newSingleThreadExecutor()
 
+    // Folder-name segments that are containers, not the artist folder. The artist
+    // folder is the first segment AFTER the last of these (e.g. Music/Band/Album -> Band).
+    private val mediaRoots = setOf(
+        "music", "audio", "media", "songs", "sounds", "mp3", "itunes", "my music",
+        "download", "downloads", "sdcard", "storage", "emulated"
+    )
+
+    /** Top folder under the music root from a MediaStore RELATIVE_PATH, e.g.
+     *  "Music/Bob Marley/Legend/" -> "Bob Marley". null if files sit directly in a
+     *  root with no artist subfolder (let tags decide then). */
+    private fun topFolder(relPath: String?): String? {
+        if (relPath.isNullOrBlank()) return null
+        val segs = relPath.split('/').map { it.trim() }.filter { it.isNotEmpty() }
+        if (segs.isEmpty()) return null
+        var lastRoot = -1
+        for (i in segs.indices) if (segs[i].lowercase() in mediaRoots) lastRoot = i
+        return when {
+            lastRoot >= 0 -> if (lastRoot + 1 < segs.size) segs[lastRoot + 1] else null
+            else -> segs.first()
+        }
+    }
+
     /** All music tracks across every external volume, with tags. */
     private fun queryAudio(): List<Map<String, Any?>> {
         val out = ArrayList<Map<String, Any?>>()
@@ -215,7 +237,8 @@ class MainActivity : FlutterActivity() {
         // Some providers lack these columns, so the query falls back without them.
         val albumArtistKey = "album_artist"
         val bucketKey = MediaStore.Audio.Media.BUCKET_DISPLAY_NAME
-        val projection = baseProjection + albumArtistKey + bucketKey
+        val relPathKey = MediaStore.Audio.Media.RELATIVE_PATH
+        val projection = baseProjection + albumArtistKey + bucketKey + relPathKey
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
 
         // Query every external volume so SD-card audio is included, not just primary.
@@ -248,13 +271,18 @@ class MainActivity : FlutterActivity() {
                 val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                 val albumArtistCol = c.getColumnIndex(albumArtistKey) // -1 if absent
                 val bucketCol = c.getColumnIndex(bucketKey)           // -1 if absent
+                val relCol = c.getColumnIndex(relPathKey)             // -1 if absent
                 while (c.moveToNext()) {
                     val id = c.getLong(idCol)
                     val uri = ContentUris.withAppendedId(collection, id).toString()
                     val artist = c.getString(artistCol)
                     val album = c.getString(albumCol)
                     val albumArtist = if (albumArtistCol >= 0) c.getString(albumArtistCol) else null
-                    val folder = if (bucketCol >= 0) c.getString(bucketCol) else null
+                    val bucket = if (bucketCol >= 0) c.getString(bucketCol) else null
+                    val rel = if (relCol >= 0) c.getString(relCol) else null
+                    // The TOP folder under the music root (e.g. Music/<Band>/<Album> -> <Band>)
+                    // is how the user organizes music, so it's the Artists grouping key.
+                    val folder = topFolder(rel) ?: bucket
                     var track = c.getInt(trackCol)
                     if (track > 1000) track %= 1000 // MediaStore encodes disc# as 1xxx
                     out.add(

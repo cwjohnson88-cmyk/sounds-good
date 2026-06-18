@@ -1141,48 +1141,41 @@ class _MusicPageState extends State<MusicPage> {
   String Function(MusicTrack) _keyer(int mode) =>
       mode == 1 ? _albumKey : (mode == 2 ? _artistKey : _genreKey);
 
-  // The folder a track lives in — Android's MediaStore bucket, or the parent dir
-  // name on desktop. The user organizes music by folder, so this is the truth for
-  // grouping compilations (a "Nineties Rock" folder becomes one entry).
+  // Folder segments that are containers, not the artist folder (mirror of the
+  // native list) — used to find the top folder under the music root on desktop.
+  static const _mediaRoots = {
+    'music', 'audio', 'media', 'songs', 'sounds', 'mp3', 'itunes', 'my music',
+    'download', 'downloads',
+  };
+
+  // The folder a track is grouped under in the Artists view: the TOP folder under
+  // the music root — e.g. Music/<Band>/<Album>/song -> "<Band>". The user organizes
+  // music by folder, so this folder name (not the per-track tags) is the truth, and
+  // it keeps a band with album subfolders as ONE entry. Android computes this from
+  // RELATIVE_PATH natively (t.folder); desktop derives it from the file path.
   String? _folderName(MusicTrack t) {
     final f = t.folder?.trim();
     if (f != null && f.isNotEmpty) return f;
-    if (t.path.isNotEmpty) {
-      final parts = t.path.split(RegExp(r'[\\/]'));
-      if (parts.length >= 2) { final p = parts[parts.length - 2].trim(); if (p.isNotEmpty) return p; }
-    }
-    return null;
+    if (t.path.isEmpty) return null;
+    final segs = t.path.split(RegExp(r'[\\/]')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+    if (segs.length < 2) return null;
+    segs.removeLast(); // drop the filename
+    var lastRoot = -1;
+    for (var i = 0; i < segs.length; i++) { if (_mediaRoots.contains(segs[i].toLowerCase())) lastRoot = i; }
+    if (lastRoot >= 0) return (lastRoot + 1 < segs.length) ? segs[lastRoot + 1] : null;
+    return segs.last; // no recognized root -> immediate parent folder
   }
 
-  // Folders that hold a COMPILATION — i.e. one folder crediting many different
-  // (album) artists. Those collapse to a single Artists entry named after the
-  // FOLDER, instead of scattering each track's artist across the list. A normal
-  // band folder credits one (album) artist, so it's never flagged.
-  Set<String> _compilationFolders() {
-    final artistsByFolder = <String, Set<String>>{};
-    for (final t in _library) {
-      final folder = _folderName(t);
-      if (folder == null) continue;
-      final a = (t.albumArtist?.trim().isNotEmpty ?? false)
-          ? t.albumArtist!.trim().toLowerCase()
-          : (t.artist?.trim().toLowerCase() ?? '');
-      if (a.isEmpty) continue;
-      (artistsByFolder[folder] ??= <String>{}).add(a);
-    }
-    return {for (final e in artistsByFolder.entries) if (e.value.length >= 4) e.key};
-  }
-
-  // The name a track files under in the Artists view. A compilation folder wins
-  // (grouped under the folder name — what the files are actually organized as);
-  // otherwise the album artist, then the track artist, then the folder name.
-  String _artistGroupKey(MusicTrack t, Set<String> compFolders) {
+  // The name a track files under in the Artists view: the top folder (the file
+  // system is the source of truth), then album artist, then track artist.
+  String _artistGroupKey(MusicTrack t) {
     final folder = _folderName(t);
-    if (folder != null && compFolders.contains(folder)) return folder;
+    if (folder != null && folder.isNotEmpty) return folder;
     final aa = t.albumArtist?.trim();
     if (aa != null && aa.isNotEmpty) return aa;
     final ar = t.artist?.trim();
     if (ar != null && ar.isNotEmpty) return ar;
-    return folder ?? tr('Unknown artist');
+    return tr('Unknown artist');
   }
 
   Map<String, List<MusicTrack>> _groupBy(String Function(MusicTrack) keyer) {
@@ -1283,12 +1276,11 @@ class _MusicPageState extends State<MusicPage> {
     return _songSection(_groupSel!, groups[_groupSel]!, () => setState(() => _groupSel = null));
   }
 
-  // Artists: artist list -> that artist's albums -> that album's songs.
-  // Grouped by album artist (compilations collapse to one entry instead of
-  // scattering each track's artist across the list).
+  // Artists: artist list -> that artist's albums -> that album's songs. Grouped by
+  // the TOP folder under the music root, so a band (even with album subfolders) and
+  // a compilation each stay one entry named after their folder.
   List<Widget> _artistsView() {
-    final comps = _compilationFolders();
-    final artists = _groupBy((t) => _artistGroupKey(t, comps));
+    final artists = _groupBy(_artistGroupKey);
 
     // Level 0 — list of artists.
     if (_groupSel == null || !artists.containsKey(_groupSel)) {

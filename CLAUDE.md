@@ -62,6 +62,17 @@ Tagline: "Enhanced frequency tuning experience."
   only persists the global when NOT in playlist context (guarded by `_applyingPlaylistMix`
   during playlist/auto applies), so opening/playing a playlist never overwrites the
   global. _globalMix seeded in initState + from loadLast.
+- ARTISTS GROUPED BY TOP FOLDER (2026-06-17, refinement): bands with album SUBfolders
+  still split because grouping used the immediate folder (the album). Now the Artists
+  view groups by the TOP folder under the music root (Music/<Band>/<Album> -> "<Band>"),
+  for EVERYTHING — folder is the source of truth, fallback to albumArtist then artist.
+  Native: queryAudio reads RELATIVE_PATH; `topFolder()` returns the first segment after
+  the last recognized root container (mediaRoots set); returns null when files sit
+  directly in a root (then tags decide) -> avoids an "everything = Music" trap. Dart
+  `_folderName` uses t.folder (Android) or parses the path the same way (desktop);
+  `_artistGroupKey` = folder ?? albumArtist ?? artist ?? Unknown. The compilation
+  heuristic + 'Various Artists' bucket were removed (top-folder grouping handles comps
+  AND nested-album bands in one rule). NEEDS A DEVICE RE-SCAN to populate the folder.
 - ARTISTS GROUPED BY ALBUM ARTIST + FOLDER (2026-06-17): compilations were flooding
   the Artists list with every track's individual artist. The Artists view now groups
   by ALBUM ARTIST for normal bands (they consolidate, even across album subfolders),
