@@ -199,7 +199,7 @@ class MainActivity : FlutterActivity() {
         val out = ArrayList<Map<String, Any?>>()
         val genreById = genreMap()
 
-        val projection = arrayOf(
+        val baseProjection = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
@@ -209,6 +209,10 @@ class MainActivity : FlutterActivity() {
             MediaStore.Audio.Media.DISPLAY_NAME,
             MediaStore.Audio.Media.ALBUM_ID
         )
+        // ALBUM_ARTIST groups compilations under one entry instead of scattering
+        // each track's artist. Some providers lack the column, so we fall back.
+        val albumArtistKey = "album_artist"
+        val projection = baseProjection + albumArtistKey
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
 
         // Query every external volume so SD-card audio is included, not just primary.
@@ -224,7 +228,13 @@ class MainActivity : FlutterActivity() {
             } else {
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
             }
-            contentResolver.query(collection, projection, selection, null, null)?.use { c ->
+            // Try with album_artist; if the provider rejects it, fall back to base.
+            val cursor = try {
+                contentResolver.query(collection, projection, selection, null, null)
+            } catch (e: Exception) {
+                contentResolver.query(collection, baseProjection, selection, null, null)
+            }
+            cursor?.use { c ->
                 val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
                 val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
                 val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
@@ -233,11 +243,13 @@ class MainActivity : FlutterActivity() {
                 val trackCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
                 val nameCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
                 val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                val albumArtistCol = c.getColumnIndex(albumArtistKey) // -1 if absent
                 while (c.moveToNext()) {
                     val id = c.getLong(idCol)
                     val uri = ContentUris.withAppendedId(collection, id).toString()
                     val artist = c.getString(artistCol)
                     val album = c.getString(albumCol)
+                    val albumArtist = if (albumArtistCol >= 0) c.getString(albumArtistCol) else null
                     var track = c.getInt(trackCol)
                     if (track > 1000) track %= 1000 // MediaStore encodes disc# as 1xxx
                     out.add(
@@ -247,6 +259,7 @@ class MainActivity : FlutterActivity() {
                             "title" to c.getString(titleCol),
                             "artist" to if (artist == "<unknown>") null else artist,
                             "album" to album,
+                            "albumArtist" to if (albumArtist == "<unknown>") null else albumArtist,
                             "genre" to genreById[id],
                             "duration" to c.getLong(durCol),
                             "track" to if (track > 0) track else null,

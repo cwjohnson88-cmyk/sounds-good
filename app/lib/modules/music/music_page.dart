@@ -1141,6 +1141,33 @@ class _MusicPageState extends State<MusicPage> {
   String Function(MusicTrack) _keyer(int mode) =>
       mode == 1 ? _albumKey : (mode == 2 ? _artistKey : _genreKey);
 
+  // Album-identity key (prefers the stable MediaStore album id; falls back to name).
+  String _albumIdKey(MusicTrack t) => t.albumId ?? _albumKey(t);
+
+  // Albums whose tracks credit MANY different artists -> treat as a compilation.
+  // Used so compilations don't scatter every track's artist across the Artists list
+  // when there's no album-artist tag to group them by.
+  Set<String> _compilationAlbumKeys() {
+    final artistsByAlbum = <String, Set<String>>{};
+    for (final t in _library) {
+      final ar = t.artist?.trim().toLowerCase();
+      if (ar == null || ar.isEmpty) continue;
+      (artistsByAlbum[_albumIdKey(t)] ??= <String>{}).add(ar);
+    }
+    return {for (final e in artistsByAlbum.entries) if (e.value.length >= 3) e.key};
+  }
+
+  // The name a track files under in the Artists view: the ALBUM ARTIST when set
+  // (keeps a whole album — incl. compilations — under one entry), otherwise
+  // "Various Artists" for detected compilations, otherwise the track artist.
+  String _artistGroupKey(MusicTrack t, Set<String> comps) {
+    final aa = t.albumArtist?.trim();
+    if (aa != null && aa.isNotEmpty) return aa;
+    if (comps.contains(_albumIdKey(t))) return tr('Various Artists');
+    final ar = t.artist?.trim();
+    return (ar != null && ar.isNotEmpty) ? ar : tr('Unknown artist');
+  }
+
   Map<String, List<MusicTrack>> _groupBy(String Function(MusicTrack) keyer) {
     final m = <String, List<MusicTrack>>{};
     for (final t in _library) { (m[keyer(t)] ??= []).add(t); }
@@ -1240,8 +1267,11 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   // Artists: artist list -> that artist's albums -> that album's songs.
+  // Grouped by album artist (compilations collapse to one entry instead of
+  // scattering each track's artist across the list).
   List<Widget> _artistsView() {
-    final artists = _groupBy(_artistKey);
+    final comps = _compilationAlbumKeys();
+    final artists = _groupBy((t) => _artistGroupKey(t, comps));
 
     // Level 0 — list of artists.
     if (_groupSel == null || !artists.containsKey(_groupSel)) {
