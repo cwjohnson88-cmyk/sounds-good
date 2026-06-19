@@ -62,6 +62,18 @@ Tagline: "Enhanced frequency tuning experience."
   only persists the global when NOT in playlist context (guarded by `_applyingPlaylistMix`
   during playlist/auto applies), so opening/playing a playlist never overwrites the
   global. _globalMix seeded in initState + from loadLast.
+- LAUNCH CONTENT: in-app guide + selling points + store copy (2026-06-17): (1) Expanded
+  the in-app "How to use" page (guide_page.dart) with a "Step by step: using each page"
+  section — a new `_StepsCard` (numbered steps) per module (Playground, My Music,
+  Solfeggio/Chakra, Sleep, Composer, Getting around). Folded the removed Voice page into
+  the Composer entry. New strings are tr()-wrapped (English now; es/ru/th fall back until
+  translated). (2) docs/help/user-guide.md = written manual mirroring the in-app guide.
+  (3) docs/store/selling-points.md = the launch selling points (432 retune, real 3D space,
+  "tiny amplifier"/volume-to-11, frequency playground, Composer ownership, privacy/no-ads,
+  buy-once) with per-point AD HOOKS + taglines. (4) Refreshed docs/store/store-listing.md
+  (EN+ES) leading with 432/3D/amplifier + "no ads ever". ALL strictly experiential (no
+  health claims), per the cardinal rule. NEXT (user's stated goal): dynamic video/animated
+  ADS built from selling-points.md (beyond the pin cards) — not yet done.
 - ARTISTS GROUPED BY TOP FOLDER (2026-06-17, refinement): bands with album SUBfolders
   still split because grouping used the immediate folder (the album). Now the Artists
   view groups by the TOP folder under the music root (Music/<Band>/<Album> -> "<Band>"),

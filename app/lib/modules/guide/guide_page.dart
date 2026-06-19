@@ -68,8 +68,85 @@ class GuidePage extends StatelessWidget {
               tr('My Music — import your own tracks, build playlists, and shape them: tuning (432 / 440 / 444), EQ, room space, and a tone bed underneath.'),
               tr('Solfeggio & Chakra Tones — tap to play; with the full version you can layer several at once.'),
               tr('Sleep — calming soundscapes with an optional binaural bed and a gentle timer that fades to silence.'),
-              tr('Voice — record your own voice or narration, clean it up, add ambience and tones, and save it.'),
-              tr('Meditation Composer — place sounds in 3D around your head, layer voice, music, tones and your own audio, then export the result.'),
+              tr('Meditation Composer — record your voice, place sounds in 3D around your head, layer tones, ambience, instruments and your own audio on a timeline, then export the result.'),
+            ],
+          ),
+
+          // Detailed, step-by-step how-to for each page (collapsed by default).
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 4),
+            child: Text(tr('Step by step: using each page'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _accent)),
+          ),
+          _StepsCard(
+            icon: Icons.graphic_eq,
+            title: tr('Frequency Playground'),
+            steps: [
+              tr('Put on headphones — binaural beats work by playing a slightly different tone in each ear.'),
+              tr('Tap a starting point (Delta, Theta, Alpha, Beta, Gamma). It sets the base pitch and beat for that band; the label up top shows the band you are in.'),
+              tr('Press Play to start the sound, Stop to end it.'),
+              tr('Fine-tune with the Carrier (base pitch) and Beat rate (the difference between ears) sliders — or use the − / + buttons to dial exact values.'),
+              tr('Turn on Spatial mode for gentle orbiting movement, and Space for a sense of room and width.'),
+              tr('Set the Volume (0–11).'),
+              tr('Tap Save to name and store your sound settings. Starting points (the Hz/band) and saved presets (your sound settings) are kept separate, so recalling one never changes the other.'),
+            ],
+          ),
+          _StepsCard(
+            icon: Icons.library_music_outlined,
+            title: tr('My Music'),
+            steps: [
+              tr('Add your music: on the phone tap "Scan device for music" and allow access — it finds everything on the device, including your SD card. On desktop use Import files or Import folder.'),
+              tr('Browse with the tabs: Playlists, Albums, Artists, Genres, Songs. Tap an artist to see their albums, then an album to see its songs.'),
+              tr('Tap a song to play. Use the transport row — previous, play, pause, stop, next, and loop — and drag the timeline to jump around.'),
+              tr('Long-press a song (phone) or right-click it (desktop) to add it to a playlist or remove it from the app.'),
+              tr('Open "Track · tune & effects" to shape the sound: reference tuning (432 / 440 / 444), EQ presets and a 6-band EQ, Space (room & width), Orbital sound, a Tone bed under the music, and Volume.'),
+              tr('432 Hz is a touch warmer and lower than the standard 440; the change applies right at the playhead.'),
+              tr('Tap Save to store a named setting — it keeps tuning, EQ, space, orbital sound, tone bed and volume together. The active setting lights up so you can see what is on.'),
+              tr('Give a playlist its own setting: open or play the playlist and its setting loads automatically; play any non-playlist song and your everyday (global) setting returns.'),
+            ],
+          ),
+          _StepsCard(
+            icon: Icons.grid_view_rounded,
+            title: tr('Solfeggio & Chakra Tones'),
+            steps: [
+              tr('Tap a tone to play it; tap it again to stop.'),
+              tr('With the full version, tap several tones to layer them together.'),
+              tr('Use the controls below: Volume, an optional binaural overlay, Space (room & width), and an auto-stop timer.'),
+              tr('Tap a tone’s info for its background and tradition.'),
+            ],
+          ),
+          _StepsCard(
+            icon: Icons.bedtime_outlined,
+            title: tr('Sleep'),
+            steps: [
+              tr('Choose a soundscape (Rain, Ocean, Raging river, Waterfall, Warm drone) — or pick None to drift off to just your own track.'),
+              tr('Optional layers: turn on the binaural bed and set its level, add a tone, or drop in your own audio file.'),
+              tr('Adjust the Soundscape level, add Space (room & width), and set the Volume.'),
+              tr('Set the timer (a preset or Custom…). It tapers gently down to silence rather than cutting off.'),
+              tr('Press Begin to start, Stop to end. You can also Save your sleep track to your phone as an MP3.'),
+            ],
+          ),
+          _StepsCard(
+            icon: Icons.layers_outlined,
+            title: tr('Meditation Composer'),
+            steps: [
+              tr('Set the track length at the top — pick a preset or type an exact time.'),
+              tr('Add layers: Tones, Binaural, Ambience (soundscapes), Instruments, your own audio file, or Voice — record straight into the app.'),
+              tr('Each layer is a track card: set its Volume, Start time, Fade in, Fade out, Stop at, and Loop.'),
+              tr('For 3D placement, turn on a layer’s 3D, then drag its dot on the top-down stage to position it around your head. The Height slider sets above/below, and Auto-orbit makes it circle you.'),
+              tr('Use the Space slider for the size of the room.'),
+              tr('Press Play to preview and scrub the timeline; playback stops on its own at the end.'),
+              tr('Save the track, and use "Save track to phone (MP3)" to choose where it goes. The file is yours to keep, share, or use however you like.'),
+            ],
+          ),
+          _StepsCard(
+            icon: Icons.menu_open,
+            title: tr('Getting around'),
+            steps: [
+              tr('Tap the lotus in the top-left to open the menu and switch pages.'),
+              tr('Your music keeps playing as you move between pages; it only stops when you start a sound on another page.'),
+              tr('Change the language any time from the menu (English, Español, Русский, ไทย).'),
+              tr('Headphones are recommended for binaural beats and 3D spatial audio — that is where they come alive.'),
             ],
           ),
 
@@ -143,6 +220,40 @@ class _Disclaimer extends StatelessWidget {
           ],
         ),
       );
+}
+
+class _StepsCard extends StatelessWidget {
+  const _StepsCard({required this.icon, required this.title, required this.steps});
+  final IconData icon;
+  final String title;
+  final List<String> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ExpansionTile(
+        leading: Icon(icon, color: _accent),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+        children: [
+          for (var i = 0; i < steps.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 22, height: 22, alignment: Alignment.center,
+                  margin: const EdgeInsets.only(right: 10, top: 1),
+                  decoration: const BoxDecoration(color: Color(0x339D7BFF), shape: BoxShape.circle),
+                  child: Text('${i + 1}',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _accent)),
+                ),
+                Expanded(child: Text(steps[i], style: const TextStyle(fontSize: 13, height: 1.4))),
+              ]),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _GuideCard extends StatelessWidget {

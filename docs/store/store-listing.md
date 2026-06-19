@@ -14,41 +14,55 @@ Google Play limits: Title ≤ 30 chars · Short description ≤ 80 · Full descr
 `Sounds Good: Sound Studio`  (25)
 
 ### Short description (≤80)
-`Tones, meditations & 3D sound. Offline, private, yours — no subscription.`  (72)
+`Tune music to 432Hz, 3D sound & meditations. Private, offline, no subs.`  (71)
 
 ### Full description
-Sounds Good is your personal sound studio — a place to create tones, music mixes,
-meditations, and immersive 3D audio, entirely on your own device.
+Sounds Good turns your phone and ordinary earbuds into a personal sound studio — tune
+your music, open up real 3D space, explore frequencies, and build your own audio
+creations, all on your own device.
 
-No subscription. No accounts. No internet required. Buy the unlock once and it's yours.
+Buy the unlock once and it's yours. No subscription. No accounts. No internet required.
+And no ads — on any tier, ever.
+
+TUNE YOUR MUSIC TO 432 Hz
+Retune the songs you own from 440 Hz to 432 (or 444) with true time-stretch precision —
+the pitch shifts, the tempo doesn't. Many listeners find 432 warmer and more harmonious.
+Try it on a song you know and hear the difference.
+
+REAL 3D SPATIAL SOUND
+Open up the room on any headphones. True head-related 3D processing plus a room-and-width
+control give your music depth and air — sound happens around you, not stuck between your
+ears.
+
+A TINY AMPLIFIER IN YOUR POCKET
+Volume goes to 11, with a built-in limiter so the extra push stays clean, not harsh. With
+the EQ and spatial engine, plain earbuds sound fuller, louder, and richer.
 
 WHAT YOU CAN MAKE
 • Frequency Playground — generate binaural beats; pick a band or a preset and play.
-• My Music — import your own tracks, build playlists, and shape them with tuning (432 / 440 / 444), EQ, room space, and a tone bed.
+• My Music — import or scan your own tracks, build playlists, and shape them with tuning (432 / 440 / 444), EQ, room space, orbital sound, and a tone bed.
 • Solfeggio & Chakra Tones — tap to play; layer several at once with the full unlock.
 • Sleep — calming soundscapes with an optional binaural bed and a gentle timer that fades to silence.
-• Voice — record your own voice or narration, clean it up, add ambience and tones, and save it.
-• Meditation Composer — place sounds in 3D around your head, layer voice, music, tones and your own audio, then export to MP3.
+• Meditation Composer — record your voice, place sounds in 3D around your head, layer tones, ambience, instruments and your own audio on a timeline, then export to MP3.
 
 CREATIVE WAYS TO USE IT
 • Build your own guided meditation or relaxation session
-• Wind down at night with a custom sleep mix and timer
+• Wind down at night with a custom sleep track and timer
 • Make focus or study soundscapes
-• Record affirmations in your own voice
+• Record affirmations or notes in your own voice
 • Sound-design a children's story or audiobook with ambience, effects, and 3D placement
-• Tune your music to 432 Hz
+• Tune your whole library to 432 Hz
 
-WHAT MAKES IT DIFFERENT
-• No subscription, ever — one-time unlock
+PRIVATE BY DESIGN
+• No ads, ever — on any tier
+• No subscription — one-time unlock, yours forever
 • Works fully offline — no internet connection needed
-• Privacy built in — nothing is uploaded, nothing is shared
+• Nothing is uploaded, nothing is shared, nothing is tracked
 • Everything you create stays on your device, and is yours to keep, share, or sell
-• Real 3D spatial audio on any headphones
-• Volume to 11 with a built-in limiter
 
-Free to download and explore. A one-time in-app purchase unlocks the full creation
-studio (manual controls, the mix studio, Voice clean-up/EQ, the Meditation Composer,
-tone layering, and MP3 export everywhere).
+Free to download and explore. A one-time in-app purchase unlocks the full creation studio
+(manual controls, the music tune & effects studio, the Meditation Composer with voice
+recording, tone layering, and MP3 export everywhere).
 
 For entertainment and personal experimentation only. Sounds Good produces sounds and
 tones; it is not a medical device and does not diagnose, treat, cure, or prevent any
@@ -57,7 +71,8 @@ the sound or its heritage — they are not claims of any effect.
 
 ### ASO keywords (not stuffed into description)
 binaural beats, tone generator, meditation, sleep sounds, 432 hz, solfeggio, white noise,
-focus sounds, sound studio, offline, affirmations, 3d audio
+focus sounds, sound studio, offline, affirmations, 3d audio, spatial audio, music player,
+equalizer, pitch shift
 
 ---
 
@@ -67,41 +82,57 @@ focus sounds, sound studio, offline, affirmations, 3d audio
 `Sounds Good: Estudio Sonido`  (27)
 
 ### Descripción corta (≤80)
-`Tonos, meditaciones y sonido 3D. Sin conexión, privado, sin suscripción.`  (72)
+`Afina tu música a 432Hz, sonido 3D y meditaciones. Privado, sin suscripción.`  (76)
 
 ### Descripción completa
-Sounds Good es tu estudio de sonido personal: un lugar para crear tonos, mezclas de
-música, meditaciones y audio 3D envolvente, completamente en tu propio dispositivo.
+Sounds Good convierte tu teléfono y tus audífonos comunes en un estudio de sonido
+personal: afina tu música, abre un espacio 3D real, explora frecuencias y crea tu propio
+audio, todo en tu propio dispositivo.
 
-Sin suscripción. Sin cuentas. Sin internet. Compra el desbloqueo una sola vez y es tuyo.
+Compra el desbloqueo una sola vez y es tuyo. Sin suscripción. Sin cuentas. Sin internet.
+Y sin anuncios, en ningún nivel, nunca.
+
+AFINA TU MÚSICA A 432 Hz
+Reafina las canciones que ya tienes de 440 a 432 (o 444) con precisión de time-stretch
+real: cambia el tono, no el tempo. A muchos oyentes 432 les suena más cálido y armonioso.
+Pruébalo con una canción que conozcas y escucha la diferencia.
+
+SONIDO ESPACIAL 3D REAL
+Abre la sala con cualquier audífono. Procesamiento 3D real (HRTF) más un control de sala
+y amplitud dan profundidad y aire a tu música: el sonido ocurre a tu alrededor, no
+atrapado entre tus oídos.
+
+UN PEQUEÑO AMPLIFICADOR EN TU BOLSILLO
+El volumen llega a 11, con un limitador integrado para que el empuje extra suene limpio,
+no áspero. Con el EQ y el motor espacial, unos audífonos comunes suenan más llenos, más
+fuertes y más ricos.
 
 QUÉ PUEDES CREAR
 • Laboratorio de frecuencias — genera pulsos binaurales; elige una banda o un ajuste y reproduce.
-• Mi música — importa tus pistas, crea listas y dales forma con afinación (432 / 440 / 444), EQ, espacio de sala y una capa de tono.
+• Mi música — importa o escanea tus pistas, crea listas y dales forma con afinación (432 / 440 / 444), EQ, espacio de sala, sonido orbital y una capa de tono.
 • Tonos Solfeggio y de chakras — toca para reproducir; superpón varios a la vez con el desbloqueo completo.
 • Dormir — paisajes sonoros relajantes con una capa binaural opcional y un temporizador suave que se desvanece.
-• Voz — graba tu propia voz o narración, límpiala, agrega ambiente y tonos, y guárdala.
-• Compositor de meditación — coloca sonidos en 3D alrededor de tu cabeza, superpón voz, música, tonos y tu propio audio, y exporta a MP3.
+• Compositor de meditación — graba tu voz, coloca sonidos en 3D alrededor de tu cabeza, superpón tonos, ambiente, instrumentos y tu propio audio en una línea de tiempo, y exporta a MP3.
 
 FORMAS CREATIVAS DE USARLA
 • Crea tu propia meditación guiada o sesión de relajación
-• Relájate de noche con una mezcla para dormir y temporizador
+• Relájate de noche con una pista para dormir y temporizador
 • Crea paisajes sonoros para concentrarte o estudiar
-• Graba afirmaciones con tu propia voz
+• Graba afirmaciones o notas con tu propia voz
 • Diseña el sonido de un cuento infantil o audiolibro con ambiente, efectos y ubicación 3D
-• Afina tu música a 432 Hz
+• Afina toda tu biblioteca a 432 Hz
 
-QUÉ LA HACE DIFERENTE
-• Sin suscripción, nunca — desbloqueo único
+PRIVADO POR DISEÑO
+• Sin anuncios, nunca — en ningún nivel
+• Sin suscripción — desbloqueo único, tuyo para siempre
 • Funciona completamente sin conexión
-• Privacidad integrada — no se sube nada, no se comparte nada
+• No se sube nada, no se comparte nada, no se rastrea nada
 • Todo lo que creas permanece en tu dispositivo, y es tuyo para conservar, compartir o vender
-• Audio espacial 3D real con cualquier audífono
-• Volumen hasta 11 con un limitador integrado
 
 Descarga y explora gratis. Una compra única dentro de la app desbloquea el estudio de
-creación completo (controles manuales, el estudio de mezcla, limpieza/EQ de voz, el
-Compositor de meditación, superposición de tonos y exportación a MP3 en todas partes).
+creación completo (controles manuales, el estudio de afinación y efectos de música, el
+Compositor de meditación con grabación de voz, superposición de tonos y exportación a MP3
+en todas partes).
 
 Solo para entretenimiento y experimentación personal. Sounds Good produce sonidos y
 tonos; no es un dispositivo médico y no diagnostica, trata, cura ni previene ninguna
