@@ -62,6 +62,17 @@ Tagline: "Enhanced frequency tuning experience."
   only persists the global when NOT in playlist context (guarded by `_applyingPlaylistMix`
   during playlist/auto applies), so opening/playing a playlist never overwrites the
   global. _globalMix seeded in initState + from loadLast.
+- FULL IN-APP TRANSLATION before launch (2026-06-17): audited every tr() literal vs the
+  es/ru/th maps (tools/l10n_audit.py — extracts tr() keys incl. adjacent-concat literals,
+  diffs against the maps). Found 57 English-fallback strings (the new guide step-by-step
+  content + a few export/upgrade dialog words: Done/Quality/Share/Show/Name/Length/Sleep/
+  etc.). Translated all into es/ru/th via 3 parallel subagents (consistent with existing
+  terminology, kept binaural/EQ/3D/MP3/Hz/Solfeggio/Chakra/Delta..Gamma as-is, strictly
+  experiential), merged with tools/l10n_merge.py (safe Dart escaping, skips duplicate
+  keys). Maps now 439 keys each, in sync. The 1 remaining "missing" ('Unlock — $kFullPrice')
+  is a false positive — at runtime it interpolates to 'Unlock — $19.99', which is already
+  translated. analyze clean; spot-checked es/ru/th wording. Reusable tooling kept:
+  tools/l10n_audit.py + l10n_merge.py (re-run audit after adding any new tr() string).
 - LAUNCH CONTENT: in-app guide + selling points + store copy (2026-06-17): (1) Expanded
   the in-app "How to use" page (guide_page.dart) with a "Step by step: using each page"
   section — a new `_StepsCard` (numbered steps) per module (Playground, My Music,
