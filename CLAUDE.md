@@ -71,6 +71,23 @@ Tagline: "Enhanced frequency tuning experience."
   kBuiltInEqPresets, a rich all-rounder better than flat) + Space on @0.9 + volume 6;
   pushes to engine, re-preloads, snackbar confirms. New strings translated es/ru/th via the
   audit→subagents→merge pipeline (maps now 457 each, 0 missing). analyze clean.
+- DISTRIBUTION MODEL DECIDED (2026-06-17): TWO SEPARATE products, ~$40 for the pair.
+  (1) PHONE on Google Play: free + $19.99 Android unlock via Play Billing (+ the 7-day
+  auto trial). (2) DESKTOP (Windows) on Lemon Squeezy: PAY-ONLY, no free tier, unlocked
+  by a LICENSE KEY (LS License API activate/validate, client-side, activation-limited so
+  it can't be copied/shared). Kept separate on purpose to avoid Google Play's anti-steering
+  rule (the Play app must NOT funnel users to an external purchase of the same unlock;
+  promoting the *desktop* product — a different product/platform — is fine). Apple (Mac +
+  iPhone) = "coming soon" (iPhone must be App Store; can't sell an APK-equivalent). User
+  sets up: LS product w/ licensing enabled + activation limit + hosts the Windows file;
+  Play Console product. WEBSITE: practicalpathpdfs.com/apps/sounds-good rebuilt for the
+  two-product model + Apple coming soon (PracticalPath repo, src/pages/apps/sounds-good/
+  index.astro; PLAY_URL/WINDOWS_URL placeholder constants -> show "Coming soon" until
+  filled; committed locally, NOT yet deployed). STILL TO BUILD (app side, do together when
+  LS licensing is enabled so it's verifiable with a real key): desktop license-activation
+  gate (desktop becomes license-gated instead of always-full) + an in-app phone->desktop
+  cross-promo link (url_launcher). "Buy phone -> get desktop free" (one purchase, both
+  platforms) was considered but needs a Play<->site server bridge — deferred.
 - FREE/PAID SPLIT + 7-DAY AUTO TRIAL (2026-06-17): defined the launch monetization.
   TRIAL: Entitlements gained trialStart (auto-set on first load), inTrial/trialEnded/
   trialDaysLeft; `isFull = purchased || desktop || inTrial`. Everyone gets a 7-day
