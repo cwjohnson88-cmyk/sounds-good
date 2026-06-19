@@ -76,9 +76,48 @@ own and control. Works fully offline, forever.
 
 > **Ad hook:** "One purchase. Yours forever. No subscription."
 
+## 8. Hear your music clearly — maybe for the first time
+Sounds Good runs your audio through a high-fidelity engine that keeps every detail clean,
+**crystal-clear, and pristine** — like a high-tech sound driver built into your phone.
+Textures and layers you never noticed rise to the surface. The result: you **fall in love
+with your favorite songs all over again** — and hear them like it's the first time.
+
+> **Ad hook:** "Fall in love with your music all over again — and finally hear it clearly."
+
+## 9. Don't just hear your music — feel like you're inside it
+Put the clarity and the real 3D space together and music stops being something playing *at*
+you and becomes something you're **inside of**. Close your eyes and you're in the room with
+it. This is what listening was supposed to feel like.
+
+> **Ad hook:** "Stop listening to your music. Step inside it."
+
+## 10. Built for people who feel their music
+For audiophiles. For the sound-obsessed. For anyone who believes **sound and vibration
+matter** and wants the richest, truest version of whatever they play or create. Sounds Good
+is made to give your ears the very best — and to get out of the way.
+
+> **Ad hook:** "For people who don't just hear music. They feel it."
+
+---
+
+## Why we built Sounds Good (the founder's "why")
+We made Sounds Good for people who **love sound** — who feel it deeply, who believe in the
+power of vibration, and who want to experience it in the best possible way. Whether you're
+getting lost in a favorite album, settling into a **meditation or a sound bath**, or
+**creating your own** meditations, positive affirmations, audiobooks, and soundscapes, this
+is a studio that meets you wherever your ears want to go — and then hands you the file to
+keep. Pristine sound, real space, total privacy, and the freedom to create whatever your
+imagination dreams up.
+
 ---
 
 ## Taglines / short hooks (for cards, thumbnails, captions)
+- Fall in love with your music all over again.
+- Hear it clearly for the first time.
+- Don't just hear your music — feel it.
+- Step inside the sound.
+- Pristine. Immersive. Yours.
+- Built for people who feel sound.
 - Customize your vibe.
 - Your phone. Your sound. Your masterpiece.
 - Retune your music. Open the room. Own the file.
@@ -87,8 +126,10 @@ own and control. Works fully offline, forever.
 - Turn earbuds into a symphony machine.
 
 ## Who it's for
-- Music lovers who want their library to sound warmer, bigger, and more immersive.
-- The curious — people who want to experiment with frequencies and binaural beats.
-- Creators — meditation guides, storytellers, podcasters, anyone who wants to build and own
-  custom audio.
-- Anyone who's tired of subscriptions, ads, and apps that harvest their data.
+- **Audiophiles & music lovers** who want their library to sound warmer, clearer, bigger,
+  and more immersive — and who *feel* their music.
+- **People who believe in sound and vibration** — for listening, meditation, or sound bathing.
+- **The curious** — anyone who wants to experiment with frequencies and binaural beats.
+- **Creators** — meditation guides, affirmation makers, storytellers, audiobook narrators,
+  podcasters — anyone who wants to build, own, and share custom audio.
+- **Anyone tired** of subscriptions, ads, and apps that harvest their data.

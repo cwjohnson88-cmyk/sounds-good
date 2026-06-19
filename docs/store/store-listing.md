@@ -21,6 +21,10 @@ Sounds Good turns your phone and ordinary earbuds into a personal sound studio �
 your music, open up real 3D space, explore frequencies, and build your own audio
 creations, all on your own device.
 
+Fall in love with your music all over again — and hear it clearly, maybe for the first
+time. A high-fidelity engine keeps every detail crystal-clear and pristine, like a
+high-tech sound driver built right into your phone.
+
 Buy the unlock once and it's yours. No subscription. No accounts. No internet required.
 And no ads — on any tier, ever.
 
@@ -32,7 +36,7 @@ Try it on a song you know and hear the difference.
 REAL 3D SPATIAL SOUND
 Open up the room on any headphones. True head-related 3D processing plus a room-and-width
 control give your music depth and air — sound happens around you, not stuck between your
-ears.
+ears. It doesn't just play at you; you feel like you're inside the music.
 
 A TINY AMPLIFIER IN YOUR POCKET
 Volume goes to 11, with a built-in limiter so the extra push stays clean, not harsh. With
@@ -89,6 +93,10 @@ Sounds Good convierte tu teléfono y tus audífonos comunes en un estudio de son
 personal: afina tu música, abre un espacio 3D real, explora frecuencias y crea tu propio
 audio, todo en tu propio dispositivo.
 
+Enamórate de tu música otra vez, y escúchala con claridad, quizá por primera vez. Un motor
+de alta fidelidad mantiene cada detalle nítido y prístino, como un controlador de sonido de
+alta tecnología integrado en tu teléfono.
+
 Compra el desbloqueo una sola vez y es tuyo. Sin suscripción. Sin cuentas. Sin internet.
 Y sin anuncios, en ningún nivel, nunca.
 
@@ -100,7 +108,7 @@ Pruébalo con una canción que conozcas y escucha la diferencia.
 SONIDO ESPACIAL 3D REAL
 Abre la sala con cualquier audífono. Procesamiento 3D real (HRTF) más un control de sala
 y amplitud dan profundidad y aire a tu música: el sonido ocurre a tu alrededor, no
-atrapado entre tus oídos.
+atrapado entre tus oídos. No solo suena hacia ti; sientes que estás dentro de la música.
 
 UN PEQUEÑO AMPLIFICADOR EN TU BOLSILLO
 El volumen llega a 11, con un limitador integrado para que el empuje extra suene limpio,
