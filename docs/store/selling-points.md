@@ -92,8 +92,8 @@ it. This is what listening was supposed to feel like.
 > **Ad hook:** "Stop listening to your music. Step inside it."
 
 ## 10. Built for people who feel their music
-For audiophiles. For the sound-obsessed. For anyone who believes **sound and vibration
-matter** and wants the richest, truest version of whatever they play or create. Sounds Good
+For audiophiles. For the sound-obsessed. For those who **understand the power of sound and
+vibration** and want the richest, truest version of whatever they play or create. Sounds Good
 is made to give your ears the very best — and to get out of the way.
 
 > **Ad hook:** "For people who don't just hear music. They feel it."
@@ -101,8 +101,8 @@ is made to give your ears the very best — and to get out of the way.
 ---
 
 ## Why we built Sounds Good (the founder's "why")
-We made Sounds Good for people who **love sound** — who feel it deeply, who believe in the
-power of vibration, and who want to experience it in the best possible way. Whether you're
+We made Sounds Good for people who **love sound** — who feel it deeply, who understand the
+power of sound and vibration, and who want to experience it in the best possible way. Whether you're
 getting lost in a favorite album, settling into a **meditation or a sound bath**, or
 **creating your own** meditations, positive affirmations, audiobooks, and soundscapes, this
 is a studio that meets you wherever your ears want to go — and then hands you the file to
@@ -128,7 +128,7 @@ imagination dreams up.
 ## Who it's for
 - **Audiophiles & music lovers** who want their library to sound warmer, clearer, bigger,
   and more immersive — and who *feel* their music.
-- **People who believe in sound and vibration** — for listening, meditation, or sound bathing.
+- **People who understand the power of sound and vibration** — for listening, meditation, or sound bathing.
 - **The curious** — anyone who wants to experiment with frequencies and binaural beats.
 - **Creators** — meditation guides, affirmation makers, storytellers, audiobook narrators,
   podcasters — anyone who wants to build, own, and share custom audio.
