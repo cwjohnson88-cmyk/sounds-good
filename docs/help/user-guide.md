@@ -8,6 +8,25 @@ This guide walks through every page and what each control does. (Mirrors the in-
 
 ---
 
+## Creator's suggested settings (start here)
+The whole reason this app exists is 432 Hz music. Here's the creator's go-to starting point — in My Music, tap **"Try the creator's settings"** to apply it all in one tap, or set it by hand:
+1. **Reference tuning → 432 Hz.**
+2. **Space (room & width) → on, about 90% open.**
+3. **EQ → Rock** — a rich all-rounder, far better than flat (the one-tap uses this); switch to your genre any time.
+4. **Volume → about 6** to start.
+5. Play a song you love and hear the difference — then adjust anything to taste.
+
+---
+
+## The volume — a two-stage amp
+The volume works in **two stages**:
+- The **in-app volume bar (0–11)** is like the **power/gain of an amplifier** — it sets how hard the app drives the sound.
+- Your **phone's own volume buttons** then control the actual **up-and-down loudness** on top of that.
+
+Set the bar lower (around **6**) for strong, clean clarity with plenty of headroom; push it toward **11** to really **supercharge** headphones, home speakers, or a DJ rig. It behaves the same through whatever you're playing on. Keep the overall volume comfortable for your ears.
+
+---
+
 ## Getting around
 - Tap the **lotus** in the top-left to open the menu and switch pages.
 - Your **music keeps playing** as you move between pages — it only stops when you start a sound on another page.

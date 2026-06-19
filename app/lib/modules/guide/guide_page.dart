@@ -60,6 +60,21 @@ class GuidePage extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
+          // The creator's recommended starting point — front and center.
+          _StepsCard(
+            icon: Icons.auto_awesome,
+            title: tr('Creator’s suggested settings'),
+            initiallyExpanded: true,
+            steps: [
+              tr('In My Music, open “Track · tune & effects” — or just tap “Try the creator’s settings” to apply the tuning, EQ, space and volume in one tap.'),
+              tr('Set the reference tuning to 432 Hz — the whole reason this app was built.'),
+              tr('Turn on Space (room & width) and open it to about 90%.'),
+              tr('It starts you on the Rock EQ — a great all-rounder, far richer than flat. Switch to your genre preset any time.'),
+              tr('Set the Volume to about 6 to start.'),
+              tr('Play a song you love and hear the difference — then adjust anything to taste.'),
+            ],
+          ),
+
           _GuideCard(
             icon: Icons.apps_outlined,
             title: tr("What's inside"),
@@ -151,6 +166,17 @@ class GuidePage extends StatelessWidget {
           ),
 
           _GuideCard(
+            icon: Icons.volume_up_outlined,
+            title: tr('The volume — a two-stage amp'),
+            points: [
+              tr('The volume bar (0–11) is like the power setting on an amplifier — it sets how hard the app drives the sound. Your phone’s own volume buttons then control the actual up-and-down loudness on top of that.'),
+              tr('Lower on the bar (around 6) gives strong, clean clarity with plenty of headroom; push it toward 11 to really supercharge headphones, home speakers, or a DJ rig.'),
+              tr('It behaves the same through whatever you are playing on — earbuds, headphones, home speakers, or a bigger system.'),
+              tr('Keep the overall volume comfortable for your ears.'),
+            ],
+          ),
+
+          _GuideCard(
             icon: Icons.lightbulb_outline,
             title: tr('Creative ways to use it'),
             points: [
@@ -223,15 +249,18 @@ class _Disclaimer extends StatelessWidget {
 }
 
 class _StepsCard extends StatelessWidget {
-  const _StepsCard({required this.icon, required this.title, required this.steps});
+  const _StepsCard({required this.icon, required this.title, required this.steps,
+      this.initiallyExpanded = false});
   final IconData icon;
   final String title;
   final List<String> steps;
+  final bool initiallyExpanded;
 
   @override
   Widget build(BuildContext context) {
     return Card(
       child: ExpansionTile(
+        initiallyExpanded: initiallyExpanded,
         leading: Icon(icon, color: _accent),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
         childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 14),

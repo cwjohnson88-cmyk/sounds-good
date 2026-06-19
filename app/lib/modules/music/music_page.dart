@@ -864,6 +864,27 @@ class _MusicPageState extends State<MusicPage> {
     _preloadedIndex = -1; _preloadUpcoming(); // tuning may have changed -> refresh gapless preload
   }
 
+  // The creator's recommended starting point, applied in one tap: 432 Hz tuning,
+  // the Rock EQ (a rich all-rounder, better than flat), Space opened to ~90%, and
+  // volume 6. From here the user can tweak anything (e.g. switch genre EQ).
+  void _applyCreatorSettings() {
+    final rock = kBuiltInEqPresets
+        .firstWhere((p) => p.name == 'Rock', orElse: () => kBuiltInEqPresets.first).gains;
+    setState(() {
+      _tuning = 432;
+      _spatial = true; _spatialMove = 0.9;
+      _volume = 6;
+      for (var i = 0; i < 6 && i < rock.length; i++) { _eq[i] = rock[i]; }
+    });
+    _pushFx();
+    _markMixDirty();
+    _preloadedIndex = -1; _preloadUpcoming(); // tuning changed -> refresh gapless preload
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('Creator’s settings applied: 432 Hz · Rock EQ · open space · volume 6.'))));
+    }
+  }
+
   Future<void> _deleteMixPreset(int index) async {
     setState(() { _mixPresets = [..._mixPresets]..removeAt(index); });
     await _mixStore.save(_mixPresets);
@@ -1403,6 +1424,17 @@ class _MusicPageState extends State<MusicPage> {
           title: Text(tr('Track · tune & effects')),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
+            // One-tap creator starting point: 432 + Rock EQ + open space + vol 6.
+            SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
+              onPressed: _applyCreatorSettings,
+              icon: const Icon(Icons.auto_awesome, size: 18),
+              label: Text(tr('Try the creator’s settings')),
+            )),
+            Padding(padding: const EdgeInsets.only(top: 4),
+              child: Text(tr('432 Hz · Rock EQ · open space · volume 6'),
+                  style: const TextStyle(fontSize: 11, color: Colors.white54))),
+            const Divider(height: 22),
+
             _label(tr('Reference tuning')),
             Wrap(spacing: 8, children: [
               for (final t in _tunings)

@@ -62,6 +62,15 @@ Tagline: "Enhanced frequency tuning experience."
   only persists the global when NOT in playlist context (guarded by `_applyingPlaylistMix`
   during playlist/auto applies), so opening/playing a playlist never overwrites the
   global. _globalMix seeded in initState + from loadLast.
+- GUIDE: volume explainer + CREATOR'S SETTINGS one-tap (2026-06-17): (1) Added a "The
+  volume — a two-stage amp" card to the in-app guide (+ user-guide.md): the in-app volume
+  bar 0–11 = the amp's power/gain; the phone's own buttons = actual up/down loudness on top.
+  ~6 = clarity with headroom, 11 = supercharge. (2) Added a "Creator's suggested settings"
+  card (expanded, top of guide). (3) NEW one-tap button in My Music effects panel
+  "Try the creator's settings" → _applyCreatorSettings(): 432 Hz + Rock EQ (from
+  kBuiltInEqPresets, a rich all-rounder better than flat) + Space on @0.9 + volume 6;
+  pushes to engine, re-preloads, snackbar confirms. New strings translated es/ru/th via the
+  audit→subagents→merge pipeline (maps now 457 each, 0 missing). analyze clean.
 - FIRST-RUN LANGUAGE PICKER + LANGUAGE DROPDOWN (2026-06-17): (1) On first launch the app
   now shows a blocking language chooser (4 languages) BEFORE the disclaimer, so the
   disclaimer renders in the chosen language. home_page `_firstRunFlow()` (post-frame in
