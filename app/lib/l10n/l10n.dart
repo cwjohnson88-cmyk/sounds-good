@@ -52,6 +52,7 @@ String tr(String en) {
 const Map<String, String> _es = {
   // Brand / tagline
   'Customize your vibe': 'Personaliza tu vibra',
+  'Sounds Good': 'Suena Bien',
 
   // Navigation — section labels
   'Create & explore': 'Crear y explorar',
@@ -552,6 +553,7 @@ const Map<String, String> _es = {
 const Map<String, String> _ru = {
   // Brand / tagline
   'Customize your vibe': 'Настройте свою атмосферу',
+  'Sounds Good': 'Звучит хорошо',
 
   // Navigation — section labels
   'Create & explore': 'Создавать и исследовать',
@@ -1053,6 +1055,7 @@ const Map<String, String> _ru = {
 const Map<String, String> _th = {
   // Brand / tagline
   'Customize your vibe': 'ปรับแต่งบรรยากาศในแบบของคุณ',
+  'Sounds Good': 'ฟังดูดี',
 
   // Navigation — section labels
   'Create & explore': 'สร้างและสำรวจ',

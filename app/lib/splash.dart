@@ -114,7 +114,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                   opacity: _wordFade.value.clamp(0.0, 1.0),
                   child: Transform.translate(
                     offset: Offset(0, _wordRise.value),
-                    child: Text('Sounds Good',
+                    child: Text(tr('Sounds Good'),
                         style: TextStyle(
                           color: kBrandPurple,
                           fontSize: 36 * k,

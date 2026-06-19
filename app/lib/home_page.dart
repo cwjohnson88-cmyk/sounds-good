@@ -166,8 +166,8 @@ class _DrawerHeader extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Text('Sounds Good',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kBrandPurple)),
+              Text(tr('Sounds Good'),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kBrandPurple)),
               const SizedBox(width: 10),
               Image.asset('assets/branding/app_glyph.png', width: 38, height: 38),
             ],
