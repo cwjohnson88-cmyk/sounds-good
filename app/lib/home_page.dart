@@ -157,7 +157,12 @@ class _DrawerHeader extends StatelessWidget {
   const _DrawerHeader();
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    // Rebuild the wordmark + tagline the instant the language changes, even while
+    // the drawer is open (this widget is const, so it wouldn't otherwise refresh
+    // from the parent's rebuild — same pattern as _LanguagePicker).
+    return ListenableBuilder(
+      listenable: LocaleController.instance,
+      builder: (context, _) => Padding(
       padding: const EdgeInsets.fromLTRB(28, 24, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,6 +180,7 @@ class _DrawerHeader extends StatelessWidget {
           const SizedBox(height: 2),
           Text(tr('Customize your vibe'), style: const TextStyle(fontSize: 12, color: Colors.white54)),
         ],
+      ),
       ),
     );
   }
