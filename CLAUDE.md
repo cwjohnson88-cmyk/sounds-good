@@ -62,6 +62,17 @@ Tagline: "Enhanced frequency tuning experience."
   only persists the global when NOT in playlist context (guarded by `_applyingPlaylistMix`
   during playlist/auto applies), so opening/playing a playlist never overwrites the
   global. _globalMix seeded in initState + from loadLast.
+- FIRST-RUN LANGUAGE PICKER + LANGUAGE DROPDOWN (2026-06-17): (1) On first launch the app
+  now shows a blocking language chooser (4 languages) BEFORE the disclaimer, so the
+  disclaimer renders in the chosen language. home_page `_firstRunFlow()` (post-frame in
+  initState): if prefs flag `language_chosen_v1` unset → `showLanguagePicker(firstRun:true)`
+  (non-dismissible) → set flag → then `maybeShowFirstLaunchDisclaimer`. (2) The drawer's
+  always-open 4-chip `_LanguagePicker` was replaced by `_LanguageTile` — a "Language"
+  dropdown ListTile showing the current language; tap → `showLanguagePicker()` dialog (the
+  same dialog, dismissible) → pick → setLocale → live-updates everything. `_kLanguages` =
+  (code, nativeName) list; names stay in their own script. New l10n key 'Choose your
+  language' (es/ru/th); 'Language' already existed. Also the drawer header wordmark/tagline
+  now live-refresh (wrapped in ListenableBuilder) so language changes show instantly.
 - FULL IN-APP TRANSLATION before launch (2026-06-17): audited every tr() literal vs the
   es/ru/th maps (tools/l10n_audit.py — extracts tr() keys incl. adjacent-concat literals,
   diffs against the maps). Found 57 English-fallback strings (the new guide step-by-step

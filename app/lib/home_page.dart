@@ -28,8 +28,9 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    // Required safety/compliance disclaimer on first launch (once, must ack).
-    WidgetsBinding.instance.addPostFrameCallback((_) => maybeShowFirstLaunchDisclaimer(context));
+    // First launch: choose a language FIRST, then show the safety/compliance
+    // disclaimer in that language. Both are one-time.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _firstRunFlow());
     // Rebuild the shell (drawer + app bar) immediately when the language changes.
     LocaleController.instance.addListener(_onLocale);
     // Return to the page you were last on. On Android the activity can be
@@ -47,6 +48,20 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _onLocale() { if (mounted) setState(() {}); }
+
+  // First-run: a blocking language picker (very first open after install), then
+  // the disclaimer — which now renders in the language they just chose.
+  static const _kLangChosen = 'language_chosen_v1';
+  Future<void> _firstRunFlow() async {
+    final p = await SharedPreferences.getInstance();
+    if (!(p.getBool(_kLangChosen) ?? false)) {
+      if (!mounted) return;
+      await showLanguagePicker(context, firstRun: true);
+      await p.setBool(_kLangChosen, true);
+    }
+    if (!mounted) return;
+    await maybeShowFirstLaunchDisclaimer(context);
+  }
 
   @override
   void dispose() {
@@ -120,7 +135,7 @@ class _HomePageState extends State<HomePage> {
         },
         children: [
           const _DrawerHeader(),
-          const _LanguagePicker(),
+          const _LanguageTile(),
           _Section('Create & explore'),
           NavigationDrawerDestination(icon: const Icon(Icons.graphic_eq), label: Text(tr('Frequency Playground'))),
           NavigationDrawerDestination(icon: const Icon(Icons.library_music_outlined), label: Text(tr('My Music'))),
@@ -186,47 +201,67 @@ class _DrawerHeader extends StatelessWidget {
   }
 }
 
-class _LanguagePicker extends StatelessWidget {
-  const _LanguagePicker();
+// Supported languages: (code, native display name). Names stay in their own
+// script (not translated) so a speaker recognizes their language.
+const _kLanguages = <(String, String)>[
+  ('en', 'English'),
+  ('es', 'Español'),
+  ('ru', 'Русский'),
+  ('th', 'ไทย'),
+];
+
+/// Show the language chooser. [firstRun] makes it non-dismissible (the one-time
+/// pick on first launch); otherwise it's the re-chooser opened from the menu.
+/// Picking sets the locale immediately, which live-updates the whole app.
+Future<void> showLanguagePicker(BuildContext context, {bool firstRun = false}) {
+  final current = LocaleController.instance.locale.languageCode;
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: !firstRun,
+    builder: (ctx) => AlertDialog(
+      title: Row(children: [
+        const Icon(Icons.language, color: kBrandPurple),
+        const SizedBox(width: 10),
+        Expanded(child: Text(tr(firstRun ? 'Choose your language' : 'Language'))),
+      ]),
+      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (code, name) in _kLanguages)
+            ListTile(
+              title: Text(name),
+              trailing: code == current ? const Icon(Icons.check, color: kBrandPurple) : null,
+              onTap: () { LocaleController.instance.setLocale(Locale(code)); Navigator.pop(ctx); },
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Drawer row: a "Language" dropdown showing the current language; tap to change.
+class _LanguageTile extends StatelessWidget {
+  const _LanguageTile();
   @override
   Widget build(BuildContext context) {
-    // Rebuild the chips themselves on locale change (this widget is const, so it
-    // would not otherwise refresh from the parent's rebuild).
+    // const widget -> self-refresh on locale change so the shown language updates.
     return ListenableBuilder(
       listenable: LocaleController.instance,
       builder: (context, _) {
         final code = LocaleController.instance.locale.languageCode;
+        final name = _kLanguages.firstWhere((l) => l.$1 == code, orElse: () => _kLanguages.first).$2;
         return Padding(
-          padding: const EdgeInsets.fromLTRB(28, 4, 16, 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Icon(Icons.language, size: 18, color: Colors.white54),
-              ),
-              const SizedBox(width: 10),
-              // Wrap so the chips flow onto a second line as languages grow.
-              Expanded(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final lang in const [
-                      ('en', 'English'),
-                      ('es', 'Español'),
-                      ('ru', 'Русский'),
-                      ('th', 'ไทย'),
-                    ])
-                      ChoiceChip(
-                        label: Text(lang.$2),
-                        selected: code == lang.$1,
-                        onSelected: (_) => LocaleController.instance.setLocale(Locale(lang.$1)),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: ListTile(
+            leading: const Icon(Icons.language),
+            title: Text(tr('Language')),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(name, style: const TextStyle(color: Colors.white54)),
+              const Icon(Icons.arrow_drop_down, color: Colors.white54),
+            ]),
+            shape: const StadiumBorder(),
+            onTap: () => showLanguagePicker(context),
           ),
         );
       },

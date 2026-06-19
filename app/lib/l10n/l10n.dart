@@ -74,6 +74,7 @@ const Map<String, String> _es = {
   'Menu': 'Menú',
   'About & safety': 'Acerca de y seguridad',
   'Language': 'Idioma',
+  'Choose your language': 'Elige tu idioma',
 
   // Disclaimer dialog
   'Before you begin': 'Antes de comenzar',
@@ -575,6 +576,7 @@ const Map<String, String> _ru = {
   'Menu': 'Меню',
   'About & safety': 'О приложении и безопасность',
   'Language': 'Язык',
+  'Choose your language': 'Выберите язык',
 
   // Disclaimer dialog
   'Before you begin': 'Прежде чем начать',
@@ -1077,6 +1079,7 @@ const Map<String, String> _th = {
   'Menu': 'เมนู',
   'About & safety': 'เกี่ยวกับและความปลอดภัย',
   'Language': 'ภาษา',
+  'Choose your language': 'เลือกภาษา',
 
   // Disclaimer dialog
   'Before you begin': 'ก่อนเริ่มต้น',
