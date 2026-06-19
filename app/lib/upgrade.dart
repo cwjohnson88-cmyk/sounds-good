@@ -11,6 +11,11 @@ const String kFullPrice = '\$19.99';
 /// Convenience getter used by gated screens.
 bool get isFull => Entitlements.instance.isFull;
 
+/// The volume level actually sent to the engine: the free tier is capped at 5 so
+/// a higher value set during the trial can't leak through after it ends. (The
+/// VolumeBar UI caps the slider too; this guards the programmatic push paths.)
+int volumeForEngine(int level) => isFull ? level : (level > 5 ? 5 : level);
+
 /// The ONE place real store billing gets wired in later. For now: debug builds
 /// unlock instantly so both tiers are testable; release explains it's coming.
 Future<void> purchaseFullUnlock(BuildContext context) async {
@@ -38,12 +43,13 @@ Future<void> restorePurchase(BuildContext context) async {
 
 /// What the unlock includes — shown in the sheet.
 const List<String> _unlockPoints = [
-  'The full Meditation Composer — 3D spatial, layers, file import',
-  'My Music track studio — tuning, EQ, space, tone bed',
-  'Voice clean-up, EQ, ambience & binaural layers',
-  'Manual Playground control + saved presets',
-  'Sleep binaural bed + tone layering, all soundscapes',
-  'MP3 export everywhere · save presets & scenes',
+  'Tune your music to 432 / 444 Hz',
+  'Open the room with real 3D Space + Orbital sound',
+  'Volume all the way to 11 — the full supercharge',
+  'Manual EQ, saved settings & the creator one-tap',
+  'The full Meditation Composer — record, layer, 3D, export',
+  'All Sleep soundscapes, binaural beds & tone layering',
+  'Layer multiple tones · MP3 export everywhere',
 ];
 
 /// The upgrade bottom sheet. Open from any locked control.
@@ -65,8 +71,19 @@ Future<void> showUpgradeSheet(BuildContext context) {
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
           ]),
           const SizedBox(height: 2),
-          Text(tr('One-time purchase · no subscription, ever'),
-              style: const TextStyle(fontSize: 13, color: Colors.white70)),
+          Builder(builder: (_) {
+            final ent = Entitlements.instance;
+            final String sub;
+            if (ent.inTrial) {
+              final d = ent.trialDaysLeft;
+              sub = '${tr('Free trial')} · $d ${tr(d == 1 ? 'day left' : 'days left')}';
+            } else if (ent.trialEnded) {
+              sub = tr('Your free trial has ended');
+            } else {
+              sub = tr('One-time purchase · no subscription, ever');
+            }
+            return Text(sub, style: const TextStyle(fontSize: 13, color: Colors.white70));
+          }),
           const SizedBox(height: 16),
           for (final p in _unlockPoints)
             Padding(

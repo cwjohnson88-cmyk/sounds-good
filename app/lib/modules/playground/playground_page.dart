@@ -106,7 +106,7 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
       ..carrier = _carrier
       ..beat = _beat
       ..waveform = _waveform
-      ..volumeLevel = _volume
+      ..volumeLevel = volumeForEngine(_volume)
       ..setChannelGains(_volL, _volR)
       ..spatial = _spatial
       ..spatialMovement = _spatialMovement

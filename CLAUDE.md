@@ -71,6 +71,24 @@ Tagline: "Enhanced frequency tuning experience."
   kBuiltInEqPresets, a rich all-rounder better than flat) + Space on @0.9 + volume 6;
   pushes to engine, re-preloads, snackbar confirms. New strings translated es/ru/th via the
   audit→subagents→merge pipeline (maps now 457 each, 0 missing). analyze clean.
+- FREE/PAID SPLIT + 7-DAY AUTO TRIAL (2026-06-17): defined the launch monetization.
+  TRIAL: Entitlements gained trialStart (auto-set on first load), inTrial/trialEnded/
+  trialDaysLeft; `isFull = purchased || desktop || inTrial`. Everyone gets a 7-day
+  full-access trial that auto-starts on first launch and reverts to free; tracked
+  locally (no accounts/server — Android auto-backup keeps the start time across most
+  reinstalls; chosen deliberately to fit the no-tracking promise). FREE TIER: unlimited
+  library/playlists/playback + EQ presets + volume to 5. PAID: 432/444 tuning, Space,
+  Orbital, tone bed, manual EQ + saved/per-playlist settings, creator one-tap, volume
+  6–11, tone layering, all Sleep scapes/bed, Composer, MP3 export. IMPL: My Music
+  effects panel restructured to per-section Gated() (EQ presets + volume free; rest
+  locked) — replaced the all-or-nothing _lockedMix. VolumeBar caps at 5 when !isFull
+  (+ "Unlock 6–11" hint); volumeForEngine() clamps the engine push so a >5 value from
+  the trial can't leak after expiry. Sleep/Playground/Tones already gated (kept). UX:
+  first-run trial welcome dialog; drawer _TrialStatusTile (days left / Unlock);
+  trial-aware upgrade sheet + refreshed feature bullets. TESTING: the About-dialog dev
+  control now cycles TRIAL→FULL→FREE (Entitlements.devSet/devState) so the tiers are
+  testable on-device (works in release). New strings translated es/ru/th (maps 472 each,
+  0 missing). $19.99 Play Billing purchase wiring is still the launch-time step.
 - FIRST-RUN LANGUAGE PICKER + LANGUAGE DROPDOWN (2026-06-17): (1) On first launch the app
   now shows a blocking language chooser (4 languages) BEFORE the disclaimer, so the
   disclaimer renders in the chosen language. home_page `_firstRunFlow()` (post-frame in

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../audio/sg_scene_ffi.dart';
 import '../../audio/audio_bus.dart';
 import '../../entitlements.dart';
+import '../../upgrade.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/volume_bar.dart';
 
@@ -15,7 +16,7 @@ const toneAccent = Color(0xFF9D7BFF);
 class TonePlayer extends ChangeNotifier {
   TonePlayer() {
     try {
-      _engine = SgSceneEngine()..volumeLevel = volume;
+      _engine = SgSceneEngine()..volumeLevel = volumeForEngine(volume);
       _pushSpace();
     } catch (err) {
       loadError = '$err';
@@ -100,7 +101,7 @@ class TonePlayer extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setVolume(int v) { volume = v; _engine?.volumeLevel = v; notifyListeners(); }
+  void setVolume(int v) { volume = v; _engine?.volumeLevel = volumeForEngine(v); notifyListeners(); }
 
   void setOverlay(bool v) {
     overlay = v;

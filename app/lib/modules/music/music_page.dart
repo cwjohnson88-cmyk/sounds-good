@@ -335,7 +335,7 @@ class _MusicPageState extends State<MusicPage> {
   void _pushFx() {
     final e = _engine;
     if (e == null) return;
-    e..tuning = _tuning.toDouble()..spatial = _spatial..spatialMovement = _spatialMove..volumeLevel = _volume;
+    e..tuning = _tuning.toDouble()..spatial = _spatial..spatialMovement = _spatialMove..volumeLevel = volumeForEngine(_volume);
     for (var i = 0; i < 6; i++) { e.setEqBand(i, _eq[i]); }
     e.setToneBed(_bedOn, _beds[_bedIndex].carrier, _beds[_bedIndex].beat, _bedLevel);
     e.setEightD(_eightD, _eightDRate);
@@ -960,7 +960,9 @@ class _MusicPageState extends State<MusicPage> {
         _transport(),
 
         const SizedBox(height: 8),
-        isFull ? _effectsPanel() : _lockedMix(context),
+        // EQ presets + volume (capped) are free; the rest of the panel is locked
+        // for the free tier (see the Gated wrappers inside _effectsPanel).
+        _effectsPanel(),
 
         const SizedBox(height: 12),
         const BrandFooter(),
@@ -1424,115 +1426,123 @@ class _MusicPageState extends State<MusicPage> {
           title: Text(tr('Track · tune & effects')),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
-            // One-tap creator starting point: 432 + Rock EQ + open space + vol 6.
-            SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
-              onPressed: _applyCreatorSettings,
-              icon: const Icon(Icons.auto_awesome, size: 18),
-              label: Text(tr('Try the creator’s settings')),
-            )),
-            Padding(padding: const EdgeInsets.only(top: 4),
-              child: Text(tr('432 Hz · Rock EQ · open space · volume 6'),
-                  style: const TextStyle(fontSize: 11, color: Colors.white54))),
-            const Divider(height: 22),
+            // FREE: EQ presets + Volume (capped). PAID (Gated when not full): the
+            // creator one-tap, 432/444 tuning, manual EQ, saved settings, Space,
+            // Orbital, tone bed, and saving a setting.
+            Gated(locked: !isFull, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // One-tap creator starting point: 432 + Rock EQ + open space + vol 6.
+              SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
+                onPressed: _applyCreatorSettings,
+                icon: const Icon(Icons.auto_awesome, size: 18),
+                label: Text(tr('Try the creator’s settings')),
+              )),
+              Padding(padding: const EdgeInsets.only(top: 4),
+                child: Text(tr('432 Hz · Rock EQ · open space · volume 6'),
+                    style: const TextStyle(fontSize: 11, color: Colors.white54))),
+              const Divider(height: 22),
+              _label(tr('Reference tuning')),
+              Wrap(spacing: 8, children: [
+                for (final t in _tunings)
+                  ChoiceChip(label: Text('${t.hz} · ${tr(t.label)}'), selected: _tuning == t.hz,
+                      onSelected: (_) { setState(() => _tuning = t.hz); _engine?.tuning = t.hz.toDouble(); _markMixDirty(); _preloadedIndex = -1; _preloadUpcoming(); }),
+              ]),
+            ])),
 
-            _label(tr('Reference tuning')),
-            Wrap(spacing: 8, children: [
-              for (final t in _tunings)
-                ChoiceChip(label: Text('${t.hz} · ${tr(t.label)}'), selected: _tuning == t.hz,
-                    onSelected: (_) { setState(() => _tuning = t.hz); _engine?.tuning = t.hz.toDouble(); _markMixDirty(); _preloadedIndex = -1; _preloadUpcoming(); }),
-            ]),
-
+            // EQ presets — FREE.
             _label(tr('EQ presets')),
             Wrap(spacing: 8, runSpacing: 4, children: [
               for (final p in kBuiltInEqPresets)
                 ChoiceChip(label: Text(p.name), selected: _eqMatches(p.gains),
                     onSelected: (_) => _applyEqPreset(p.gains, 'b:${p.name}')),
             ]),
-            const SizedBox(height: 8),
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              for (var i = 0; i < 6; i++)
-                Expanded(child: Column(children: [
-                  SizedBox(height: 110, child: RotatedBox(quarterTurns: 3, child: Slider(
-                    value: _eq[i], min: -12, max: 12,
-                    onChanged: (v) { setState(() { _eq[i] = v; }); _engine?.setEqBand(i, v); _markMixDirty(); },
-                  ))),
-                  Text(_eqLabels[i], style: const TextStyle(fontSize: 10, color: Colors.white54)),
-                  Text(_eq[i].toStringAsFixed(0), style: const TextStyle(fontSize: 10)),
-                ])),
-            ]),
-            if (_mixPresets.isNotEmpty) ...[
+
+            // Manual 6-band EQ — paid.
+            Gated(locked: !isFull, child: Column(children: [
               const SizedBox(height: 8),
-              _label(tr('Saved settings')),
-              Wrap(spacing: 8, runSpacing: 4, children: [
-                for (int i = 0; i < _mixPresets.length; i++)
-                  InputChip(label: Text(_mixPresets[i].name), selected: _mixMatchesCurrent(_mixPresets[i]),
-                      onPressed: () => _applyMixPreset(_mixPresets[i], 'm:$i'),
-                      onDeleted: () => _deleteMixPreset(i)),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                for (var i = 0; i < 6; i++)
+                  Expanded(child: Column(children: [
+                    SizedBox(height: 110, child: RotatedBox(quarterTurns: 3, child: Slider(
+                      value: _eq[i], min: -12, max: 12,
+                      onChanged: (v) { setState(() { _eq[i] = v; }); _engine?.setEqBand(i, v); _markMixDirty(); },
+                    ))),
+                    Text(_eqLabels[i], style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                    Text(_eq[i].toStringAsFixed(0), style: const TextStyle(fontSize: 10)),
+                  ])),
               ]),
-            ],
+            ])),
+            if (_mixPresets.isNotEmpty)
+              Gated(locked: !isFull, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const SizedBox(height: 8),
+                _label(tr('Saved settings')),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (int i = 0; i < _mixPresets.length; i++)
+                    InputChip(label: Text(_mixPresets[i].name), selected: _mixMatchesCurrent(_mixPresets[i]),
+                        onPressed: () => _applyMixPreset(_mixPresets[i], 'm:$i'),
+                        onDeleted: () => _deleteMixPreset(i)),
+                ]),
+              ])),
 
             const Divider(height: 24),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Space · room & width')),
-                subtitle: Text(tr('Opens the music up with a sense of room.')),
-                value: _spatial, activeThumbColor: _accent,
-                onChanged: (v) { setState(() => _spatial = v); _engine?.spatial = v; _markMixDirty(); }),
-            if (_spatial)
-              Slider(value: _spatialMove, min: 0, max: 1,
-                  onChanged: (v) { setState(() => _spatialMove = v); _engine?.spatialMovement = v; _markMixDirty(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Orbital sound')),
-                subtitle: Text(tr('Slowly orbits the music around your head.')),
-                value: _eightD, activeThumbColor: _accent,
-                onChanged: (v) { setState(() => _eightD = v); _engine?.setEightD(v, _eightDRate); _markMixDirty(); }),
-            if (_eightD) ...[
-              _label(tr('Orbit speed')),
-              Slider(value: _eightDRate, min: 0, max: 1,
-                  onChanged: (v) { setState(() => _eightDRate = v); _engine?.setEightD(true, v); _markMixDirty(); }),
-            ],
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Tone bed (headphones)')),
-                value: _bedOn, activeThumbColor: _accent,
-                onChanged: (v) { setState(() => _bedOn = v); _pushBed(); }),
-            if (_bedOn) ...[
-              const SizedBox(height: 4),
-              Wrap(spacing: 8, runSpacing: 4, children: [
-                for (var i = 0; i < _beds.length; i++)
-                  ChoiceChip(
-                    selected: _bedIndex == i,
-                    onSelected: (_) { setState(() => _bedIndex = i); _pushBed(); },
-                    label: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text('${_beds[i].name} · ${fmtHz(_beds[i].beat)} Hz'),
-                      if (_beds[i].use != null)
-                        Text(tr(_beds[i].use!), style: const TextStyle(fontSize: 10, color: Colors.white60)),
-                    ]),
-                  ),
-              ]),
-              Slider(value: _bedLevel * 100, min: 0, max: 60,
-                  onChanged: (v) { setState(() => _bedLevel = v / 100); _pushBed(); }),
-            ],
-            VolumeBar(value: _volume, onChanged: (v) { setState(() => _volume = v); _engine?.volumeLevel = v; _markMixDirty(); }),
+            // Space / Orbital / Tone bed — paid.
+            Gated(locked: !isFull, child: Column(children: [
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Space · room & width')),
+                  subtitle: Text(tr('Opens the music up with a sense of room.')),
+                  value: _spatial, activeThumbColor: _accent,
+                  onChanged: (v) { setState(() => _spatial = v); _engine?.spatial = v; _markMixDirty(); }),
+              if (_spatial)
+                Slider(value: _spatialMove, min: 0, max: 1,
+                    onChanged: (v) { setState(() => _spatialMove = v); _engine?.spatialMovement = v; _markMixDirty(); }),
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Orbital sound')),
+                  subtitle: Text(tr('Slowly orbits the music around your head.')),
+                  value: _eightD, activeThumbColor: _accent,
+                  onChanged: (v) { setState(() => _eightD = v); _engine?.setEightD(v, _eightDRate); _markMixDirty(); }),
+              if (_eightD) ...[
+                _label(tr('Orbit speed')),
+                Slider(value: _eightDRate, min: 0, max: 1,
+                    onChanged: (v) { setState(() => _eightDRate = v); _engine?.setEightD(true, v); _markMixDirty(); }),
+              ],
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Tone bed (headphones)')),
+                  value: _bedOn, activeThumbColor: _accent,
+                  onChanged: (v) { setState(() => _bedOn = v); _pushBed(); }),
+              if (_bedOn) ...[
+                const SizedBox(height: 4),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (var i = 0; i < _beds.length; i++)
+                    ChoiceChip(
+                      selected: _bedIndex == i,
+                      onSelected: (_) { setState(() => _bedIndex = i); _pushBed(); },
+                      label: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text('${_beds[i].name} · ${fmtHz(_beds[i].beat)} Hz'),
+                        if (_beds[i].use != null)
+                          Text(tr(_beds[i].use!), style: const TextStyle(fontSize: 10, color: Colors.white60)),
+                      ]),
+                    ),
+                ]),
+                Slider(value: _bedLevel * 100, min: 0, max: 60,
+                    onChanged: (v) { setState(() => _bedLevel = v / 100); _pushBed(); }),
+              ],
+            ])),
+
+            // Volume — FREE (the bar itself caps at 5 for the free tier).
+            VolumeBar(value: _volume, onChanged: (v) { setState(() => _volume = v); _engine?.volumeLevel = volumeForEngine(v); _markMixDirty(); }),
 
             const Divider(height: 24),
-            _label(tr('Save this setting')),
-            Row(children: [
-              Expanded(child: TextField(controller: _eqNameController,
-                  decoration: InputDecoration(hintText: tr('Name this setting…'), isDense: true, border: const OutlineInputBorder()),
-                  onSubmitted: (_) => _saveMixPreset())),
-              const SizedBox(width: 8),
-              FilledButton.tonal(onPressed: _saveMixPreset, child: Text(tr('Save'))),
-            ]),
-            Padding(padding: const EdgeInsets.only(top: 6),
-              child: Text(tr('Saves tuning, EQ, space, orbital sound, tone bed and volume together.'),
-                  style: const TextStyle(fontSize: 11, color: Colors.white54))),
+            // Save a setting — paid.
+            Gated(locked: !isFull, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _label(tr('Save this setting')),
+              Row(children: [
+                Expanded(child: TextField(controller: _eqNameController,
+                    decoration: InputDecoration(hintText: tr('Name this setting…'), isDense: true, border: const OutlineInputBorder()),
+                    onSubmitted: (_) => _saveMixPreset())),
+                const SizedBox(width: 8),
+                FilledButton.tonal(onPressed: _saveMixPreset, child: Text(tr('Save'))),
+              ]),
+              Padding(padding: const EdgeInsets.only(top: 6),
+                child: Text(tr('Saves tuning, EQ, space, orbital sound, tone bed and volume together.'),
+                    style: const TextStyle(fontSize: 11, color: Colors.white54))),
+            ])),
           ],
-        ),
-      );
-
-  Widget _lockedMix(BuildContext context) => Card(
-        child: ListTile(
-          leading: const Icon(Icons.tune, color: _accent),
-          title: Text(tr('Track · tune & effects')),
-          subtitle: Text(tr('Tuning, EQ, space & tone bed — part of the full unlock')),
-          trailing: const Icon(Icons.lock, size: 18, color: _accent),
-          onTap: () => showUpgradeSheet(context),
         ),
       );
 

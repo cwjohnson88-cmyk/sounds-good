@@ -62,13 +62,20 @@ Future<void> showDisclaimerDialog(BuildContext context, {bool firstLaunch = fals
                     const Text('Sounds Good · v1.0.0',
                         style: TextStyle(fontSize: 11, color: Colors.white38)),
                     OutlinedButton.icon(
+                      // Cycle TRIAL -> FULL -> FREE -> TRIAL for on-device testing.
                       onPressed: () async {
                         final e = Entitlements.instance;
-                        await e.setFull(!e.isFull);
+                        if (e.inTrial) {
+                          await e.devSet(full: true, trialActive: false);   // FULL
+                        } else if (e.isFull) {
+                          await e.devSet(full: false, trialActive: false);  // FREE (trial expired)
+                        } else {
+                          await e.devSet(full: false, trialActive: true);   // TRIAL
+                        }
                         setLocal(() {});
                       },
                       icon: Icon(Entitlements.instance.isFull ? Icons.lock_open : Icons.lock, size: 14),
-                      label: Text('dev: full unlock ${Entitlements.instance.isFull ? 'ON' : 'OFF'}',
+                      label: Text('dev: ${Entitlements.instance.devState}',
                           style: const TextStyle(fontSize: 11)),
                     ),
                   ],

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'brand.dart';
 import 'disclaimer.dart';
+import 'entitlements.dart';
+import 'upgrade.dart';
 import 'l10n/l10n.dart';
 import 'modules/playground/playground_page.dart';
 import 'modules/music/music_page.dart';
@@ -52,6 +54,7 @@ class _HomePageState extends State<HomePage> {
   // First-run: a blocking language picker (very first open after install), then
   // the disclaimer — which now renders in the language they just chose.
   static const _kLangChosen = 'language_chosen_v1';
+  static const _kTrialWelcome = 'trial_welcome_v1';
   Future<void> _firstRunFlow() async {
     final p = await SharedPreferences.getInstance();
     if (!(p.getBool(_kLangChosen) ?? false)) {
@@ -61,6 +64,35 @@ class _HomePageState extends State<HomePage> {
     }
     if (!mounted) return;
     await maybeShowFirstLaunchDisclaimer(context);
+    // First launch only: let them know the 7-day full trial is running.
+    if (!mounted) return;
+    if (!(p.getBool(_kTrialWelcome) ?? false) && Entitlements.instance.inTrial) {
+      await _showTrialWelcome(context);
+      await p.setBool(_kTrialWelcome, true);
+    }
+  }
+
+  Future<void> _showTrialWelcome(BuildContext context) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(children: [
+          const Icon(Icons.auto_awesome, color: kBrandPurple),
+          const SizedBox(width: 10),
+          Expanded(child: Text(tr('Enjoy 7 days on the house'))),
+        ]),
+        content: Text(tr('Everything is unlocked for your first 7 days — 432 Hz tuning, '
+            '3D space, the full studio, all of it. After that it becomes the free '
+            'version; upgrade any time to keep everything.')),
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kBrandPurple, foregroundColor: const Color(0xFF0B0D18)),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('Start exploring')),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -136,6 +168,7 @@ class _HomePageState extends State<HomePage> {
         children: [
           const _DrawerHeader(),
           const _LanguageTile(),
+          const _TrialStatusTile(),
           _Section('Create & explore'),
           NavigationDrawerDestination(icon: const Icon(Icons.graphic_eq), label: Text(tr('Frequency Playground'))),
           NavigationDrawerDestination(icon: const Icon(Icons.library_music_outlined), label: Text(tr('My Music'))),
@@ -262,6 +295,37 @@ class _LanguageTile extends StatelessWidget {
             ]),
             shape: const StadiumBorder(),
             onTap: () => showLanguagePicker(context),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Drawer row showing the trial countdown (or an Unlock prompt once free). Hidden
+/// once the app is permanently unlocked (purchased, or desktop).
+class _TrialStatusTile extends StatelessWidget {
+  const _TrialStatusTile();
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Entitlements.instance,
+      builder: (context, _) {
+        final ent = Entitlements.instance;
+        if (ent.isFull && !ent.inTrial) return const SizedBox.shrink(); // purchased / desktop
+        final inTrial = ent.inTrial;
+        final d = ent.trialDaysLeft;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: ListTile(
+            leading: Icon(inTrial ? Icons.auto_awesome : Icons.lock_open, color: kBrandPurple),
+            title: Text(inTrial ? tr('Free trial') : tr('Unlock everything'),
+                style: const TextStyle(color: kBrandPurple, fontWeight: FontWeight.w600)),
+            subtitle: Text(inTrial
+                ? '$d ${tr(d == 1 ? 'day left' : 'days left')} · ${tr('tap to keep it')}'
+                : tr('One-time · no subscription')),
+            shape: const StadiumBorder(),
+            onTap: () { Navigator.pop(context); showUpgradeSheet(context); },
           ),
         );
       },

@@ -91,7 +91,7 @@ class _DriftPageState extends State<DriftPage> {
     e.scapeLevel = _scapeLevel;
     e.space = _space;
     e.spaceAmount = _spaceAmount;
-    e.volumeLevel = _volume;
+    e.volumeLevel = volumeForEngine(_volume);
     if (_fileName != null) e.fileLevel = _fileLevel;
     _pushBed();
     _pushTone();
@@ -162,7 +162,7 @@ class _DriftPageState extends State<DriftPage> {
     e.scapeLevel = _scapeLevel;
     e.space = _space;
     e.spaceAmount = _spaceAmount;
-    e.volumeLevel = _volume;
+    e.volumeLevel = volumeForEngine(_volume);
     _pushBed();
     _pushTone();
     if (_fileName != null) e.fileLevel = _fileLevel;
@@ -383,7 +383,7 @@ class _DriftPageState extends State<DriftPage> {
           ]),
         ),
 
-        VolumeBar(value: _volume, onChanged: (v) { setState(() => _volume = v); _engine?.volumeLevel = v; }),
+        VolumeBar(value: _volume, onChanged: (v) { setState(() => _volume = v); _engine?.volumeLevel = volumeForEngine(v); }),
 
         const SizedBox(height: 8),
         OutlinedButton.icon(
