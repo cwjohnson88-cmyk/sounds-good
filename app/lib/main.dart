@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 import 'entitlements.dart';
+import 'billing.dart';
 import 'license.dart';
 import 'activation_screen.dart';
 import 'l10n/l10n.dart';
@@ -37,6 +38,8 @@ void main() {
     // Load the unlock flag + language (fire-and-forget; UI refreshes on notify).
     Entitlements.instance.load();
     LocaleController.instance.load();
+    // Start Play Billing so purchases/restores (incl. pending ones) unlock live.
+    BillingService.instance.init();
 
     FlutterError.onError = (details) {
       FlutterError.presentError(details);

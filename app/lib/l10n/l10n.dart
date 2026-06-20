@@ -547,6 +547,7 @@ const Map<String, String> _es = {
   'Standard': 'Estándar',
   'Tune your music to 432 Hz (Corrected)': 'Afina tu música a 432 Hz (Corregido)',
   'Open the room with real 3D Space': 'Abre la sala con Espacio 3D real',
+  'Checking for a previous purchase…': 'Buscando una compra anterior…',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1048,6 +1049,7 @@ const Map<String, String> _ru = {
   'Standard': 'Стандартный',
   'Tune your music to 432 Hz (Corrected)': 'Настройте свою музыку на 432 Hz (Откорректированный)',
   'Open the room with real 3D Space': 'Раскройте комнату с настоящим 3D-Пространством',
+  'Checking for a previous purchase…': 'Проверяем предыдущую покупку…',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1549,4 +1551,5 @@ const Map<String, String> _th = {
   'Standard': 'มาตรฐาน',
   'Tune your music to 432 Hz (Corrected)': 'จูนเพลงของคุณไปที่ 432 Hz (ปรับแก้แล้ว)',
   'Open the room with real 3D Space': 'เปิดห้องด้วยมิติเสียง 3D ของจริง',
+  'Checking for a previous purchase…': 'กำลังตรวจสอบการซื้อก่อนหน้า…',
 };

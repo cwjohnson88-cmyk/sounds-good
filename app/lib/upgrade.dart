@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'billing.dart';
 import 'brand.dart';
 import 'entitlements.dart';
 import 'l10n/l10n.dart';
@@ -16,8 +17,10 @@ bool get isFull => Entitlements.instance.isFull;
 /// VolumeBar UI caps the slider too; this guards the programmatic push paths.)
 int volumeForEngine(int level) => isFull ? level : (level > 5 ? 5 : level);
 
-/// The ONE place real store billing gets wired in later. For now: debug builds
-/// unlock instantly so both tiers are testable; release explains it's coming.
+/// Launch the real Google Play purchase for the full unlock. (Debug builds still
+/// unlock instantly so the two tiers stay testable without the store.) Success is
+/// delivered asynchronously by BillingService via the purchase stream, which flips
+/// Entitlements and refreshes every gated screen live.
 Future<void> purchaseFullUnlock(BuildContext context) async {
   if (kDebugMode) {
     await Entitlements.instance.setFull(true);
@@ -25,19 +28,20 @@ Future<void> purchaseFullUnlock(BuildContext context) async {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Unlocked (debug build)')));
     }
-  } else {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('In-app purchase arrives with the store release.'))));
-    }
+    return;
+  }
+  final err = await BillingService.instance.buy();
+  if (err != null && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
   }
 }
 
-/// Restore a previous purchase. Stubbed until billing is wired.
+/// Restore a previous purchase (re-delivers it via the purchase stream).
 Future<void> restorePurchase(BuildContext context) async {
+  await BillingService.instance.restore();
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('Restore arrives with the store release.'))));
+      SnackBar(content: Text(tr('Checking for a previous purchase…'))));
   }
 }
 
