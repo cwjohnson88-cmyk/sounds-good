@@ -1,6 +1,7 @@
 // First-launch + always-available safety/compliance disclaimer (spec §9).
 // Original wording (not copied from another app). Shown once on first launch
 // (must be acknowledged) and any time via the app-bar info button.
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'brand.dart';
@@ -10,6 +11,44 @@ import 'l10n/l10n.dart';
 
 const Color _accent = kBrandPurple;
 const String _kAckKey = 'disclaimer_ack_v1';
+
+// Hidden reviewer / support unlock. Google Play reviewers can't use the free trial
+// or make purchases, so paywalled content needs a no-purchase way in. In the About
+// dialog, tapping the version line 5 times opens a code prompt; entering this code
+// unlocks the full version. It's not discoverable by normal users (hidden gesture +
+// secret code), so it isn't a public bypass. Given to Google in the App access form.
+const String kReviewerUnlockCode = 'SG-REVIEW-2026';
+
+Future<void> _promptReviewerCode(BuildContext pageContext) async {
+  final ctrl = TextEditingController();
+  await showDialog<void>(
+    context: pageContext,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Access code'),
+      content: TextField(
+        controller: ctrl,
+        autofocus: true,
+        autocorrect: false,
+        decoration: const InputDecoration(hintText: 'Enter access code', border: OutlineInputBorder()),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () async {
+            final ok = ctrl.text.trim().toUpperCase() == kReviewerUnlockCode;
+            if (ok) await Entitlements.instance.setFull(true);
+            if (ctx.mounted) Navigator.pop(ctx);
+            if (ok && pageContext.mounted) {
+              ScaffoldMessenger.of(pageContext).showSnackBar(
+                const SnackBar(content: Text('Full version unlocked.')));
+            }
+          },
+          child: const Text('Unlock'),
+        ),
+      ],
+    ),
+  );
+}
 
 const String kDisclaimerText =
     'Sounds Great is for entertainment and personal experimentation only.\n\n'
@@ -54,46 +93,54 @@ Future<void> showDisclaimerDialog(BuildContext context, {bool firstLaunch = fals
             children: [
               brandedText(tr(kDisclaimerText), style: const TextStyle(fontSize: 13, height: 1.45)),
               const SizedBox(height: 16),
-              // Dev-only toggle to flip the Full Unlock flag for testing both
-              // tiers. TODO: remove before store submission.
               StatefulBuilder(
-                builder: (c, setLocal) => Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Sounds Great · v1.0.0',
-                        style: TextStyle(fontSize: 11, color: Colors.white38)),
-                    if (Entitlements.isDesktop)
-                      // Desktop: free this machine's activation (e.g. moving computers),
-                      // then return to the activation screen.
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          await LicenseService.deactivateThisDevice();
-                          if (c.mounted) Navigator.of(c).pop();
+                builder: (c, setLocal) {
+                  var taps = 0;
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Tap the version line 5x to open the hidden reviewer/support
+                      // unlock code prompt (see kReviewerUnlockCode).
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () async {
+                          taps++;
+                          if (taps >= 5) { taps = 0; await _promptReviewerCode(context); }
                         },
-                        icon: const Icon(Icons.logout, size: 14),
-                        label: Text(tr('Deactivate this device'), style: const TextStyle(fontSize: 11)),
-                      )
-                    else
-                      // Mobile: cycle TRIAL -> FULL -> FREE for on-device testing.
-                      // TODO: remove before store submission.
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          final e = Entitlements.instance;
-                          if (e.inTrial) {
-                            await e.devSet(full: true, trialActive: false);
-                          } else if (e.isFull) {
-                            await e.devSet(full: false, trialActive: false);
-                          } else {
-                            await e.devSet(full: false, trialActive: true);
-                          }
-                          setLocal(() {});
-                        },
-                        icon: Icon(Entitlements.instance.isFull ? Icons.lock_open : Icons.lock, size: 14),
-                        label: Text('dev: ${Entitlements.instance.devState}',
-                            style: const TextStyle(fontSize: 11)),
+                        child: const Text('Sounds Great · v1.0.0',
+                            style: TextStyle(fontSize: 11, color: Colors.white38)),
                       ),
-                  ],
-                ),
+                      if (Entitlements.isDesktop)
+                        // Desktop: free this machine's activation (e.g. moving computers).
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await LicenseService.deactivateThisDevice();
+                            if (c.mounted) Navigator.of(c).pop();
+                          },
+                          icon: const Icon(Icons.logout, size: 14),
+                          label: Text(tr('Deactivate this device'), style: const TextStyle(fontSize: 11)),
+                        )
+                      else if (kDebugMode)
+                        // Debug builds only: quick tier cycle for our own testing.
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final e = Entitlements.instance;
+                            if (e.inTrial) {
+                              await e.devSet(full: true, trialActive: false);
+                            } else if (e.isFull) {
+                              await e.devSet(full: false, trialActive: false);
+                            } else {
+                              await e.devSet(full: false, trialActive: true);
+                            }
+                            setLocal(() {});
+                          },
+                          icon: Icon(Entitlements.instance.isFull ? Icons.lock_open : Icons.lock, size: 14),
+                          label: Text('dev: ${Entitlements.instance.devState}',
+                              style: const TextStyle(fontSize: 11)),
+                        ),
+                    ],
+                  );
+                },
               ),
             ],
           ),
