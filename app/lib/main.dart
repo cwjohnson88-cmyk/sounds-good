@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 import 'entitlements.dart';
+import 'license.dart';
+import 'activation_screen.dart';
 import 'l10n/l10n.dart';
 import 'home_page.dart';
 import 'splash.dart';
@@ -111,6 +113,9 @@ class _RootState extends State<_Root> {
   void initState() {
     super.initState();
     AudioFocus.ensureInit(); // register the phone-call / focus-loss handler
+    // Desktop: re-check the stored license in the background (revokes only on a
+    // definitive "invalid" from the server; offline keeps it active).
+    if (Entitlements.isDesktop) LicenseService.revalidateStored();
     // Skip the splash on a WARM reopen where music is still playing in the
     // background (the engine is a process-wide singleton, so isPlaying is true
     // only if audio survived). A cold start has nothing playing -> show splash.
@@ -124,8 +129,19 @@ class _RootState extends State<_Root> {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 600),
       child: _ready
-          ? const HomePage()
+          ? _gatedApp()
           : SplashScreen(onDone: () { if (mounted) setState(() => _ready = true); }),
+    );
+  }
+
+  // On desktop the app is license-gated: show the activation screen until a valid
+  // key is entered. Mobile goes straight to HomePage (free tier + trial live there).
+  Widget _gatedApp() {
+    return ListenableBuilder(
+      listenable: Entitlements.instance,
+      builder: (context, _) => Entitlements.instance.desktopNeedsActivation
+          ? const ActivationScreen()
+          : const HomePage(),
     );
   }
 }

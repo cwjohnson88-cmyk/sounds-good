@@ -71,6 +71,23 @@ Tagline: "Enhanced frequency tuning experience."
   kBuiltInEqPresets, a rich all-rounder better than flat) + Space on @0.9 + volume 6;
   pushes to engine, re-preloads, snackbar confirms. New strings translated es/ru/th via the
   audit→subagents→merge pipeline (maps now 457 each, 0 missing). analyze clean.
+- DESKTOP LICENSE GATE — BUILT (2026-06-19): desktop is now license-gated (no longer
+  always-full). license.dart (LicenseService) calls the Lemon Squeezy License API
+  (activate/validate/deactivate, client-side, no secret) and locks to product_id 1159559
+  (verified live: key valid, activation_limit 3, perpetual). Entitlements reworked:
+  `isDesktop` (platform), `isFull = isDesktop ? _licensed : (_full||inTrial)`, license
+  persisted (license_active/key/instance _v1); desktop has NO trial. main.dart `_Root`
+  gates: desktop && !licensed -> ActivationScreen (activation_screen.dart: enter key ->
+  activate -> unlock; "Buy" link via url_launcher; debug-only skip). revalidateStored() on
+  startup revokes only on a definitive server "invalid" (offline keeps it = works offline).
+  About dialog: desktop shows "Deactivate this device" (frees an activation) instead of the
+  mobile dev toggle. Guide (mobile only): "Also on Windows" cross-promo link to the site.
+  Added http + url_launcher deps. New strings translated es/ru/th (maps 481, 0 missing).
+  VERIFIED: LS API end-to-end via curl with the real key (activate->deactivate clean);
+  GUI activation flow is the user's on-device test. The GATED Windows build is deployed +
+  repackaged to Downloads\SoundsGood-Windows.zip for the user to upload to Lemon Squeezy
+  (replacing the un-gated file). Play Billing for the mobile $19.99 is still the only
+  remaining launch-time wiring.
 - DISTRIBUTION MODEL DECIDED (2026-06-17): TWO SEPARATE products, ~$40 for the pair.
   (1) PHONE on Google Play: free + $19.99 Android unlock via Play Billing (+ the 7-day
   auto trial). (2) DESKTOP (Windows) on Lemon Squeezy: PAY-ONLY, no free tier, unlocked

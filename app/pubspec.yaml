@@ -45,6 +45,8 @@ dependencies:
   path_provider: ^2.1.5
   share_plus: ^11.0.0
   audio_metadata_reader: ^1.6.0
+  http: ^1.2.0            # Lemon Squeezy license activation (desktop)
+  url_launcher: ^6.3.0    # open the website / store links
 dev_dependencies:
   flutter_test:
     sdk: flutter

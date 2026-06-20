@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'brand.dart';
 import 'entitlements.dart';
+import 'license.dart';
 import 'l10n/l10n.dart';
 
 const Color _accent = kBrandPurple;
@@ -61,23 +62,36 @@ Future<void> showDisclaimerDialog(BuildContext context, {bool firstLaunch = fals
                   children: [
                     const Text('Sounds Good · v1.0.0',
                         style: TextStyle(fontSize: 11, color: Colors.white38)),
-                    OutlinedButton.icon(
-                      // Cycle TRIAL -> FULL -> FREE -> TRIAL for on-device testing.
-                      onPressed: () async {
-                        final e = Entitlements.instance;
-                        if (e.inTrial) {
-                          await e.devSet(full: true, trialActive: false);   // FULL
-                        } else if (e.isFull) {
-                          await e.devSet(full: false, trialActive: false);  // FREE (trial expired)
-                        } else {
-                          await e.devSet(full: false, trialActive: true);   // TRIAL
-                        }
-                        setLocal(() {});
-                      },
-                      icon: Icon(Entitlements.instance.isFull ? Icons.lock_open : Icons.lock, size: 14),
-                      label: Text('dev: ${Entitlements.instance.devState}',
-                          style: const TextStyle(fontSize: 11)),
-                    ),
+                    if (Entitlements.isDesktop)
+                      // Desktop: free this machine's activation (e.g. moving computers),
+                      // then return to the activation screen.
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await LicenseService.deactivateThisDevice();
+                          if (c.mounted) Navigator.of(c).pop();
+                        },
+                        icon: const Icon(Icons.logout, size: 14),
+                        label: Text(tr('Deactivate this device'), style: const TextStyle(fontSize: 11)),
+                      )
+                    else
+                      // Mobile: cycle TRIAL -> FULL -> FREE for on-device testing.
+                      // TODO: remove before store submission.
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final e = Entitlements.instance;
+                          if (e.inTrial) {
+                            await e.devSet(full: true, trialActive: false);
+                          } else if (e.isFull) {
+                            await e.devSet(full: false, trialActive: false);
+                          } else {
+                            await e.devSet(full: false, trialActive: true);
+                          }
+                          setLocal(() {});
+                        },
+                        icon: Icon(Entitlements.instance.isFull ? Icons.lock_open : Icons.lock, size: 14),
+                        label: Text('dev: ${Entitlements.instance.devState}',
+                            style: const TextStyle(fontSize: 11)),
+                      ),
                   ],
                 ),
               ),

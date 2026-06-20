@@ -579,6 +579,15 @@ const Map<String, String> _es = {
   'The full Meditation Composer — record, layer, 3D, export': 'El Compositor de meditación completo — graba, superpón, 3D, exporta',
   'All Sleep soundscapes, binaural beds & tone layering': 'Todos los paisajes sonoros de Dormir, capas binaurales y superposición de tonos',
   'Layer multiple tones · MP3 export everywhere': 'Superpón varios tonos · Exportar MP3 en todas partes',
+  'Activate': 'Activar',
+  'Activate your copy': 'Activa tu copia',
+  'Also on Windows': 'También en Windows',
+  'Deactivate this device': 'Desactivar este dispositivo',
+  'Desktop edition': 'Edición de escritorio',
+  'Don\'t have a key? Buy Sounds Good Desktop': '¿No tienes una clave? Compra Sounds Good Desktop',
+  'Enter the license key from your purchase email. It works on up to 3 of your computers.': 'Ingresa la clave de licencia de tu correo de compra. Funciona en hasta 3 de tus computadoras.',
+  'Get the full desktop studio at practicalpathpdfs.com': 'Obtén el estudio de escritorio completo en practicalpathpdfs.com',
+  'License key': 'Clave de licencia',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1113,6 +1122,15 @@ const Map<String, String> _ru = {
   'The full Meditation Composer — record, layer, 3D, export': 'Полный Композитор медитаций — запись, слои, 3D, экспорт',
   'All Sleep soundscapes, binaural beds & tone layering': 'Все звуковые ландшафты для сна, бинауральные подложки и наложение тонов',
   'Layer multiple tones · MP3 export everywhere': 'Накладывайте несколько тонов · экспорт в MP3 повсюду',
+  'Activate': 'Активировать',
+  'Activate your copy': 'Активируйте свою копию',
+  'Also on Windows': 'Также на Windows',
+  'Deactivate this device': 'Деактивировать это устройство',
+  'Desktop edition': 'Версия для компьютера',
+  'Don\'t have a key? Buy Sounds Good Desktop': 'Нет ключа? Купите Sounds Good для компьютера',
+  'Enter the license key from your purchase email. It works on up to 3 of your computers.': 'Введите лицензионный ключ из письма о покупке. Он работает максимум на 3 ваших компьютерах.',
+  'Get the full desktop studio at practicalpathpdfs.com': 'Получите полную студию для компьютера на practicalpathpdfs.com',
+  'License key': 'Лицензионный ключ',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1646,4 +1664,13 @@ const Map<String, String> _th = {
   'The full Meditation Composer — record, layer, 3D, export': 'เครื่องมือสร้างสมาธิแบบเต็ม — บันทึก วางชั้นเสียง 3D ส่งออก',
   'All Sleep soundscapes, binaural beds & tone layering': 'บรรยากาศเสียงสำหรับนอนหลับทั้งหมด พื้นเสียงไบนอรัล และการวางชั้นโทนเสียง',
   'Layer multiple tones · MP3 export everywhere': 'วางซ้อนโทนเสียงหลายเสียง · ส่งออก MP3 ได้ทุกที่',
+  'Activate': 'เปิดใช้งาน',
+  'Activate your copy': 'เปิดใช้งานสำเนาของคุณ',
+  'Also on Windows': 'มีบน Windows ด้วย',
+  'Deactivate this device': 'ปิดใช้งานอุปกรณ์นี้',
+  'Desktop edition': 'รุ่นเดสก์ท็อป',
+  'Don\'t have a key? Buy Sounds Good Desktop': 'ยังไม่มีคีย์? ซื้อ Sounds Good Desktop',
+  'Enter the license key from your purchase email. It works on up to 3 of your computers.': 'กรอกคีย์ลิขสิทธิ์จากอีเมลการซื้อของคุณ ใช้ได้กับคอมพิวเตอร์ของคุณสูงสุด 3 เครื่อง',
+  'Get the full desktop studio at practicalpathpdfs.com': 'รับสตูดิโอเดสก์ท็อปแบบเต็มได้ที่ practicalpathpdfs.com',
+  'License key': 'คีย์ลิขสิทธิ์',
 };

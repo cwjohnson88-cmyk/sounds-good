@@ -1,30 +1,38 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Single source of truth for what the user has unlocked. Today it's a local
-/// flag; when store billing is wired, `purchaseFullUnlock` (in upgrade.dart)
-/// and a "restore purchases" call become the only things that flip it — every
-/// gated screen already listens here, so unlocking updates the whole app live.
+/// Single source of truth for what the user has unlocked.
+///
+/// - MOBILE (Google Play): free tier + a one-time $19.99 unlock, plus a 7-day
+///   full-access trial that auto-starts on first launch then reverts to free.
+/// - DESKTOP (Windows): a separate paid product sold on Lemon Squeezy. There is
+///   NO free tier — the app is gated behind a license key (see license.dart and
+///   the activation screen). Once a valid key is activated, the whole app unlocks.
+///
+/// Every gated screen listens here, so unlocking updates the app live.
 class Entitlements extends ChangeNotifier {
   Entitlements._();
   static final Entitlements instance = Entitlements._();
 
-  static const _key = 'full_unlock_v1';
-  static const _trialKey = 'trial_start_v1';
-  // Everyone gets a one-time, full-access free trial that auto-starts on first
-  // launch and reverts to the free tier when it ends. Tracked locally; Android's
-  // automatic backup restores the start time on reinstall, so a reinstall does
-  // not hand out a fresh trial for most users. (No accounts/server — that would
-  // contradict the app's no-tracking promise.)
+  static const _key = 'full_unlock_v1';        // mobile Play purchase
+  static const _trialKey = 'trial_start_v1';   // mobile trial start (ms)
+  static const _licActiveKey = 'license_active_v1';   // desktop license activated
+  static const _licKeyKey = 'license_key_v1';         // desktop license key
+  static const _licInstKey = 'license_instance_v1';   // desktop activation instance id
+
+  // 7-day full trial (mobile only). Tracked locally; Android backup restores the
+  // start time across most reinstalls (no accounts/server — fits the no-tracking promise).
   static const int kTrialDays = 7;
   static const int _trialMs = kTrialDays * 24 * 60 * 60 * 1000;
 
   bool _full = false;
   int? _trialStartMs;
+  bool _licensed = false;
+  String? _licenseKey;
+  String? _licenseInstanceId;
 
-  // Desktop (Windows/macOS/Linux) builds are always fully unlocked — the paid
-  // "Full Unlock" model is for the mobile app stores only. Mobile keeps the gate.
-  static bool get _desktopUnlocked =>
+  /// Desktop builds (Windows/macOS/Linux). These are the paid, license-gated apps.
+  static bool get isDesktop =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.windows ||
           defaultTargetPlatform == TargetPlatform.linux ||
@@ -32,37 +40,45 @@ class Entitlements extends ChangeNotifier {
 
   int get _now => DateTime.now().millisecondsSinceEpoch;
 
-  /// True while the free trial is running (and not already purchased).
+  // ---- mobile trial ----
   bool get inTrial =>
-      !_full && !_desktopUnlocked && _trialStartMs != null && (_now - _trialStartMs!) < _trialMs;
-
-  /// True once the trial has been used up (purchase is the only way back to full).
+      !isDesktop && !_full && _trialStartMs != null && (_now - _trialStartMs!) < _trialMs;
   bool get trialEnded =>
-      !_full && !_desktopUnlocked && _trialStartMs != null && (_now - _trialStartMs!) >= _trialMs;
-
-  /// Whole days remaining in the trial (0 if not in a trial).
+      !isDesktop && !_full && _trialStartMs != null && (_now - _trialStartMs!) >= _trialMs;
   int get trialDaysLeft {
     if (!inTrial) return 0;
-    final leftMs = _trialMs - (_now - _trialStartMs!);
-    return (leftMs / (24 * 60 * 60 * 1000)).ceil();
+    return ((_trialMs - (_now - _trialStartMs!)) / (24 * 60 * 60 * 1000)).ceil();
   }
 
-  bool get isFull => _full || _desktopUnlocked || inTrial;
+  // ---- desktop license ----
+  bool get isLicensed => _licensed;
+  String? get licenseKey => _licenseKey;
+  String? get licenseInstanceId => _licenseInstanceId;
+  /// Desktop, not yet activated -> show the activation screen instead of the app.
+  bool get desktopNeedsActivation => isDesktop && !_licensed;
 
-  /// Load the persisted state at startup. Auto-starts the trial on the very first
-  /// launch (unless already purchased). Safe to call fire-and-forget; it notifies
-  /// listeners when done so any already-built screens refresh.
+  /// The master flag every gated control reads.
+  bool get isFull => isDesktop ? _licensed : (_full || inTrial);
+
+  /// Load persisted state at startup. On mobile, auto-starts the 7-day trial on
+  /// first launch. On desktop, loads the saved license (no trial).
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     _full = prefs.getBool(_key) ?? false;
-    _trialStartMs = prefs.getInt(_trialKey);
-    if (!_full && !_desktopUnlocked && _trialStartMs == null) {
-      _trialStartMs = _now;                 // auto-start the 7-day full trial
-      await prefs.setInt(_trialKey, _trialStartMs!);
+    _licensed = prefs.getBool(_licActiveKey) ?? false;
+    _licenseKey = prefs.getString(_licKeyKey);
+    _licenseInstanceId = prefs.getString(_licInstKey);
+    if (!isDesktop) {
+      _trialStartMs = prefs.getInt(_trialKey);
+      if (!_full && _trialStartMs == null) {
+        _trialStartMs = _now; // auto-start the trial
+        await prefs.setInt(_trialKey, _trialStartMs!);
+      }
     }
     notifyListeners();
   }
 
+  // ---- mobile purchase ----
   Future<void> setFull(bool value) async {
     if (_full == value) return;
     _full = value;
@@ -71,16 +87,36 @@ class Entitlements extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ---- testing helpers (used by the hidden control in the About dialog) ----
-  /// Current tier label for the dev control: FULL (purchased), TRIAL, or FREE.
-  String get devState => _full ? 'FULL' : (inTrial ? 'TRIAL' : 'FREE');
+  // ---- desktop license activation (called by license.dart) ----
+  Future<void> setLicense(String key, String instanceId) async {
+    _licensed = true;
+    _licenseKey = key;
+    _licenseInstanceId = instanceId;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_licActiveKey, true);
+    await prefs.setString(_licKeyKey, key);
+    await prefs.setString(_licInstKey, instanceId);
+    notifyListeners();
+  }
 
-  /// Force a tier for on-device testing of the free/paid split.
+  Future<void> clearLicense() async {
+    _licensed = false;
+    _licenseKey = null;
+    _licenseInstanceId = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_licActiveKey);
+    await prefs.remove(_licKeyKey);
+    await prefs.remove(_licInstKey);
+    notifyListeners();
+  }
+
+  // ---- testing helpers (hidden control in the About dialog; mobile tiers) ----
+  String get devState => _full ? 'FULL' : (inTrial ? 'TRIAL' : 'FREE');
   Future<void> devSet({required bool full, required bool trialActive}) async {
     final prefs = await SharedPreferences.getInstance();
     _full = full;
     await prefs.setBool(_key, full);
-    _trialStartMs = trialActive ? _now : (_now - _trialMs - 1); // active vs expired
+    _trialStartMs = trialActive ? _now : (_now - _trialMs - 1);
     await prefs.setInt(_trialKey, _trialStartMs!);
     notifyListeners();
   }

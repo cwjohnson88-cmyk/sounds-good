@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/l10n.dart';
+import '../../entitlements.dart';
 import '../../widgets/brand_footer.dart';
 import '../chakra/chakra_tone.dart' show kChakraDisclaimer;
 import '../solfeggio/solfeggio_tone.dart' show kSolfeggioDisclaimer;
@@ -202,6 +204,22 @@ class GuidePage extends StatelessWidget {
               tr('Volume goes to 11 with a built-in limiter, so louder still sounds clean.'),
             ],
           ),
+
+          // Cross-promo: point phone users to the desktop version (a separate
+          // product on the website). Hidden on desktop (you're already there).
+          if (!Entitlements.isDesktop)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.computer, color: _accent),
+                title: Text(tr('Also on Windows')),
+                subtitle: Text(tr('Get the full desktop studio at practicalpathpdfs.com')),
+                trailing: const Icon(Icons.open_in_new, size: 18, color: Colors.white54),
+                onTap: () async {
+                  final u = Uri.parse('https://practicalpathpdfs.com/apps/sounds-good/');
+                  if (await canLaunchUrl(u)) await launchUrl(u, mode: LaunchMode.externalApplication);
+                },
+              ),
+            ),
 
           // Safety & disclaimers — the per-page footers moved here so they all
           // live in one place (collapsed by default; it's reference text).
