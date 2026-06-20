@@ -50,17 +50,10 @@ String tr(String en) {
 
 /// Spanish translations keyed by the exact English source string.
 const Map<String, String> _es = {
-  // Brand / tagline
   'Customize your vibe': 'Personaliza tu vibra',
-  'Sounds Good': 'Suena Bien',
-
-  // Navigation — section labels
   'Create & explore': 'Crear y explorar',
   'Tones': 'Tonos',
   'Relax & create': 'Relajarse y crear',
-
-  // Navigation — titles / destinations
-  'Frequency Playground': 'Laboratorio de frecuencias',
   'My Music': 'Mi música',
   'Solfeggio Tones': 'Tonos Solfeggio',
   'Chakra Tones': 'Tonos de chakras',
@@ -69,45 +62,15 @@ const Map<String, String> _es = {
   'Meditation Composer': 'Compositor de meditación',
   'Solfeggio': 'Solfeggio',
   'Chakra': 'Chakra',
-
-  // App bar
   'Menu': 'Menú',
   'About & safety': 'Acerca de y seguridad',
   'Language': 'Idioma',
   'Choose your language': 'Elige tu idioma',
-
-  // Disclaimer dialog
   'Before you begin': 'Antes de comenzar',
   'I understand': 'Entiendo',
   'Close': 'Cerrar',
-  'Sounds Good is for entertainment and personal experimentation only.\n\n'
-          'The app produces sounds, tones, and frequencies. It is NOT a medical device and does '
-          'not diagnose, treat, cure, or prevent any condition. Tone names and any traditional '
-          'associations (for example Solfeggio or chakra references) describe the sound or its '
-          'heritage — they are not claims that any sound produces a physical, psychological, or '
-          'medical effect. Nothing in the app is medical advice.\n\n'
-          'For your comfort and safety:\n'
-          '•  Keep the volume at a comfortable level.\n'
-          '•  Binaural tones are made for stereo headphones.\n'
-          '•  If you have epilepsy or a seizure disorder, are pregnant, or use a pacemaker or '
-          'another implanted device, please talk with a health professional before use.\n\n'
-          'Any historical frequency information is offered as reference only, not medical advice. '
-          'If you have a health concern, consult a qualified professional.':
-      'Sounds Good es solo para entretenimiento y experimentación personal.\n\n'
-          'La aplicación produce sonidos, tonos y frecuencias. NO es un dispositivo médico y no '
-          'diagnostica, trata, cura ni previene ninguna afección. Los nombres de los tonos y '
-          'cualquier asociación tradicional (por ejemplo, referencias a Solfeggio o chakras) '
-          'describen el sonido o su herencia cultural; no son afirmaciones de que algún sonido '
-          'produzca un efecto físico, psicológico o médico. Nada en la aplicación es consejo médico.\n\n'
-          'Para tu comodidad y seguridad:\n'
-          '•  Mantén el volumen a un nivel cómodo.\n'
-          '•  Los tonos binaurales están hechos para audífonos estéreo.\n'
-          '•  Si tienes epilepsia o un trastorno convulsivo, estás embarazada o usas un marcapasos '
-          'u otro dispositivo implantado, consulta con un profesional de la salud antes de usarla.\n\n'
-          'Cualquier información histórica sobre frecuencias se ofrece solo como referencia, no como '
-          'consejo médico. Si tienes una preocupación de salud, consulta a un profesional calificado.',
-
-  // Upgrade sheet / gating
+  'Sounds Great is for entertainment and personal experimentation only.\n\nThe app produces sounds, tones, and frequencies. It is NOT a medical device and does not diagnose, treat, cure, or prevent any condition. Tone names and any traditional associations (for example Solfeggio or chakra references) describe the sound or its heritage — they are not claims that any sound produces a physical, psychological, or medical effect. Nothing in the app is medical advice.\n\nFor your comfort and safety:\n•  Keep the volume at a comfortable level.\n•  Binaural tones are made for stereo headphones.\n•  If you have epilepsy or a seizure disorder, are pregnant, or use a pacemaker or another implanted device, please talk with a health professional before use.\n\nAny historical frequency information is offered as reference only, not medical advice. If you have a health concern, consult a qualified professional.':
+      'Suena Increíble es solo para entretenimiento y experimentación personal.\n\nLa aplicación produce sonidos, tonos y frecuencias. NO es un dispositivo médico y no diagnostica, trata, cura ni previene ninguna afección. Los nombres de los tonos y cualquier asociación tradicional (por ejemplo, referencias a Solfeggio o chakras) describen el sonido o su herencia cultural; no son afirmaciones de que algún sonido produzca un efecto físico, psicológico o médico. Nada en la aplicación es consejo médico.\n\nPara tu comodidad y seguridad:\n•  Mantén el volumen a un nivel cómodo.\n•  Los tonos binaurales están hechos para audífonos estéreo.\n•  Si tienes epilepsia o un trastorno convulsivo, estás embarazada o usas un marcapasos u otro dispositivo implantado, consulta con un profesional de la salud antes de usarla.\n\nCualquier información histórica sobre frecuencias se ofrece solo como referencia, no como consejo médico. Si tienes una preocupación de salud, consulta a un profesional calificado.',
   'Unlock everything': 'Desbloquéalo todo',
   'One-time purchase · no subscription, ever': 'Compra única · sin suscripción, nunca',
   'The full Meditation Composer — 3D spatial, layers, file import':
@@ -116,8 +79,6 @@ const Map<String, String> _es = {
       'Estudio de mezcla de Mi música — afinación, EQ, espacio, capa de tono',
   'Voice clean-up, EQ, ambience & binaural layers':
       'Limpieza de voz, EQ, ambiente y capas binaurales',
-  'Manual Playground control + saved presets':
-      'Control manual del Laboratorio + ajustes guardados',
   'Sleep binaural bed + tone layering, all soundscapes':
       'Capa binaural para dormir + capas de tono, todos los paisajes sonoros',
   'MP3 export everywhere · save presets & scenes':
@@ -131,16 +92,12 @@ const Map<String, String> _es = {
       'Coloca sonidos en espacio 3D, superpón voz, música, tonos y tu propio '
           'audio en una línea de tiempo, y exporta — crea meditaciones guiadas o '
           'audiolibros con diseño sonoro. Parte del desbloqueo completo.',
-
-  // Tone controls (Solfeggio / Chakra)
   'Volume (1–11)': 'Volumen (1–11)',
   'Binaural overlay (headphones)': 'Capa binaural (audífonos)',
   'Two tones a few Hz apart around the selected pitch.':
       'Dos tonos separados por unos Hz alrededor del tono seleccionado.',
   'Auto-stop timer': 'Temporizador de apagado',
   'Off': 'No',
-
-  // Solfeggio / Chakra pages
   'Tap tones to layer as many as you like. Tap again to stop.':
       'Toca tonos para superponer los que quieras. Toca de nuevo para detener.',
   'Tap a tone to play it. Unlock to layer several at once.':
@@ -201,7 +158,6 @@ const Map<String, String> _es = {
   'Play all': 'Reproducir todo',
   'Delete': 'Eliminar',
   'Mix · tune & effects': 'Mezcla · afinación y efectos',
-  'Reference tuning': 'Afinación de referencia',
   'warmer': 'más cálido',
   'standard': 'estándar',
   'brighter': 'más brillante',
@@ -216,7 +172,6 @@ const Map<String, String> _es = {
   'Volume (0–11)': 'Volumen (0–11)',
   'Save this mix': 'Guardar esta mezcla',
   'Name this mix…': 'Nombra esta mezcla…',
-  'Saves tuning, EQ, space, orbital sound, tone bed and volume together.': 'Guarda afinación, EQ, espacio, sonido orbital, capa de tono y volumen juntos.',
   'Opens the music up with a sense of room.': 'Abre la música con una sensación de sala.',
   'Opens the sound up with a sense of room.': 'Abre el sonido con una sensación de sala.',
   'Tone bed (headphones)': 'Capa de tono (audífonos)',
@@ -454,11 +409,7 @@ const Map<String, String> _es = {
   'How to use': 'Cómo usar',
   'Help': 'Ayuda',
   'Safety & disclaimers': 'Seguridad y avisos legales',
-  'Welcome to Sounds Good': 'Bienvenido a Sounds Good',
-  'Sounds Good is your personal sound studio — create tones, music mixes, meditations, and immersive 3D audio, all on your own device. Here is what you can make and what makes it different.': 'Sounds Good es tu estudio de sonido personal: crea tonos, mezclas de música, meditaciones y audio 3D envolvente, todo en tu propio dispositivo. Esto es lo que puedes crear y lo que lo hace diferente.',
   'What\'s inside': 'Qué incluye',
-  'Frequency Playground — generate binaural beats; pick a band or a preset and press play.': 'Laboratorio de frecuencias — genera pulsos binaurales; elige una banda o un ajuste y presiona reproducir.',
-  'My Music — import your own tracks, build playlists, and shape them: tuning (432 / 440 / 444), EQ, room space, and a tone bed underneath.': 'Mi música — importa tus propias pistas, crea listas y dales forma: afinación (432 / 440 / 444), EQ, espacio de sala y una capa de tono debajo.',
   'Solfeggio & Chakra Tones — tap to play; with the full version you can layer several at once.': 'Tonos Solfeggio y de chakras — toca para reproducir; con la versión completa puedes superponer varios a la vez.',
   'Sleep — calming soundscapes with an optional binaural bed and a gentle timer that fades to silence.': 'Dormir — paisajes sonoros relajantes con una capa binaural opcional y un temporizador suave que se desvanece hasta el silencio.',
   'Voice — record your own voice or narration, clean it up, add ambience and tones, and save it.': 'Voz — graba tu propia voz o narración, límpiala, agrega ambiente y tonos, y guárdala.',
@@ -471,14 +422,12 @@ const Map<String, String> _es = {
   'Sound-design a children\'s story or an audiobook — add ambience, effects, and 3D placement.': 'Diseña el sonido de un cuento infantil o un audiolibro — agrega ambiente, efectos y ubicación 3D.',
   'Tune your music to 432 Hz, or shape it with EQ and room space.': 'Afina tu música a 432 Hz, o dale forma con EQ y espacio de sala.',
   'Design custom binaural or tone sessions for relaxation or focus.': 'Diseña sesiones binaurales o de tonos personalizadas para relajarte o concentrarte.',
-  'Why Sounds Good': 'Por qué Sounds Good',
   'No subscription, ever — unlock everything once and it is yours.': 'Sin suscripción, nunca — desbloquea todo una sola vez y es tuyo.',
   'Works fully offline — no internet connection needed.': 'Funciona completamente sin conexión — no necesita internet.',
   'Your privacy is built in — nothing is uploaded and nothing is shared.': 'Tu privacidad viene integrada — no se sube nada y no se comparte nada.',
   'Everything you create stays on your device — and is yours to keep, share, or sell.': 'Todo lo que creas permanece en tu dispositivo — y es tuyo para conservar, compartir o vender.',
   'Real 3D spatial audio places sound all around you on any headphones.': 'El audio espacial 3D real coloca el sonido a tu alrededor con cualquier audífono.',
   'Volume goes to 11 with a built-in limiter, so louder still sounds clean.': 'El volumen llega a 11 con un limitador integrado, para que más fuerte siga sonando limpio.',
-  'For entertainment and personal experimentation only. Sounds Good produces sounds and tones; it is not a medical device and does not diagnose, treat, cure, or prevent any condition.': 'Solo para entretenimiento y experimentación personal. Sounds Good produce sonidos y tonos; no es un dispositivo médico y no diagnostica, trata, cura ni previene ninguna afección.',
   'Volume': 'Volumen',
   'Start': 'Inicio',
   'Fade in': 'Fundido de entrada',
@@ -492,7 +441,6 @@ const Map<String, String> _es = {
   'Pause': 'Pausa',
   'Previous': 'Anterior',
   'Next': 'Siguiente',
-  '432 Hz is a touch warmer and lower than the standard 440; the change applies right at the playhead.': '432 Hz se siente un poco más cálido y bajo que el estándar 440; el cambio se aplica justo en el punto de reproducción.',
   'Add layers: Tones, Binaural, Ambience (soundscapes), Instruments, your own audio file, or Voice — record straight into the app.': 'Agrega capas: Tonos, Binaural, Ambiente (paisajes sonoros), Instrumentos, tu propio archivo de audio o Voz — graba directamente en la app.',
   'Add your music: on the phone tap "Scan device for music" and allow access — it finds everything on the device, including your SD card. On desktop use Import files or Import folder.': 'Agrega tu música: en el teléfono toca "Buscar música en el dispositivo" y permite el acceso — encuentra todo lo que hay en el dispositivo, incluida tu tarjeta SD. En la computadora usa Importar archivos o Importar carpeta.',
   'Adjust the Soundscape level, add Space (room & width), and set the Volume.': 'Ajusta el nivel del paisaje sonoro, agrega Espacio (sala y amplitud) y establece el volumen.',
@@ -514,7 +462,6 @@ const Map<String, String> _es = {
   'Long-press a song (phone) or right-click it (desktop) to add it to a playlist or remove it from the app.': 'Mantén pulsada una canción (teléfono) o haz clic derecho sobre ella (computadora) para agregarla a una lista o quitarla de la app.',
   'Meditation Composer — record your voice, place sounds in 3D around your head, layer tones, ambience, instruments and your own audio on a timeline, then export the result.': 'Compositor de meditación — graba tu voz, coloca sonidos en 3D alrededor de tu cabeza, superpón tonos, ambiente, instrumentos y tu propio audio en una línea de tiempo, y luego exporta el resultado.',
   'Name': 'Nombre',
-  'Open "Track · tune & effects" to shape the sound: reference tuning (432 / 440 / 444), EQ presets and a 6-band EQ, Space (room & width), Orbital sound, a Tone bed under the music, and Volume.': 'Abre "Pista · afinación y efectos" para dar forma al sonido: afinación de referencia (432 / 440 / 444), ajustes de EQ y un EQ de 6 bandas, Espacio (sala y amplitud), Sonido orbital, una capa de tono debajo de la música y Volumen.',
   'Optional layers: turn on the binaural bed and set its level, add a tone, or drop in your own audio file.': 'Capas opcionales: activa la capa binaural y ajusta su nivel, agrega un tono o suelta tu propio archivo de audio.',
   'Press Begin to start, Stop to end. You can also Save your sleep track to your phone as an MP3.': 'Presiona Comenzar para iniciar y Detener para terminar. También puedes guardar tu pista para dormir en tu teléfono como MP3.',
   'Press Play to preview and scrub the timeline; playback stops on its own at the end.': 'Presiona Reproducir para previsualizar y recorrer la línea de tiempo; la reproducción se detiene sola al final.',
@@ -530,17 +477,14 @@ const Map<String, String> _es = {
   'Show': 'Mostrar',
   'Sleep': 'Dormir',
   'Solfeggio & Chakra Tones': 'Tonos Solfeggio y de chakras',
-  'Sounds Good is your personal sound studio — create tones, music tracks, meditations, and immersive 3D audio, all on your own device. Here is what you can make and what makes it different.': 'Sounds Good es tu estudio de sonido personal: crea tonos, pistas de música, meditaciones y audio 3D envolvente, todo en tu propio dispositivo. Esto es lo que puedes crear y lo que lo hace diferente.',
   'Step by step: using each page': 'Paso a paso: cómo usar cada página',
   'Tap Save to name and store your sound settings. Starting points (the Hz/band) and saved presets (your sound settings) are kept separate, so recalling one never changes the other.': 'Toca Guardar para nombrar y guardar tus ajustes de sonido. Los puntos de partida (el Hz/banda) y los ajustes guardados (tus ajustes de sonido) se mantienen por separado, así que recuperar uno nunca cambia el otro.',
-  'Tap Save to store a named setting — it keeps tuning, EQ, space, orbital sound, tone bed and volume together. The active setting lights up so you can see what is on.': 'Toca Guardar para almacenar un ajuste con nombre — conserva la afinación, el EQ, el espacio, el sonido orbital, la capa de tono y el volumen juntos. El ajuste activo se ilumina para que veas qué está aplicado.',
   'Tap a song to play. Use the transport row — previous, play, pause, stop, next, and loop — and drag the timeline to jump around.': 'Toca una canción para reproducirla. Usa la fila de controles — anterior, reproducir, pausa, detener, siguiente y repetir — y arrastra la línea de tiempo para saltar a otro punto.',
   'Tap a starting point (Delta, Theta, Alpha, Beta, Gamma). It sets the base pitch and beat for that band; the label up top shows the band you are in.': 'Toca un punto de partida (Delta, Theta, Alpha, Beta, Gamma). Establece el tono base y el pulso de esa banda; la etiqueta de arriba muestra la banda en la que estás.',
   'Tap a tone to play it; tap it again to stop.': 'Toca un tono para reproducirlo; tócalo de nuevo para detenerlo.',
   'Tap a tone’s info for its background and tradition.': 'Toca la información de un tono para conocer su origen y tradición.',
   'Tap the lotus in the top-left to open the menu and switch pages.': 'Toca el loto de la esquina superior izquierda para abrir el menú y cambiar de página.',
   'Tap to add to your track. Remove ones you don’t want, or add your own.': 'Toca para agregar a tu pista. Quita los que no quieras o agrega los tuyos.',
-  'Turn on Spatial mode for gentle orbiting movement, and Space for a sense of room and width.': 'Activa el modo Espacial para un suave movimiento orbital, y Espacio para una sensación de sala y amplitud.',
   'Use the Space slider for the size of the room.': 'Usa el control de Espacio para el tamaño de la sala.',
   'Use the controls below: Volume, an optional binaural overlay, Space (room & width), and an auto-stop timer.': 'Usa los controles de abajo: Volumen, una capa binaural opcional, Espacio (sala y amplitud) y un temporizador de apagado automático.',
   'Wind down at night with a custom sleep track and timer.': 'Relájate de noche con una pista para dormir y un temporizador a tu medida.',
@@ -572,8 +516,6 @@ const Map<String, String> _es = {
   'Unlock 6–11': 'Desbloquea 6–11',
   'Your free trial has ended': 'Tu prueba gratis terminó',
   'tap to keep it': 'toca para conservarlo',
-  'Tune your music to 432 / 444 Hz': 'Afina tu música a 432 / 444 Hz',
-  'Open the room with real 3D Space + Orbital sound': 'Abre la sala con Espacio 3D real + Sonido orbital',
   'Volume all the way to 11 — the full supercharge': 'Volumen hasta 11 — toda la potencia',
   'Manual EQ, saved settings & the creator one-tap': 'EQ manual, ajustes guardados y el toque del creador en un solo toque',
   'The full Meditation Composer — record, layer, 3D, export': 'El Compositor de meditación completo — graba, superpón, 3D, exporta',
@@ -584,7 +526,6 @@ const Map<String, String> _es = {
   'Also on Windows': 'También en Windows',
   'Deactivate this device': 'Desactivar este dispositivo',
   'Desktop edition': 'Edición de escritorio',
-  'Don\'t have a key? Buy Sounds Good Desktop': '¿No tienes una clave? Compra Sounds Good Desktop',
   'Enter the license key from your purchase email. It works on up to 3 of your computers.': 'Ingresa la clave de licencia de tu correo de compra. Funciona en hasta 3 de tus computadoras.',
   'Get the full desktop studio at practicalpathpdfs.com': 'Obtén el estudio de escritorio completo en practicalpathpdfs.com',
   'License key': 'Clave de licencia',
@@ -610,17 +551,10 @@ const Map<String, String> _es = {
 
 /// Russian translations keyed by the exact English source string.
 const Map<String, String> _ru = {
-  // Brand / tagline
   'Customize your vibe': 'Настройте свою атмосферу',
-  'Sounds Good': 'Звучит хорошо',
-
-  // Navigation — section labels
   'Create & explore': 'Создавать и исследовать',
   'Tones': 'Тоны',
   'Relax & create': 'Расслабиться и творить',
-
-  // Navigation — titles / destinations
-  'Frequency Playground': 'Лаборатория частот',
   'My Music': 'Моя музыка',
   'Solfeggio Tones': 'Тоны Сольфеджио',
   'Chakra Tones': 'Тоны чакр',
@@ -629,46 +563,15 @@ const Map<String, String> _ru = {
   'Meditation Composer': 'Композитор медитаций',
   'Solfeggio': 'Сольфеджио',
   'Chakra': 'Чакра',
-
-  // App bar
   'Menu': 'Меню',
   'About & safety': 'О приложении и безопасность',
   'Language': 'Язык',
   'Choose your language': 'Выберите язык',
-
-  // Disclaimer dialog
   'Before you begin': 'Прежде чем начать',
   'I understand': 'Я понимаю',
   'Close': 'Закрыть',
-  'Sounds Good is for entertainment and personal experimentation only.\n\n'
-          'The app produces sounds, tones, and frequencies. It is NOT a medical device and does '
-          'not diagnose, treat, cure, or prevent any condition. Tone names and any traditional '
-          'associations (for example Solfeggio or chakra references) describe the sound or its '
-          'heritage — they are not claims that any sound produces a physical, psychological, or '
-          'medical effect. Nothing in the app is medical advice.\n\n'
-          'For your comfort and safety:\n'
-          '•  Keep the volume at a comfortable level.\n'
-          '•  Binaural tones are made for stereo headphones.\n'
-          '•  If you have epilepsy or a seizure disorder, are pregnant, or use a pacemaker or '
-          'another implanted device, please talk with a health professional before use.\n\n'
-          'Any historical frequency information is offered as reference only, not medical advice. '
-          'If you have a health concern, consult a qualified professional.':
-      'Sounds Good предназначено только для развлечения и личных экспериментов.\n\n'
-          'Приложение воспроизводит звуки, тоны и частоты. Это НЕ медицинское устройство, и оно не '
-          'диагностирует, не лечит, не исцеляет и не предотвращает какие-либо состояния. Названия тонов и '
-          'любые традиционные ассоциации (например, отсылки к Сольфеджио или чакрам) описывают сам звук или '
-          'его культурное наследие — это не утверждения о том, что какой-либо звук производит физический, '
-          'психологический или медицинский эффект. Ничто в приложении не является медицинской рекомендацией.\n\n'
-          'Для вашего комфорта и безопасности:\n'
-          '•  Держите громкость на комфортном уровне.\n'
-          '•  Бинауральные тоны предназначены для стереонаушников.\n'
-          '•  Если у вас эпилепсия или судорожное расстройство, вы беременны или используете кардиостимулятор '
-          'либо другое имплантированное устройство, пожалуйста, проконсультируйтесь со специалистом по '
-          'здоровью перед использованием.\n\n'
-          'Любая историческая информация о частотах приводится только в справочных целях, а не как '
-          'медицинская рекомендация. Если у вас есть проблемы со здоровьем, обратитесь к квалифицированному специалисту.',
-
-  // Upgrade sheet / gating
+  'Sounds Great is for entertainment and personal experimentation only.\n\nThe app produces sounds, tones, and frequencies. It is NOT a medical device and does not diagnose, treat, cure, or prevent any condition. Tone names and any traditional associations (for example Solfeggio or chakra references) describe the sound or its heritage — they are not claims that any sound produces a physical, psychological, or medical effect. Nothing in the app is medical advice.\n\nFor your comfort and safety:\n•  Keep the volume at a comfortable level.\n•  Binaural tones are made for stereo headphones.\n•  If you have epilepsy or a seizure disorder, are pregnant, or use a pacemaker or another implanted device, please talk with a health professional before use.\n\nAny historical frequency information is offered as reference only, not medical advice. If you have a health concern, consult a qualified professional.':
+      'Звучит Потрясающе предназначено только для развлечения и личных экспериментов.\n\nПриложение воспроизводит звуки, тоны и частоты. Это НЕ медицинское устройство, и оно не диагностирует, не лечит, не исцеляет и не предотвращает какие-либо состояния. Названия тонов и любые традиционные ассоциации (например, отсылки к Сольфеджио или чакрам) описывают сам звук или его культурное наследие — это не утверждения о том, что какой-либо звук производит физический, психологический или медицинский эффект. Ничто в приложении не является медицинской рекомендацией.\n\nДля вашего комфорта и безопасности:\n•  Держите громкость на комфортном уровне.\n•  Бинауральные тоны предназначены для стереонаушников.\n•  Если у вас эпилепсия или судорожное расстройство, вы беременны или используете кардиостимулятор либо другое имплантированное устройство, пожалуйста, проконсультируйтесь со специалистом по здоровью перед использованием.\n\nЛюбая историческая информация о частотах приводится только в справочных целях, а не как медицинская рекомендация. Если у вас есть проблемы со здоровьем, обратитесь к квалифицированному специалисту.',
   'Unlock everything': 'Разблокировать всё',
   'One-time purchase · no subscription, ever': 'Разовая покупка · никаких подписок, никогда',
   'The full Meditation Composer — 3D spatial, layers, file import':
@@ -677,8 +580,6 @@ const Map<String, String> _ru = {
       'Студия микширования «Моя музыка» — настройка строя, EQ, пространство, тоновая подложка',
   'Voice clean-up, EQ, ambience & binaural layers':
       'Очистка голоса, EQ, фоновая атмосфера и бинауральные слои',
-  'Manual Playground control + saved presets':
-      'Ручное управление Лабораторией + сохранённые пресеты',
   'Sleep binaural bed + tone layering, all soundscapes':
       'Бинауральная подложка для сна + наложение тонов, все звуковые ландшафты',
   'MP3 export everywhere · save presets & scenes':
@@ -692,16 +593,12 @@ const Map<String, String> _ru = {
       'Размещайте звуки в 3D-пространстве, накладывайте голос, музыку, тоны и собственный '
           'звук на временной шкале и экспортируйте — создавайте управляемые медитации или '
           'аудиокниги с проработанным звуковым дизайном. Входит в полную разблокировку.',
-
-  // Tone controls (Solfeggio / Chakra)
   'Volume (1–11)': 'Громкость (1–11)',
   'Binaural overlay (headphones)': 'Бинауральное наложение (наушники)',
   'Two tones a few Hz apart around the selected pitch.':
       'Два тона, отличающиеся на несколько Гц, вокруг выбранной высоты.',
   'Auto-stop timer': 'Таймер автоотключения',
   'Off': 'Выкл',
-
-  // Solfeggio / Chakra pages
   'Tap tones to layer as many as you like. Tap again to stop.':
       'Нажимайте на тоны, чтобы накладывать сколько угодно. Нажмите ещё раз, чтобы остановить.',
   'Tap a tone to play it. Unlock to layer several at once.':
@@ -762,7 +659,6 @@ const Map<String, String> _ru = {
   'Play all': 'Играть всё',
   'Delete': 'Удалить',
   'Mix · tune & effects': 'Микс · строй и эффекты',
-  'Reference tuning': 'Эталонный строй',
   'warmer': 'теплее',
   'standard': 'стандарт',
   'brighter': 'ярче',
@@ -777,7 +673,6 @@ const Map<String, String> _ru = {
   'Volume (0–11)': 'Громкость (0–11)',
   'Save this mix': 'Сохранить этот микс',
   'Name this mix…': 'Назовите этот микс…',
-  'Saves tuning, EQ, space, orbital sound, tone bed and volume together.': 'Сохраняет строй, EQ, пространство, орбитальный звук, тоновую подложку и громкость вместе.',
   'Opens the music up with a sense of room.': 'Раскрывает музыку с ощущением пространства комнаты.',
   'Opens the sound up with a sense of room.': 'Раскрывает звук с ощущением пространства комнаты.',
   'Tone bed (headphones)': 'Тоновая подложка (наушники)',
@@ -1015,11 +910,7 @@ const Map<String, String> _ru = {
   'How to use': 'Как пользоваться',
   'Help': 'Помощь',
   'Safety & disclaimers': 'Безопасность и правовые уведомления',
-  'Welcome to Sounds Good': 'Добро пожаловать в Sounds Good',
-  'Sounds Good is your personal sound studio — create tones, music mixes, meditations, and immersive 3D audio, all on your own device. Here is what you can make and what makes it different.': 'Sounds Good — это ваша личная звуковая студия: создавайте тоны, музыкальные миксы, медитации и захватывающее 3D-аудио, всё на вашем собственном устройстве. Вот что вы можете создавать и что делает приложение особенным.',
   'What\'s inside': 'Что внутри',
-  'Frequency Playground — generate binaural beats; pick a band or a preset and press play.': 'Лаборатория частот — генерируйте бинауральные биты; выберите диапазон или пресет и нажмите «Играть».',
-  'My Music — import your own tracks, build playlists, and shape them: tuning (432 / 440 / 444), EQ, room space, and a tone bed underneath.': 'Моя музыка — импортируйте свои треки, создавайте плейлисты и формируйте их: строй (432 / 440 / 444), EQ, пространство комнаты и тоновая подложка снизу.',
   'Solfeggio & Chakra Tones — tap to play; with the full version you can layer several at once.': 'Тоны Сольфеджио и чакр — нажмите, чтобы воспроизвести; в полной версии можно накладывать несколько сразу.',
   'Sleep — calming soundscapes with an optional binaural bed and a gentle timer that fades to silence.': 'Сон — успокаивающие звуковые ландшафты с дополнительной бинауральной подложкой и плавным таймером, затихающим до тишины.',
   'Voice — record your own voice or narration, clean it up, add ambience and tones, and save it.': 'Голос — запишите свой голос или озвучку, очистите его, добавьте атмосферу и тоны и сохраните.',
@@ -1032,14 +923,12 @@ const Map<String, String> _ru = {
   'Sound-design a children\'s story or an audiobook — add ambience, effects, and 3D placement.': 'Создайте звуковой дизайн для детской сказки или аудиокниги — добавьте атмосферу, эффекты и 3D-размещение.',
   'Tune your music to 432 Hz, or shape it with EQ and room space.': 'Настройте свою музыку на 432 Гц или сформируйте её с помощью EQ и пространства комнаты.',
   'Design custom binaural or tone sessions for relaxation or focus.': 'Создавайте собственные бинауральные или тоновые сеансы для расслабления или концентрации.',
-  'Why Sounds Good': 'Почему Sounds Good',
   'No subscription, ever — unlock everything once and it is yours.': 'Никаких подписок, никогда — разблокируйте всё один раз, и это ваше.',
   'Works fully offline — no internet connection needed.': 'Работает полностью офлайн — интернет не нужен.',
   'Your privacy is built in — nothing is uploaded and nothing is shared.': 'Конфиденциальность встроена — ничего не загружается в сеть и ничем не делится.',
   'Everything you create stays on your device — and is yours to keep, share, or sell.': 'Всё, что вы создаёте, остаётся на вашем устройстве — и вы вольны хранить это, делиться или продавать.',
   'Real 3D spatial audio places sound all around you on any headphones.': 'Настоящее 3D-пространственное аудио размещает звук вокруг вас на любых наушниках.',
   'Volume goes to 11 with a built-in limiter, so louder still sounds clean.': 'Громкость доходит до 11 со встроенным лимитером, поэтому даже громче звучит чисто.',
-  'For entertainment and personal experimentation only. Sounds Good produces sounds and tones; it is not a medical device and does not diagnose, treat, cure, or prevent any condition.': 'Только для развлечения и личных экспериментов. Sounds Good воспроизводит звуки и тоны; это не медицинское устройство, и оно не диагностирует, не лечит, не исцеляет и не предотвращает какие-либо состояния.',
   'Volume': 'Громкость',
   'Start': 'Начало',
   'Fade in': 'Нарастание',
@@ -1053,7 +942,6 @@ const Map<String, String> _ru = {
   'Pause': 'Пауза',
   'Previous': 'Предыдущий',
   'Next': 'Следующий',
-  '432 Hz is a touch warmer and lower than the standard 440; the change applies right at the playhead.': '432 Hz немного теплее и ниже стандартных 440; изменение применяется прямо в точке воспроизведения.',
   'Add layers: Tones, Binaural, Ambience (soundscapes), Instruments, your own audio file, or Voice — record straight into the app.': 'Добавляйте слои: тоны, бинаурал, атмосферу (звуковые ландшафты), инструменты, собственный аудиофайл или голос — записывайте прямо в приложении.',
   'Add your music: on the phone tap "Scan device for music" and allow access — it finds everything on the device, including your SD card. On desktop use Import files or Import folder.': 'Добавьте свою музыку: на телефоне нажмите «Сканировать устройство на наличие музыки» и разрешите доступ — приложение найдёт всё на устройстве, включая SD-карту. На компьютере используйте «Импортировать файлы» или «Импортировать папку».',
   'Adjust the Soundscape level, add Space (room & width), and set the Volume.': 'Отрегулируйте уровень звукового ландшафта, добавьте Пространство (комната и ширина) и установите громкость.',
@@ -1075,7 +963,6 @@ const Map<String, String> _ru = {
   'Long-press a song (phone) or right-click it (desktop) to add it to a playlist or remove it from the app.': 'Удерживайте песню (на телефоне) или щёлкните по ней правой кнопкой (на компьютере), чтобы добавить её в плейлист или убрать из приложения.',
   'Meditation Composer — record your voice, place sounds in 3D around your head, layer tones, ambience, instruments and your own audio on a timeline, then export the result.': 'Композитор медитаций — запишите свой голос, размещайте звуки в 3D вокруг своей головы, накладывайте тоны, атмосферу, инструменты и собственный звук на временной шкале, затем экспортируйте результат.',
   'Name': 'Название',
-  'Open "Track · tune & effects" to shape the sound: reference tuning (432 / 440 / 444), EQ presets and a 6-band EQ, Space (room & width), Orbital sound, a Tone bed under the music, and Volume.': 'Откройте «Трек · строй и эффекты», чтобы сформировать звук: эталонный строй (432 / 440 / 444), пресеты EQ и 6-полосный EQ, Пространство (комната и ширина), Орбитальный звук, тоновую подложку под музыкой и громкость.',
   'Optional layers: turn on the binaural bed and set its level, add a tone, or drop in your own audio file.': 'Дополнительные слои: включите бинауральную подложку и задайте её уровень, добавьте тон или перетащите собственный аудиофайл.',
   'Press Begin to start, Stop to end. You can also Save your sleep track to your phone as an MP3.': 'Нажмите «Начать», чтобы запустить, и «Стоп», чтобы завершить. Вы также можете сохранить свой трек для сна на телефон в виде MP3.',
   'Press Play to preview and scrub the timeline; playback stops on its own at the end.': 'Нажмите «Играть», чтобы прослушать и перемещаться по временной шкале; в конце воспроизведение остановится само.',
@@ -1091,17 +978,14 @@ const Map<String, String> _ru = {
   'Show': 'Показать',
   'Sleep': 'Сон',
   'Solfeggio & Chakra Tones': 'Тоны Сольфеджио и чакр',
-  'Sounds Good is your personal sound studio — create tones, music tracks, meditations, and immersive 3D audio, all on your own device. Here is what you can make and what makes it different.': 'Sounds Good — это ваша личная звуковая студия: создавайте тоны, музыкальные треки, медитации и захватывающее 3D-аудио, всё на вашем собственном устройстве. Вот что вы можете создавать и что делает приложение особенным.',
   'Step by step: using each page': 'Шаг за шагом: как пользоваться каждой страницей',
   'Tap Save to name and store your sound settings. Starting points (the Hz/band) and saved presets (your sound settings) are kept separate, so recalling one never changes the other.': 'Нажмите «Сохранить», чтобы назвать и сохранить ваши настройки звука. Отправные точки (Гц/диапазон) и сохранённые пресеты (ваши настройки звука) хранятся отдельно, поэтому вызов одного никогда не меняет другое.',
-  'Tap Save to store a named setting — it keeps tuning, EQ, space, orbital sound, tone bed and volume together. The active setting lights up so you can see what is on.': 'Нажмите «Сохранить», чтобы сохранить именованную настройку — она хранит вместе строй, EQ, пространство, орбитальный звук, тоновую подложку и громкость. Активная настройка подсвечивается, чтобы было видно, что включено.',
   'Tap a song to play. Use the transport row — previous, play, pause, stop, next, and loop — and drag the timeline to jump around.': 'Нажмите на песню, чтобы воспроизвести её. Используйте панель управления — предыдущий, играть, пауза, стоп, следующий и повтор — и перетаскивайте временную шкалу, чтобы перемещаться.',
   'Tap a starting point (Delta, Theta, Alpha, Beta, Gamma). It sets the base pitch and beat for that band; the label up top shows the band you are in.': 'Нажмите на отправную точку (Delta, Theta, Alpha, Beta, Gamma). Она задаёт базовую высоту и бит для этого диапазона; надпись вверху показывает, в каком диапазоне вы находитесь.',
   'Tap a tone to play it; tap it again to stop.': 'Нажмите на тон, чтобы воспроизвести его; нажмите ещё раз, чтобы остановить.',
   'Tap a tone’s info for its background and tradition.': 'Нажмите на информацию о тоне, чтобы узнать его историю и традицию.',
   'Tap the lotus in the top-left to open the menu and switch pages.': 'Нажмите на лотос в левом верхнем углу, чтобы открыть меню и переключать страницы.',
   'Tap to add to your track. Remove ones you don’t want, or add your own.': 'Нажмите, чтобы добавить в свой трек. Удалите ненужные или добавьте свои.',
-  'Turn on Spatial mode for gentle orbiting movement, and Space for a sense of room and width.': 'Включите Пространственный режим для мягкого вращающегося движения и Пространство для ощущения комнаты и ширины.',
   'Use the Space slider for the size of the room.': 'Используйте ползунок «Пространство» для размера комнаты.',
   'Use the controls below: Volume, an optional binaural overlay, Space (room & width), and an auto-stop timer.': 'Используйте элементы управления ниже: громкость, дополнительное бинауральное наложение, Пространство (комната и ширина) и таймер автоотключения.',
   'Wind down at night with a custom sleep track and timer.': 'Расслабьтесь ночью с собственным треком для сна и таймером.',
@@ -1133,8 +1017,6 @@ const Map<String, String> _ru = {
   'Unlock 6–11': 'Разблокировать 6–11',
   'Your free trial has ended': 'Ваш бесплатный пробный период закончился',
   'tap to keep it': 'нажмите, чтобы сохранить',
-  'Tune your music to 432 / 444 Hz': 'Настройте свою музыку на 432 / 444 Hz',
-  'Open the room with real 3D Space + Orbital sound': 'Раскройте пространство с настоящим 3D-Пространством и Орбитальным звуком',
   'Volume all the way to 11 — the full supercharge': 'Громкость до самых 11 — полная мощь',
   'Manual EQ, saved settings & the creator one-tap': 'Ручной EQ, сохранённые настройки и настройки создателя в одно касание',
   'The full Meditation Composer — record, layer, 3D, export': 'Полный Композитор медитаций — запись, слои, 3D, экспорт',
@@ -1145,7 +1027,6 @@ const Map<String, String> _ru = {
   'Also on Windows': 'Также на Windows',
   'Deactivate this device': 'Деактивировать это устройство',
   'Desktop edition': 'Версия для компьютера',
-  'Don\'t have a key? Buy Sounds Good Desktop': 'Нет ключа? Купите Sounds Good для компьютера',
   'Enter the license key from your purchase email. It works on up to 3 of your computers.': 'Введите лицензионный ключ из письма о покупке. Он работает максимум на 3 ваших компьютерах.',
   'Get the full desktop studio at practicalpathpdfs.com': 'Получите полную студию для компьютера на practicalpathpdfs.com',
   'License key': 'Лицензионный ключ',
@@ -1171,17 +1052,10 @@ const Map<String, String> _ru = {
 
 /// Thai translations keyed by the exact English source string.
 const Map<String, String> _th = {
-  // Brand / tagline
   'Customize your vibe': 'ปรับแต่งบรรยากาศในแบบของคุณ',
-  'Sounds Good': 'ฟังดูดี',
-
-  // Navigation — section labels
   'Create & explore': 'สร้างและสำรวจ',
   'Tones': 'โทนเสียง',
   'Relax & create': 'ผ่อนคลายและสร้างสรรค์',
-
-  // Navigation — titles / destinations
-  'Frequency Playground': 'ห้องทดลองความถี่',
   'My Music': 'เพลงของฉัน',
   'Solfeggio Tones': 'โทนเสียงโซลเฟจจิโอ',
   'Chakra Tones': 'โทนเสียงจักระ',
@@ -1190,45 +1064,15 @@ const Map<String, String> _th = {
   'Meditation Composer': 'เครื่องมือสร้างสมาธิ',
   'Solfeggio': 'โซลเฟจจิโอ',
   'Chakra': 'จักระ',
-
-  // App bar
   'Menu': 'เมนู',
   'About & safety': 'เกี่ยวกับและความปลอดภัย',
   'Language': 'ภาษา',
   'Choose your language': 'เลือกภาษา',
-
-  // Disclaimer dialog
   'Before you begin': 'ก่อนเริ่มต้น',
   'I understand': 'เข้าใจแล้ว',
   'Close': 'ปิด',
-  'Sounds Good is for entertainment and personal experimentation only.\n\n'
-          'The app produces sounds, tones, and frequencies. It is NOT a medical device and does '
-          'not diagnose, treat, cure, or prevent any condition. Tone names and any traditional '
-          'associations (for example Solfeggio or chakra references) describe the sound or its '
-          'heritage — they are not claims that any sound produces a physical, psychological, or '
-          'medical effect. Nothing in the app is medical advice.\n\n'
-          'For your comfort and safety:\n'
-          '•  Keep the volume at a comfortable level.\n'
-          '•  Binaural tones are made for stereo headphones.\n'
-          '•  If you have epilepsy or a seizure disorder, are pregnant, or use a pacemaker or '
-          'another implanted device, please talk with a health professional before use.\n\n'
-          'Any historical frequency information is offered as reference only, not medical advice. '
-          'If you have a health concern, consult a qualified professional.':
-      'Sounds Good มีไว้เพื่อความบันเทิงและการทดลองส่วนตัวเท่านั้น\n\n'
-          'แอปนี้สร้างเสียง โทนเสียง และความถี่ต่าง ๆ แอปนี้ไม่ใช่อุปกรณ์ทางการแพทย์ และ'
-          'ไม่วินิจฉัย รักษา บำบัด หรือป้องกันภาวะใด ๆ ชื่อของโทนเสียงและความเชื่อมโยงตามประเพณีใด ๆ '
-          '(เช่น การอ้างอิงถึงโซลเฟจจิโอหรือจักระ) เป็นการบรรยายถึงตัวเสียงหรือที่มาทางวัฒนธรรมของเสียงนั้น '
-          'ไม่ใช่การกล่าวอ้างว่าเสียงใด ๆ ก่อให้เกิดผลทางกาย ทางจิตใจ หรือ'
-          'ทางการแพทย์ ไม่มีสิ่งใดในแอปนี้เป็นคำแนะนำทางการแพทย์\n\n'
-          'เพื่อความสบายและความปลอดภัยของคุณ:\n'
-          '•  รักษาระดับเสียงให้อยู่ในระดับที่สบายหู\n'
-          '•  โทนเสียงไบนอรัลออกแบบมาสำหรับหูฟังสเตอริโอ\n'
-          '•  หากคุณเป็นโรคลมชักหรือมีอาการชัก กำลังตั้งครรภ์ หรือใช้เครื่องกระตุ้นหัวใจหรือ'
-          'อุปกรณ์ฝังในร่างกายอื่น ๆ โปรดปรึกษาผู้เชี่ยวชาญด้านสุขภาพก่อนใช้งาน\n\n'
-          'ข้อมูลความถี่ทางประวัติศาสตร์ใด ๆ นำเสนอเพื่อใช้อ้างอิงเท่านั้น ไม่ใช่คำแนะนำทางการแพทย์ '
-          'หากคุณมีข้อกังวลด้านสุขภาพ โปรดปรึกษาผู้เชี่ยวชาญที่มีคุณวุฒิ',
-
-  // Upgrade sheet / gating
+  'Sounds Great is for entertainment and personal experimentation only.\n\nThe app produces sounds, tones, and frequencies. It is NOT a medical device and does not diagnose, treat, cure, or prevent any condition. Tone names and any traditional associations (for example Solfeggio or chakra references) describe the sound or its heritage — they are not claims that any sound produces a physical, psychological, or medical effect. Nothing in the app is medical advice.\n\nFor your comfort and safety:\n•  Keep the volume at a comfortable level.\n•  Binaural tones are made for stereo headphones.\n•  If you have epilepsy or a seizure disorder, are pregnant, or use a pacemaker or another implanted device, please talk with a health professional before use.\n\nAny historical frequency information is offered as reference only, not medical advice. If you have a health concern, consult a qualified professional.':
+      'เสียงเยี่ยม มีไว้เพื่อความบันเทิงและการทดลองส่วนตัวเท่านั้น\n\nแอปนี้สร้างเสียง โทนเสียง และความถี่ต่าง ๆ แอปนี้ไม่ใช่อุปกรณ์ทางการแพทย์ และไม่วินิจฉัย รักษา บำบัด หรือป้องกันภาวะใด ๆ ชื่อของโทนเสียงและความเชื่อมโยงตามประเพณีใด ๆ (เช่น การอ้างอิงถึงโซลเฟจจิโอหรือจักระ) เป็นการบรรยายถึงตัวเสียงหรือที่มาทางวัฒนธรรมของเสียงนั้น ไม่ใช่การกล่าวอ้างว่าเสียงใด ๆ ก่อให้เกิดผลทางกาย ทางจิตใจ หรือทางการแพทย์ ไม่มีสิ่งใดในแอปนี้เป็นคำแนะนำทางการแพทย์\n\nเพื่อความสบายและความปลอดภัยของคุณ:\n•  รักษาระดับเสียงให้อยู่ในระดับที่สบายหู\n•  โทนเสียงไบนอรัลออกแบบมาสำหรับหูฟังสเตอริโอ\n•  หากคุณเป็นโรคลมชักหรือมีอาการชัก กำลังตั้งครรภ์ หรือใช้เครื่องกระตุ้นหัวใจหรืออุปกรณ์ฝังในร่างกายอื่น ๆ โปรดปรึกษาผู้เชี่ยวชาญด้านสุขภาพก่อนใช้งาน\n\nข้อมูลความถี่ทางประวัติศาสตร์ใด ๆ นำเสนอเพื่อใช้อ้างอิงเท่านั้น ไม่ใช่คำแนะนำทางการแพทย์ หากคุณมีข้อกังวลด้านสุขภาพ โปรดปรึกษาผู้เชี่ยวชาญที่มีคุณวุฒิ',
   'Unlock everything': 'ปลดล็อกทั้งหมด',
   'One-time purchase · no subscription, ever': 'ซื้อครั้งเดียว · ไม่มีการสมัครสมาชิก ตลอดไป',
   'The full Meditation Composer — 3D spatial, layers, file import':
@@ -1237,8 +1081,6 @@ const Map<String, String> _th = {
       'สตูดิโอมิกซ์เพลงของฉัน — การจูน EQ มิติเสียง พื้นเสียงโทน',
   'Voice clean-up, EQ, ambience & binaural layers':
       'การปรับเสียงให้สะอาด EQ บรรยากาศ และชั้นเสียงไบนอรัล',
-  'Manual Playground control + saved presets':
-      'การควบคุมห้องทดลองด้วยตนเอง + พรีเซ็ตที่บันทึกไว้',
   'Sleep binaural bed + tone layering, all soundscapes':
       'พื้นเสียงไบนอรัลสำหรับนอนหลับ + การวางชั้นโทนเสียง บรรยากาศเสียงทั้งหมด',
   'MP3 export everywhere · save presets & scenes':
@@ -1252,16 +1094,12 @@ const Map<String, String> _th = {
       'วางเสียงในพื้นที่ 3D วางชั้นเสียงพูด เพลง โทนเสียง และเสียงของคุณเอง'
           'บนไทม์ไลน์ แล้วส่งออก — สร้างการทำสมาธิแบบมีไกด์หรือ'
           'หนังสือเสียงที่ออกแบบเสียงไว้ เป็นส่วนหนึ่งของการปลดล็อกแบบเต็ม',
-
-  // Tone controls (Solfeggio / Chakra)
   'Volume (1–11)': 'ระดับเสียง (1–11)',
   'Binaural overlay (headphones)': 'ซ้อนเสียงไบนอรัล (หูฟัง)',
   'Two tones a few Hz apart around the selected pitch.':
       'โทนเสียงสองเสียงห่างกันไม่กี่ Hz รอบ ๆ ระดับเสียงที่เลือก',
   'Auto-stop timer': 'ตัวตั้งเวลาหยุดอัตโนมัติ',
   'Off': 'ปิด',
-
-  // Solfeggio / Chakra pages
   'Tap tones to layer as many as you like. Tap again to stop.':
       'แตะที่โทนเสียงเพื่อวางซ้อนได้มากเท่าที่ต้องการ แตะอีกครั้งเพื่อหยุด',
   'Tap a tone to play it. Unlock to layer several at once.':
@@ -1322,7 +1160,6 @@ const Map<String, String> _th = {
   'Play all': 'เล่นทั้งหมด',
   'Delete': 'ลบ',
   'Mix · tune & effects': 'มิกซ์ · จูนและเอฟเฟกต์',
-  'Reference tuning': 'การจูนอ้างอิง',
   'warmer': 'อุ่นขึ้น',
   'standard': 'มาตรฐาน',
   'brighter': 'สว่างขึ้น',
@@ -1337,7 +1174,6 @@ const Map<String, String> _th = {
   'Volume (0–11)': 'ระดับเสียง (0–11)',
   'Save this mix': 'บันทึกมิกซ์นี้',
   'Name this mix…': 'ตั้งชื่อมิกซ์นี้…',
-  'Saves tuning, EQ, space, orbital sound, tone bed and volume together.': 'บันทึกการจูน EQ มิติเสียง เสียงหมุนรอบทิศ พื้นเสียงโทน และระดับเสียงไว้ด้วยกัน',
   'Opens the music up with a sense of room.': 'เปิดเพลงให้กว้างขึ้นด้วยความรู้สึกของห้อง',
   'Opens the sound up with a sense of room.': 'เปิดเสียงให้กว้างขึ้นด้วยความรู้สึกของห้อง',
   'Tone bed (headphones)': 'พื้นเสียงโทน (หูฟัง)',
@@ -1575,11 +1411,7 @@ const Map<String, String> _th = {
   'How to use': 'วิธีใช้',
   'Help': 'ช่วยเหลือ',
   'Safety & disclaimers': 'ความปลอดภัยและข้อจำกัดความรับผิด',
-  'Welcome to Sounds Good': 'ยินดีต้อนรับสู่ Sounds Good',
-  'Sounds Good is your personal sound studio — create tones, music mixes, meditations, and immersive 3D audio, all on your own device. Here is what you can make and what makes it different.': 'Sounds Good คือสตูดิโอเสียงส่วนตัวของคุณ — สร้างโทนเสียง มิกซ์เพลง การทำสมาธิ และเสียง 3D ที่ห้อมล้อม ทั้งหมดบนอุปกรณ์ของคุณเอง นี่คือสิ่งที่คุณสร้างได้และสิ่งที่ทำให้มันแตกต่าง',
   'What\'s inside': 'มีอะไรอยู่ข้างใน',
-  'Frequency Playground — generate binaural beats; pick a band or a preset and press play.': 'ห้องทดลองความถี่ — สร้างจังหวะไบนอรัล เลือกแถบความถี่หรือพรีเซ็ตแล้วกดเล่น',
-  'My Music — import your own tracks, build playlists, and shape them: tuning (432 / 440 / 444), EQ, room space, and a tone bed underneath.': 'เพลงของฉัน — นำเข้าแทร็กของคุณเอง สร้างเพลย์ลิสต์ และปรับแต่ง: การจูน (432 / 440 / 444), EQ, มิติเสียงของห้อง และพื้นเสียงโทนด้านล่าง',
   'Solfeggio & Chakra Tones — tap to play; with the full version you can layer several at once.': 'โทนเสียงโซลเฟจจิโอและจักระ — แตะเพื่อเล่น เมื่อใช้เวอร์ชันเต็มคุณสามารถวางซ้อนหลายเสียงพร้อมกันได้',
   'Sleep — calming soundscapes with an optional binaural bed and a gentle timer that fades to silence.': 'นอนหลับ — บรรยากาศเสียงที่ผ่อนคลายพร้อมพื้นเสียงไบนอรัลที่เลือกได้ และตัวตั้งเวลาที่นุ่มนวลซึ่งค่อย ๆ เบาลงจนเงียบ',
   'Voice — record your own voice or narration, clean it up, add ambience and tones, and save it.': 'เสียงพูด — บันทึกเสียงหรือการบรรยายของคุณเอง ปรับให้สะอาด เพิ่มบรรยากาศและโทนเสียง แล้วบันทึกไว้',
@@ -1592,14 +1424,12 @@ const Map<String, String> _th = {
   'Sound-design a children\'s story or an audiobook — add ambience, effects, and 3D placement.': 'ออกแบบเสียงให้นิทานเด็กหรือหนังสือเสียง — เพิ่มบรรยากาศ เอฟเฟกต์ และการวางตำแหน่งแบบ 3D',
   'Tune your music to 432 Hz, or shape it with EQ and room space.': 'จูนเพลงของคุณเป็น 432 Hz หรือปรับแต่งด้วย EQ และมิติเสียงของห้อง',
   'Design custom binaural or tone sessions for relaxation or focus.': 'ออกแบบเซสชันไบนอรัลหรือโทนเสียงแบบกำหนดเองเพื่อการผ่อนคลายหรือจดจ่อ',
-  'Why Sounds Good': 'ทำไมต้อง Sounds Good',
   'No subscription, ever — unlock everything once and it is yours.': 'ไม่มีการสมัครสมาชิก ตลอดไป — ปลดล็อกทุกอย่างครั้งเดียวแล้วเป็นของคุณ',
   'Works fully offline — no internet connection needed.': 'ทำงานแบบออฟไลน์เต็มรูปแบบ — ไม่ต้องใช้การเชื่อมต่ออินเทอร์เน็ต',
   'Your privacy is built in — nothing is uploaded and nothing is shared.': 'ความเป็นส่วนตัวของคุณถูกออกแบบมาในตัว — ไม่มีการอัปโหลดและไม่มีการแบ่งปันสิ่งใด',
   'Everything you create stays on your device — and is yours to keep, share, or sell.': 'ทุกสิ่งที่คุณสร้างจะอยู่บนอุปกรณ์ของคุณ — และเป็นของคุณที่จะเก็บ แบ่งปัน หรือขาย',
   'Real 3D spatial audio places sound all around you on any headphones.': 'เสียงรอบทิศทาง 3D ของจริงวางเสียงไว้รอบตัวคุณบนหูฟังใด ๆ',
   'Volume goes to 11 with a built-in limiter, so louder still sounds clean.': 'ระดับเสียงไปได้ถึง 11 พร้อมตัวจำกัดในตัว ดังนั้นเสียงที่ดังขึ้นก็ยังคงใส',
-  'For entertainment and personal experimentation only. Sounds Good produces sounds and tones; it is not a medical device and does not diagnose, treat, cure, or prevent any condition.': 'เพื่อความบันเทิงและการทดลองส่วนตัวเท่านั้น Sounds Good สร้างเสียงและโทนเสียง แอปนี้ไม่ใช่อุปกรณ์ทางการแพทย์ และไม่วินิจฉัย รักษา บำบัด หรือป้องกันภาวะใด ๆ',
   'Volume': 'ระดับเสียง',
   'Start': 'เริ่ม',
   'Fade in': 'ค่อย ๆ ดังขึ้น',
@@ -1613,7 +1443,6 @@ const Map<String, String> _th = {
   'Pause': 'หยุดชั่วคราว',
   'Previous': 'ก่อนหน้า',
   'Next': 'ถัดไป',
-  '432 Hz is a touch warmer and lower than the standard 440; the change applies right at the playhead.': '432 Hz จะอุ่นและต่ำกว่ามาตรฐาน 440 เล็กน้อย การเปลี่ยนแปลงจะมีผลตรงตำแหน่งหัวเล่นทันที',
   'Add layers: Tones, Binaural, Ambience (soundscapes), Instruments, your own audio file, or Voice — record straight into the app.': 'เพิ่มชั้นเสียง: โทนเสียง ไบนอรัล บรรยากาศ (บรรยากาศเสียง) เครื่องดนตรี ไฟล์เสียงของคุณเอง หรือเสียงพูด — บันทึกลงในแอปได้โดยตรง',
   'Add your music: on the phone tap "Scan device for music" and allow access — it finds everything on the device, including your SD card. On desktop use Import files or Import folder.': 'เพิ่มเพลงของคุณ: บนโทรศัพท์ให้แตะ "สแกนหาเพลงในอุปกรณ์" และอนุญาตการเข้าถึง — มันจะค้นหาทุกอย่างในอุปกรณ์ รวมถึงการ์ด SD ของคุณ บนเดสก์ท็อปให้ใช้นำเข้าไฟล์หรือนำเข้าโฟลเดอร์',
   'Adjust the Soundscape level, add Space (room & width), and set the Volume.': 'ปรับระดับบรรยากาศเสียง เพิ่มมิติเสียง (ห้องและความกว้าง) และตั้งระดับเสียง',
@@ -1635,7 +1464,6 @@ const Map<String, String> _th = {
   'Long-press a song (phone) or right-click it (desktop) to add it to a playlist or remove it from the app.': 'กดเพลงค้างไว้ (โทรศัพท์) หรือคลิกขวา (เดสก์ท็อป) เพื่อเพิ่มลงในเพลย์ลิสต์หรือนำออกจากแอป',
   'Meditation Composer — record your voice, place sounds in 3D around your head, layer tones, ambience, instruments and your own audio on a timeline, then export the result.': 'เครื่องมือสร้างสมาธิ — บันทึกเสียงพูดของคุณ วางเสียงแบบ 3D รอบศีรษะของคุณ วางชั้นโทนเสียง บรรยากาศ เครื่องดนตรี และเสียงของคุณเองบนไทม์ไลน์ แล้วส่งออกผลลัพธ์',
   'Name': 'ชื่อ',
-  'Open "Track · tune & effects" to shape the sound: reference tuning (432 / 440 / 444), EQ presets and a 6-band EQ, Space (room & width), Orbital sound, a Tone bed under the music, and Volume.': 'เปิด "แทร็ก · จูนและเอฟเฟกต์" เพื่อปรับแต่งเสียง: การจูนอ้างอิง (432 / 440 / 444) พรีเซ็ต EQ และ EQ 6 แถบ มิติเสียง (ห้องและความกว้าง) เสียงหมุนรอบทิศ พื้นเสียงโทนใต้เพลง และระดับเสียง',
   'Optional layers: turn on the binaural bed and set its level, add a tone, or drop in your own audio file.': 'ชั้นเสียงเสริม: เปิดพื้นเสียงไบนอรัลและตั้งระดับของมัน เพิ่มโทนเสียง หรือวางไฟล์เสียงของคุณเอง',
   'Press Begin to start, Stop to end. You can also Save your sleep track to your phone as an MP3.': 'กดเริ่มเพื่อเริ่มต้น กดหยุดเพื่อจบ คุณยังสามารถบันทึกแทร็กสำหรับนอนหลับลงโทรศัพท์เป็น MP3 ได้',
   'Press Play to preview and scrub the timeline; playback stops on its own at the end.': 'กดเล่นเพื่อฟังตัวอย่างและเลื่อนดูไทม์ไลน์ การเล่นจะหยุดเองเมื่อจบ',
@@ -1651,17 +1479,14 @@ const Map<String, String> _th = {
   'Show': 'แสดง',
   'Sleep': 'นอนหลับ',
   'Solfeggio & Chakra Tones': 'โทนเสียงโซลเฟจจิโอและจักระ',
-  'Sounds Good is your personal sound studio — create tones, music tracks, meditations, and immersive 3D audio, all on your own device. Here is what you can make and what makes it different.': 'Sounds Good คือสตูดิโอเสียงส่วนตัวของคุณ — สร้างโทนเสียง แทร็กเพลง การทำสมาธิ และเสียง 3D ที่ห้อมล้อม ทั้งหมดบนอุปกรณ์ของคุณเอง นี่คือสิ่งที่คุณสร้างได้และสิ่งที่ทำให้มันแตกต่าง',
   'Step by step: using each page': 'ทีละขั้นตอน: การใช้แต่ละหน้า',
   'Tap Save to name and store your sound settings. Starting points (the Hz/band) and saved presets (your sound settings) are kept separate, so recalling one never changes the other.': 'แตะบันทึกเพื่อตั้งชื่อและเก็บการตั้งค่าเสียงของคุณ จุดเริ่มต้น (Hz/แถบความถี่) และพรีเซ็ตที่บันทึกไว้ (การตั้งค่าเสียงของคุณ) จะถูกเก็บแยกกัน ดังนั้นการเรียกอย่างหนึ่งกลับมาจะไม่เปลี่ยนอีกอย่างเลย',
-  'Tap Save to store a named setting — it keeps tuning, EQ, space, orbital sound, tone bed and volume together. The active setting lights up so you can see what is on.': 'แตะบันทึกเพื่อเก็บการตั้งค่าที่มีชื่อ — มันจะเก็บการจูน EQ มิติเสียง เสียงหมุนรอบทิศ พื้นเสียงโทน และระดับเสียงไว้ด้วยกัน การตั้งค่าที่ใช้งานอยู่จะสว่างขึ้นเพื่อให้คุณเห็นว่ากำลังเปิดอะไรอยู่',
   'Tap a song to play. Use the transport row — previous, play, pause, stop, next, and loop — and drag the timeline to jump around.': 'แตะเพลงเพื่อเล่น ใช้แถวควบคุมการเล่น — ก่อนหน้า เล่น หยุดชั่วคราว หยุด ถัดไป และวนซ้ำ — และลากไทม์ไลน์เพื่อข้ามไปมา',
   'Tap a starting point (Delta, Theta, Alpha, Beta, Gamma). It sets the base pitch and beat for that band; the label up top shows the band you are in.': 'แตะจุดเริ่มต้น (Delta, Theta, Alpha, Beta, Gamma) มันจะตั้งระดับเสียงพื้นฐานและจังหวะสำหรับแถบความถี่นั้น ป้ายชื่อด้านบนจะแสดงแถบความถี่ที่คุณกำลังอยู่',
   'Tap a tone to play it; tap it again to stop.': 'แตะที่โทนเสียงเพื่อเล่น แตะอีกครั้งเพื่อหยุด',
   'Tap a tone’s info for its background and tradition.': 'แตะที่ข้อมูลของโทนเสียงเพื่อดูที่มาและประเพณีของมัน',
   'Tap the lotus in the top-left to open the menu and switch pages.': 'แตะที่ดอกบัวมุมบนซ้ายเพื่อเปิดเมนูและสลับหน้า',
   'Tap to add to your track. Remove ones you don’t want, or add your own.': 'แตะเพื่อเพิ่มลงในแทร็กของคุณ นำสิ่งที่คุณไม่ต้องการออก หรือเพิ่มของคุณเอง',
-  'Turn on Spatial mode for gentle orbiting movement, and Space for a sense of room and width.': 'เปิดโหมดรอบทิศทางสำหรับการเคลื่อนที่แบบวนนุ่มนวล และมิติเสียงสำหรับความรู้สึกของห้องและความกว้าง',
   'Use the Space slider for the size of the room.': 'ใช้แถบเลื่อนมิติเสียงเพื่อกำหนดขนาดของห้อง',
   'Use the controls below: Volume, an optional binaural overlay, Space (room & width), and an auto-stop timer.': 'ใช้ตัวควบคุมด้านล่าง: ระดับเสียง การซ้อนเสียงไบนอรัลที่เลือกได้ มิติเสียง (ห้องและความกว้าง) และตัวตั้งเวลาหยุดอัตโนมัติ',
   'Wind down at night with a custom sleep track and timer.': 'ผ่อนคลายในยามค่ำคืนด้วยแทร็กสำหรับนอนหลับและตัวตั้งเวลาที่กำหนดเอง',
@@ -1693,8 +1518,6 @@ const Map<String, String> _th = {
   'Unlock 6–11': 'ปลดล็อก 6–11',
   'Your free trial has ended': 'การทดลองใช้ฟรีของคุณสิ้นสุดแล้ว',
   'tap to keep it': 'แตะเพื่อเก็บไว้',
-  'Tune your music to 432 / 444 Hz': 'จูนเพลงของคุณไปที่ 432 / 444 Hz',
-  'Open the room with real 3D Space + Orbital sound': 'เปิดห้องด้วยมิติเสียง 3D จริง + เสียงหมุนรอบทิศ',
   'Volume all the way to 11 — the full supercharge': 'ระดับเสียงสุดที่ 11 — เต็มพลังเสียง',
   'Manual EQ, saved settings & the creator one-tap': 'EQ แบบปรับเอง การตั้งค่าที่บันทึกไว้ และค่าของผู้สร้างแบบแตะเดียว',
   'The full Meditation Composer — record, layer, 3D, export': 'เครื่องมือสร้างสมาธิแบบเต็ม — บันทึก วางชั้นเสียง 3D ส่งออก',
@@ -1705,7 +1528,6 @@ const Map<String, String> _th = {
   'Also on Windows': 'มีบน Windows ด้วย',
   'Deactivate this device': 'ปิดใช้งานอุปกรณ์นี้',
   'Desktop edition': 'รุ่นเดสก์ท็อป',
-  'Don\'t have a key? Buy Sounds Good Desktop': 'ยังไม่มีคีย์? ซื้อ Sounds Good Desktop',
   'Enter the license key from your purchase email. It works on up to 3 of your computers.': 'กรอกคีย์ลิขสิทธิ์จากอีเมลการซื้อของคุณ ใช้ได้กับคอมพิวเตอร์ของคุณสูงสุด 3 เครื่อง',
   'Get the full desktop studio at practicalpathpdfs.com': 'รับสตูดิโอเดสก์ท็อปแบบเต็มได้ที่ practicalpathpdfs.com',
   'License key': 'คีย์ลิขสิทธิ์',

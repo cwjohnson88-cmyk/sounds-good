@@ -36,7 +36,7 @@ object MediaController {
     var session: MediaSession? = null
     var actionChannel: MethodChannel? = null   // bridge back to Dart
 
-    var title = "Sounds Good"
+    var title = "Sounds Great"
     var artist = ""
     var album = ""
     var durationMs = 0L

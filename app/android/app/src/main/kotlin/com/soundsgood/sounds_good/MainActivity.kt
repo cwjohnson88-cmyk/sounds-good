@@ -106,7 +106,7 @@ class MainActivity : FlutterActivity() {
         mediaSessionChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "update" -> {
-                    MediaController.title = call.argument<String>("title") ?: "Sounds Good"
+                    MediaController.title = call.argument<String>("title") ?: "Sounds Great"
                     MediaController.artist = call.argument<String>("artist") ?: ""
                     MediaController.album = call.argument<String>("album") ?: ""
                     MediaController.durationMs = (call.argument<Number>("durationMs"))?.toLong() ?: 0L

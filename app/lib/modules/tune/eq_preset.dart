@@ -51,7 +51,7 @@ class MixPreset {
     this.volume,
   });
   final String name;
-  final int tuning;            // 432 / 440 / 444
+  final int tuning;            // 432 (Corrected) / 440 (Standard)
   final List<double> eq;       // 6 bands
   final bool spaceOn;
   final double spaceAmt;
