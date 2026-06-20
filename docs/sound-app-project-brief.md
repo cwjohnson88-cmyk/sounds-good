@@ -20,7 +20,7 @@ A cross-platform (iOS + Android) sound and frequency app that lets people **expe
 
 ## 2. Core Modules
 
-### 2.1 Frequency Playground (flagship / differentiator)
+### 2.1 Frequency Tuner (flagship / differentiator)
 A live tone generator the user controls in real time:
 - Left-ear frequency + right-ear frequency (independent) → **binaural** mode (requires stereo headphones; the brain perceives the difference, e.g. 200 Hz left + 210 Hz right = 10 Hz beat).
 - Single tone with on/off pulsing → **isochronic / monotone** mode (works on speakers, no headphones needed).
@@ -154,7 +154,7 @@ Questions to investigate and document before/while building. (These are research
 ---
 
 ## 7. Suggested Build Order
-1. **Frequency Playground engine** (binaural + isochronic + presets save). This is the core everything reuses.
+1. **Frequency Tuner engine** (binaural + isochronic + presets save). This is the core everything reuses.
 2. Brainwave-range presets + soundscape layering.
 3. Local-file pitch-shift player.
 4. Guided meditation + lullaby/practitioner modes, plus the soundscape & world-music content library (§2.11) the sessions draw on.
@@ -168,7 +168,7 @@ Questions to investigate and document before/while building. (These are research
 
 **One app, two tiers** — single codebase, one store listing (not two separate apps).
 - **Standard tier:** the curated experience — presets, guided sessions, sleep, lullaby, practitioner banks — *without* the deep editing controls. For people who just want the finished tracks.
-- **Full unlock tier:** an in-app upgrade that opens the entire controllable surface — the Frequency Playground, the music mixer + EQ, custom binaural/isochronic tuning, the experimental tone bank, and saving custom presets.
+- **Full unlock tier:** an in-app upgrade that opens the entire controllable surface — the Frequency Tuner, the music mixer + EQ, custom binaural/isochronic tuning, the experimental tone bank, and saving custom presets.
 - A Standard user can upgrade **in place** to unlock everything: no reinstall, no re-buying the base.
 
 ---

@@ -18,9 +18,9 @@ class LicenseService {
   static String get _instanceName {
     try {
       final h = Platform.localHostname;
-      return h.isNotEmpty ? h : 'Sounds Good Desktop';
+      return h.isNotEmpty ? h : 'Sounds Great Desktop';
     } catch (_) {
-      return 'Sounds Good Desktop';
+      return 'Sounds Great Desktop';
     }
   }
 

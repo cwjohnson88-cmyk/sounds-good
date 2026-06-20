@@ -1,4 +1,4 @@
-# Sounds Good — Google Play setup, step by step
+# Sounds Great — Google Play setup, step by step
 
 A do-it-tomorrow walkthrough. Plain language, in order. Check each box as you go.
 Anything marked **[DECIDE]** is a choice we should make together first; **[I DO]** is
@@ -56,7 +56,7 @@ Keep this folder open tomorrow — almost everything you paste comes from `docs/
 ## Phase 2 — Create the app
 1. In Play Console: **All apps → Create app**.
 2. Fill in:
-   - **App name:** Sounds Good
+   - **App name:** Sounds Great
    - **Default language:** English (United States)
    - **App or game:** App
    - **Free or paid:** **Free**  (we sell the $19.99 unlock *inside* the app)
@@ -145,7 +145,7 @@ money it needs two halves:
 ## Quick cheat-sheet of what you'll paste tomorrow
 | Field | Where it's from |
 |---|---|
-| App name | Sounds Good |
+| App name | Sounds Great |
 | Short/full description | `docs/store/store-listing.md` |
 | Icon / feature graphic / screenshots | `docs/store/` |
 | Privacy policy URL | practicalpathpdfs.com/apps/sounds-good/privacy/ |

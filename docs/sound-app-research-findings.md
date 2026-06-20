@@ -88,7 +88,7 @@ A 1983 **CIA document, "Analysis and Assessment of Gateway Process,"** examined 
 - **Consensus:** sound genuinely affects mood and physiology, but the *specific* magic-number claims are mostly **subjective/placebo + symbolic meaning**, not established mechanism.
 
 **App application — this is the engine behind "tune your own music."**
-- Offer user-selectable reference tunings: **440 (standard), 432, 444 (puts C≈528), and Solfeggio reference tones.**
+- Offer user-selectable Hertz tunings: **440 (standard), 432, 444 (puts C≈528), and Solfeggio reference tones.**
 - Describe by **sound character and history** ("warmer, slightly lower") — never by health effect.
 - Provide exact **pitch-shift math** (e.g. 440→432 = down 31.77 cents) and let users **A/B compare** in real time.
 - **Precision is a selling point:** most "432 Hz" tracks online are inaccurately retuned or compressed — exact, controllable tuning is a real differentiator.

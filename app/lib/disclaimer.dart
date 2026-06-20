@@ -12,7 +12,7 @@ const Color _accent = kBrandPurple;
 const String _kAckKey = 'disclaimer_ack_v1';
 
 const String kDisclaimerText =
-    'Sounds Good is for entertainment and personal experimentation only.\n\n'
+    'Sounds Great is for entertainment and personal experimentation only.\n\n'
     'The app produces sounds, tones, and frequencies. It is NOT a medical device and does '
     'not diagnose, treat, cure, or prevent any condition. Tone names and any traditional '
     'associations (for example Solfeggio or chakra references) describe the sound or its '
@@ -60,7 +60,7 @@ Future<void> showDisclaimerDialog(BuildContext context, {bool firstLaunch = fals
                 builder: (c, setLocal) => Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Sounds Good · v1.0.0',
+                    const Text('Sounds Great · v1.0.0',
                         style: TextStyle(fontSize: 11, color: Colors.white38)),
                     if (Entitlements.isDesktop)
                       // Desktop: free this machine's activation (e.g. moving computers),

@@ -1,6 +1,6 @@
-# Sounds Good — Architecture & Build Handoff Spec (v1)
+# Sounds Great — Architecture & Build Handoff Spec (v1)
 
-> **Working title:** Sounds Good — *Enhanced frequency tuning experience*
+> **Working title:** Sounds Great — *Enhanced frequency tuning experience*
 > **Purpose of this document:** the bridge between the validated prototypes and the production build. Drop it into a Claude Project alongside the Brief, Research Findings, and Compliance Guide. Hand individual sections to Claude Code as discrete implementation tasks.
 >
 > **What's been proven:** six interactive web prototypes (listed below) validate every core experience. They are *experience references*, not the codebase — the real app is Flutter + a shared native C++ DSP core. Where a prototype approximates something (e.g. pitch-shift via resampling), this spec says what the native build must do instead.
@@ -9,7 +9,7 @@
 
 ## 1. Product summary
 
-Sounds Good is a cross-platform (iOS + Android) sound and frequency app: a "frequency playground and sound-experience tool" for generating, tuning, layering, and spatially composing tones, soundscapes, music, and meditations.
+Sounds Great is a cross-platform (iOS + Android) sound and frequency app: a "frequency playground and sound-experience tool" for generating, tuning, layering, and spatially composing tones, soundscapes, music, and meditations.
 
 **Positioning discipline (governs all copy, names, labels, store metadata):** framed strictly as **entertainment and personal experimentation** — never health, medical, or treatment. Name things by what they *are* (e.g. "Theta range, 4–8 Hz"), never by a claimed effect. This rule is non-negotiable and applies to everything a user or reviewer can read. Full detail in the Compliance Guide; §9 of this doc summarizes enforcement points.
 
@@ -21,7 +21,7 @@ Sounds Good is a cross-platform (iOS + Android) sound and frequency app: a "freq
 
 | Prototype file | Module(s) it validates |
 |---|---|
-| `frequency-playground.html` | 2.1 Frequency Playground; 2.2 brainwave presets |
+| `frequency-playground.html` | 2.1 Frequency Tuner; 2.2 brainwave presets |
 | `tune-your-music.html` | 2.4 Tune Your Own Music (tuning, parametric EQ, tone bed) |
 | `sounds-good-drift.html` | 2.9 Sleep / drift-off (soundscapes, delta bed, timed taper, screen dim) |
 | `sounds-good-voice.html` | 2.10 Voice recorder (library, clean-up, non-destructive voice EQ, layering) |
@@ -92,7 +92,7 @@ This is the single most important asset. Every module is a UI over this engine. 
 
 Each module reuses the engine above. Compliance notes per module are condensed from the Compliance Guide.
 
-### 5.1 Frequency Playground (flagship)
+### 5.1 Frequency Tuner (flagship)
 - Live binaural + isochronic generator; carrier, beat rate, per-channel volume, waveform; live readout of **L / center-beat / R** and the **band** it falls in; save/name presets.
 - Copy frames bands as *associated with* states, never *produces*. Headphones-required (binaural) + epilepsy/seizure/pregnancy/pacemaker + comfortable-volume notices.
 
@@ -156,7 +156,7 @@ Use an on-device store (Isar / Drift / SQLite). Everything personal stays local 
 
 - **One app, two tiers, one store listing.** Single codebase; in-place upgrade (no reinstall, no re-buy).
 - **Standard tier:** curated, finished experiences — presets, guided sessions, sleep, lullaby, practitioner banks — *without* deep editing controls.
-- **Full unlock tier (paid IAP):** opens the entire controllable surface — Frequency Playground, music mixer + EQ, custom binaural/isochronic tuning, the experimental tone bank, the meditation composer, custom file/MIDI import, and saving custom presets.
+- **Full unlock tier (paid IAP):** opens the entire controllable surface — Frequency Tuner, music mixer + EQ, custom binaural/isochronic tuning, the experimental tone bank, the meditation composer, custom file/MIDI import, and saving custom presets.
 - **Base tier: paid-upfront** (decided), with the full unlock as a further paid IAP. Both purchases use the platforms' **own in-app purchase systems**.
 
 ---
@@ -181,7 +181,7 @@ Pull exact wording from the Compliance Guide. Enforcement points:
 ## 10. Build order / milestones
 
 1. **Shared C++ audio core** + Flutter FFI bindings + audio service layer (oscillators, binaural/isochronic, gapless scheduling, master + limiter). *Everything depends on this.*
-2. **Frequency Playground** + brainwave presets + preset persistence + soundscape layering. (MVP core.)
+2. **Frequency Tuner** + brainwave presets + preset persistence + soundscape layering. (MVP core.)
 3. **Tune Your Own Music:** local-file import, **true time-stretch** tuning, parametric EQ, tone bed mixer. (MVP.)
 4. **Guided meditation + lullaby + practitioner modes** + the soundscape/world-music content library (5.11).
 5. **Drift (sleep)** + **Voice recorder** (library, clean-up, voice EQ) — both reuse the mixer/timer/taper.
@@ -220,6 +220,6 @@ Pull exact wording from the Compliance Guide. Enforcement points:
 
 - Price points for Standard and Full unlock.
 - Build vs. commission vs. generate the meditation/soundscape content library.
-- Final brand/visual identity beyond the working "Sounds Good" wordmark and dark-instrument aesthetic.
+- Final brand/visual identity beyond the working "Sounds Great" wordmark and dark-instrument aesthetic.
 - MVP cut line: ship Playground + presets first, or a fuller first release?
 - Whether/when to add practitioner sub-modes (spa, reiki, sound bath) and additional world-music banks.

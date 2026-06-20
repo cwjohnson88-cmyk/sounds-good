@@ -42,8 +42,6 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
   double _volL = 0.5;
   double _volR = 0.5;
   int _volume = 7;
-  bool _spatial = false;
-  double _spatialMovement = 0.5;
   bool _space = false;
   double _spaceAmount = 0.5;
   bool _playing = false;
@@ -70,7 +68,6 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
       setState(() {
         _carrier = p.carrier; _beat = p.beat; _waveform = p.waveform;
         _volL = p.volL; _volR = p.volR; _volume = p.volume;
-        _spatial = p.spatial; _spatialMovement = p.spatialMovement;
         _space = p.space; _spaceAmount = p.spaceAmount;
         // Re-highlight the matching starting point, if the restored Hz is one.
         for (final c in kCuratedPresets) {
@@ -108,8 +105,8 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
       ..waveform = _waveform
       ..volumeLevel = volumeForEngine(_volume)
       ..setChannelGains(_volL, _volR)
-      ..spatial = _spatial
-      ..spatialMovement = _spatialMovement
+      ..spatial = false
+      ..spatialMovement = 0
       ..space = _space
       ..spaceAmount = _spaceAmount;
   }
@@ -135,7 +132,7 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
       _store.saveLast(SgPreset(
         name: '_last', mode: _mode, carrier: _carrier, beat: _beat, waveform: _waveform,
         volL: _volL, volR: _volR, volume: _volume,
-        spatial: _spatial, spatialMovement: _spatialMovement,
+        spatial: false, spatialMovement: 0,
         space: _space, spaceAmount: _spaceAmount,
       ));
     });
@@ -172,8 +169,6 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
         _volL = p.volL;
         _volR = p.volR;
         _volume = p.volume;
-        _spatial = p.spatial;
-        _spatialMovement = p.spatialMovement;
         _space = p.space;
         _spaceAmount = p.spaceAmount;
         _activeMix = key;
@@ -193,7 +188,7 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
     final preset = SgPreset(
       name: name, mode: _mode, carrier: _carrier, beat: _beat,
       waveform: _waveform, volL: _volL, volR: _volR, volume: _volume,
-      spatial: _spatial, spatialMovement: _spatialMovement,
+      spatial: false, spatialMovement: 0,
       space: _space, spaceAmount: _spaceAmount,
     );
     setState(() {
@@ -306,21 +301,6 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
           Gated(
             locked: !isFull,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(tr('Spatial mode')),
-                subtitle: Text(_spatial
-                    ? tr('The tone orbits around your head — use headphones.')
-                    : tr('Off — standard stereo.')),
-                value: _spatial,
-                activeThumbColor: _accent,
-                onChanged: (v) { _spatial = v; _apply(); },
-              ),
-              if (_spatial)
-                _Slider(label: tr('Movement (orbit speed)'), value: _spatialMovement * 100,
-                    min: 0, max: 100, suffix: '',
-                    onChanged: (v) { _spatialMovement = v / 100; _apply(); }),
-
               // Space — room reverb + width (same effect as My Music's Space).
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

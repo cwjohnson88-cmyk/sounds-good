@@ -63,7 +63,7 @@ Keep it accessible, plain-language, and consistent with what the app actually do
 
 ## 5. Module-by-module wording
 
-**Frequency Playground / Binaural & Brainwave presets**
+**Frequency Tuner / Binaural & Brainwave presets**
 - Fine to name bands and associations ("Alpha — relaxation," "Theta — meditation"). Frame as *associated with*, not *guaranteed*.
 - Include: **headphones required for binaural** (isochronic works on speakers), **epilepsy/seizure/pregnancy/pacemaker caution**, **comfortable volume**.
 

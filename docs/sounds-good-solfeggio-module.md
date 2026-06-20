@@ -1,4 +1,4 @@
-# Sounds Good — Solfeggio Tones: Module Spec & Build Package
+# Sounds Great — Solfeggio Tones: Module Spec & Build Package
 
 > Hand this to Claude Code alongside `CLAUDE.md` and `sounds-good-architecture-and-handoff.md`. It defines a new module: a tap-and-play grid of Solfeggio frequencies. It reuses the existing tone engine (spec §4) — no new DSP required.
 >
@@ -10,7 +10,7 @@
 
 A section where the user taps a Solfeggio frequency and it plays as a clean, sustained tone. Each tone shows its number, its classical solfège name, and a short **theme word** drawn from the tradition. Optional: layer a soundscape bed under it, set a timer, or play a short **sequence** of tones.
 
-- **Engine:** reuse the oscillator/tone generator from the Frequency Playground (spec §4). A Solfeggio tone is just a fixed-frequency sine with smooth fade-in/out (no clicks).
+- **Engine:** reuse the oscillator/tone generator from the Frequency Tuner (spec §4). A Solfeggio tone is just a fixed-frequency sine with smooth fade-in/out (no clicks).
 - **Tier:** the tap-and-play grid belongs in the **Standard** tier (a curated, finished experience). Deeper controls (custom carrier, binaural overlay, building/saving sequences) sit behind the **Full unlock** (spec §8).
 - **Relationship to tuning:** Solfeggio tones are absolute pitches, distinct from the 432/440/444 *tuning* feature in Tune Your Own Music (§5.4). Note for the team: 528 Hz lines up with a C in an A=444 tuning, which is why the two topics often appear together.
 
@@ -95,4 +95,4 @@ All user-created data stays on-device (consistent with the app's privacy stance)
 - Build the static tone table in §2 as a data constant; render the grid from it.
 - Generate all user-facing strings from §2/§4 — never autocomplete the labels into their popular "healing" forms. If a string would name an effect or a body part being fixed, it's wrong; use the neutral theme word instead.
 - Put the disclaimer (§4) in the section header/first-use and reference the app-wide disclaimer.
-- Suggested placement in the build order: alongside or just after the Frequency Playground (spec §10, steps 2–3), since it reuses the same engine and is low-risk to implement (the only real work is correct, compliant copy + a clean grid).
+- Suggested placement in the build order: alongside or just after the Frequency Tuner (spec §10, steps 2–3), since it reuses the same engine and is low-risk to implement (the only real work is correct, compliant copy + a clean grid).

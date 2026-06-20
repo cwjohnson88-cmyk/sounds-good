@@ -1,7 +1,7 @@
-# Google Play — Data Safety form answers (Sounds Good)
+# Google Play — Data Safety form answers (Sounds Great)
 
 This is the strongest selling point of the app, and it makes the form simple:
-**Sounds Good collects nothing and shares nothing. Everything stays on the device.**
+**Sounds Great collects nothing and shares nothing. Everything stays on the device.**
 
 Fill the Play Console → App content → Data safety section as below. (Re-confirm against
 the live Play policy wording at submission time; this reflects current app behavior.)
@@ -38,7 +38,7 @@ the live Play policy wording at submission time; this reflects current app behav
   INTERNET via a plugin, confirm it is unused for user data and note that in review.)
 
 ## Reviewer notes (optional, paste into review notes)
-Sounds Good is fully offline. It has no accounts, no analytics, no ads, and no network
+Sounds Great is fully offline. It has no accounts, no analytics, no ads, and no network
 transmission of user content. Microphone access is used solely for on-device recording
 that the user initiates; all recordings, presets, playlists, and exported MP3s are stored
 locally and controlled by the user.

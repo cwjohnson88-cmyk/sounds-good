@@ -1,4 +1,4 @@
-# Sounds Good — Google Play submission checklist
+# Sounds Great — Google Play submission checklist
 
 Last updated: 2026-06-14
 
@@ -26,7 +26,7 @@ Last updated: 2026-06-14
 
 ## Play Console steps (YOU do these, in order)
 1. Create a Google Play **developer account** ($25 one-time) if not already.
-2. **Create app** → name "Sounds Good", language English (US), app type: App, **Free or Paid**:
+2. **Create app** → name "Sounds Great", language English (US), app type: App, **Free or Paid**:
    - Plan is **free app + one-time in-app "Full unlock" ($19.99)** → choose **Free**.
 3. **Internal testing** track → upload `app-release.aab` → add your email as a tester → install via the
    opt-in link. (Lets you test the real signed build + billing before public release.)

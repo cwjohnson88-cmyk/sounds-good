@@ -1,4 +1,4 @@
-# Screenshots + Physical Device Test (Sounds Good)
+# Screenshots + Physical Device Test (Sounds Great)
 
 Screenshots must come from the actual Android app (Play wants phone captures), so this
 doc is both the **shot list** and the **on-device test checklist** to run on your phone.
@@ -16,11 +16,11 @@ doc is both the **shot list** and the **on-device test checklist** to run on you
 1. **My Music** with a couple of tracks + the transport showing — caption: "Your music, your way."
 2. **Mix · tune & effects** expanded (tuning 432/EQ/space/tone bed) — "A full mix studio in your pocket."
 3. **Meditation Composer** 3D stage with a few placed dots — "Place sound in 3D around you."
-4. **Frequency Playground** with the readouts + a preset selected — "Tones, bands & binaural beats."
+4. **Frequency Tuner** with the readouts + a preset selected — "Tones, bands & binaural beats."
 5. **Chakra (or Solfeggio)** list with one playing — "Solfeggio & chakra tones."
 6. **Sleep** with a soundscape + timer chip — "Drift off with a gentle timer."
 7. **Voice** mid-record or with a saved take — "Record in your own voice."
-8. **How to use / Why Sounds Good** card — "No subscription. Offline. Yours."
+8. **How to use / Why Sounds Great** card — "No subscription. Offline. Yours."
 
 Feature graphic (1024×500, required): lotus wordmark on the dark brand background
 (reuse branding/wordmark_stacked_dark or the horizontal dark wordmark) + tagline
@@ -29,7 +29,7 @@ Feature graphic (1024×500, required): lotus wordmark on the dark brand backgrou
 ## C. On-device functional test checklist (#3)
 Icon & identity
 - [ ] Launcher icon shows the purple lotus (adaptive: circle + squircle look right)
-- [ ] App name reads "Sounds Good" under the icon
+- [ ] App name reads "Sounds Great" under the icon
 - [ ] Splash screen shows the dark wordmark, then the app
 
 Audio (use headphones)

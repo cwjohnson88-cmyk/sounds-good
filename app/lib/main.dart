@@ -68,7 +68,7 @@ class SoundsGoodApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: LocaleController.instance,
       builder: (context, _) => MaterialApp(
-        title: 'Sounds Good',
+        title: 'Sounds Great',
         debugShowCheckedModeBanner: false,
         locale: LocaleController.instance.locale,
         supportedLocales: LocaleController.supported,

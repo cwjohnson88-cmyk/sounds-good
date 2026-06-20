@@ -38,7 +38,7 @@ const _kComposerDisclaimer =
     'Use headphones for the binaural layers; keep the volume comfortable.';
 
 /// "How to use" — an in-app guide: what each part does, creative ways to use it,
-/// and what makes Sounds Good different (privacy, offline, ownership, no subs).
+/// and what makes Sounds Great different (privacy, offline, ownership, no subs).
 /// Claim-free wording (relaxation/focus framing only; never medical).
 class GuidePage extends StatelessWidget {
   const GuidePage({super.key});
@@ -51,11 +51,11 @@ class GuidePage extends StatelessWidget {
       builder: (context, _) => ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text(tr('Welcome to Sounds Good'),
+          Text(tr('Welcome to Sounds Great'),
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _accent)),
           const SizedBox(height: 8),
           Text(
-            tr('Sounds Good is your personal sound studio — create tones, music '
+            tr('Sounds Great is your personal sound studio — create tones, music '
                 'tracks, meditations, and immersive 3D audio, all on your own device. '
                 'Here is what you can make and what makes it different.'),
             style: const TextStyle(height: 1.45, color: Colors.white70),
@@ -81,8 +81,8 @@ class GuidePage extends StatelessWidget {
             icon: Icons.apps_outlined,
             title: tr("What's inside"),
             points: [
-              tr('Frequency Playground — generate binaural beats; pick a band or a preset and press play.'),
-              tr('My Music — import your own tracks, build playlists, and shape them: tuning (432 / 440 / 444), EQ, room space, and a tone bed underneath.'),
+              tr('Frequency Tuner — generate binaural beats; pick a band or a preset and press play.'),
+              tr('My Music — import your own tracks, build playlists, and shape them: Hertz tuning (432 / 440), EQ, room space, and a tone bed underneath.'),
               tr('Solfeggio & Chakra Tones — tap to play; with the full version you can layer several at once.'),
               tr('Sleep — calming soundscapes with an optional binaural bed and a gentle timer that fades to silence.'),
               tr('Meditation Composer — record your voice, place sounds in 3D around your head, layer tones, ambience, instruments and your own audio on a timeline, then export the result.'),
@@ -97,13 +97,13 @@ class GuidePage extends StatelessWidget {
           ),
           _StepsCard(
             icon: Icons.graphic_eq,
-            title: tr('Frequency Playground'),
+            title: tr('Frequency Tuner'),
             steps: [
               tr('Put on headphones — binaural beats work by playing a slightly different tone in each ear.'),
               tr('Tap a starting point (Delta, Theta, Alpha, Beta, Gamma). It sets the base pitch and beat for that band; the label up top shows the band you are in.'),
               tr('Press Play to start the sound, Stop to end it.'),
               tr('Fine-tune with the Carrier (base pitch) and Beat rate (the difference between ears) sliders — or use the − / + buttons to dial exact values.'),
-              tr('Turn on Spatial mode for gentle orbiting movement, and Space for a sense of room and width.'),
+              tr('Turn on Space for a sense of room and width.'),
               tr('Set the Volume (0–11).'),
               tr('Tap Save to name and store your sound settings. Starting points (the Hz/band) and saved presets (your sound settings) are kept separate, so recalling one never changes the other.'),
             ],
@@ -116,9 +116,9 @@ class GuidePage extends StatelessWidget {
               tr('Browse with the tabs: Playlists, Albums, Artists, Genres, Songs. Tap an artist to see their albums, then an album to see its songs.'),
               tr('Tap a song to play. Use the transport row — previous, play, pause, stop, next, and loop — and drag the timeline to jump around.'),
               tr('Long-press a song (phone) or right-click it (desktop) to add it to a playlist or remove it from the app.'),
-              tr('Open "Track · tune & effects" to shape the sound: reference tuning (432 / 440 / 444), EQ presets and a 6-band EQ, Space (room & width), Orbital sound, a Tone bed under the music, and Volume.'),
-              tr('432 Hz is a touch warmer and lower than the standard 440; the change applies right at the playhead.'),
-              tr('Tap Save to store a named setting — it keeps tuning, EQ, space, orbital sound, tone bed and volume together. The active setting lights up so you can see what is on.'),
+              tr('Open "Track · tune & effects" to shape the sound: Hertz tuning (432 Corrected / 440 Standard), EQ presets and a 6-band EQ, Space (room & width), a Tone bed under the music, and Volume.'),
+              tr('432 Hz (Corrected) is a touch warmer and lower than the 440 Standard; the change applies right at the playhead.'),
+              tr('Tap Save to store a named setting — it keeps tuning, EQ, space, tone bed and volume together. The active setting lights up so you can see what is on.'),
               tr('Give a playlist its own setting: open or play the playlist and its setting loads automatically; play any non-playlist song and your everyday (global) setting returns.'),
             ],
           ),
@@ -194,7 +194,7 @@ class GuidePage extends StatelessWidget {
 
           _GuideCard(
             icon: Icons.verified_outlined,
-            title: tr('Why Sounds Good'),
+            title: tr('Why Sounds Great'),
             points: [
               tr('No subscription, ever — unlock everything once and it is yours.'),
               tr('Works fully offline — no internet connection needed.'),
@@ -215,7 +215,7 @@ class GuidePage extends StatelessWidget {
                 subtitle: Text(tr('Get the full desktop studio at practicalpathpdfs.com')),
                 trailing: const Icon(Icons.open_in_new, size: 18, color: Colors.white54),
                 onTap: () async {
-                  final u = Uri.parse('https://practicalpathpdfs.com/apps/sounds-good/');
+                  final u = Uri.parse('https://practicalpathpdfs.com/apps/sounds-great/');
                   if (await canLaunchUrl(u)) await launchUrl(u, mode: LaunchMode.externalApplication);
                 },
               ),
@@ -229,7 +229,7 @@ class GuidePage extends StatelessWidget {
               title: Text(tr('Safety & disclaimers'), style: const TextStyle(fontWeight: FontWeight.w600)),
               childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               children: [
-                _Disclaimer(tr('Frequency Playground'), tr(_kPlaygroundDisclaimer)),
+                _Disclaimer(tr('Frequency Tuner'), tr(_kPlaygroundDisclaimer)),
                 _Disclaimer(tr('My Music'), tr(_kMusicDisclaimer)),
                 _Disclaimer(tr('Solfeggio'), tr(kSolfeggioDisclaimer)),
                 _Disclaimer(tr('Chakra'), tr(kChakraDisclaimer)),

@@ -1,7 +1,7 @@
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 
-/// The "Sounds Good" feature-graphic banner, shown at the bottom of each page
+/// The "Sounds Great" feature-graphic banner, shown at the bottom of each page
 /// (under the divider) in place of the old per-page disclaimer text — those
 /// safety notes now live in the menu's "About & safety" section. Full-width,
 /// rounded, keeps the artwork's 1024×500 aspect ratio at any screen size.

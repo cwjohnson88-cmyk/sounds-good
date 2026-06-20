@@ -43,8 +43,8 @@ Future<void> restorePurchase(BuildContext context) async {
 
 /// What the unlock includes — shown in the sheet.
 const List<String> _unlockPoints = [
-  'Tune your music to 432 / 444 Hz',
-  'Open the room with real 3D Space + Orbital sound',
+  'Tune your music to 432 Hz (Corrected)',
+  'Open the room with real 3D Space',
   'Volume all the way to 11 — the full supercharge',
   'Manual EQ, saved settings & the creator one-tap',
   'The full Meditation Composer — record, layer, 3D, export',

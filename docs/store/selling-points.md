@@ -1,4 +1,4 @@
-# Sounds Good — Selling Points
+# Sounds Great — Selling Points
 
 The reasons to be excited about this app — the source material for the store listing,
 the website, and the ad scripts.
@@ -12,14 +12,14 @@ customize, own.*
 ---
 
 ## Positioning (one line)
-**Sounds Good turns your phone and ordinary earbuds into a personal sound studio — tune your
+**Sounds Great turns your phone and ordinary earbuds into a personal sound studio — tune your
 music, open up real 3D space, explore frequencies, and build your own audio masterpieces, all
 private and all yours.**
 
 ---
 
 ## 1. Tune your music to 432 Hz — and hear the difference
-Retune any song you own from the standard 440 Hz down to **432 Hz** (or up to 444) with true
+Retune any song you own from the standard 440 Hz down to **432 Hz** with true
 time-stretch precision — the pitch shifts, the tempo doesn't. Most "432 Hz" music online is
 sloppily converted; this does it cleanly, in real time, right at the playhead.
 
@@ -29,7 +29,7 @@ pleasant way to listen. Try it on a song you know by heart and hear it for yours
 > **Ad hook:** "Your favorite song, retuned to 432 Hz. Press play. Hear the difference."
 
 ## 2. Real 3D spatial sound — open the room on any headphones
-Most "spatial" toggles just widen the stereo. Sounds Good places audio in **true 3D space**
+Most "spatial" toggles just widen the stereo. Sounds Great places audio in **true 3D space**
 around your head using real head-related (HRTF) processing, plus an adjustable **room and
 width** control. Music opens up, gains depth and air, and feels like it's happening *around*
 you instead of trapped between your ears.
@@ -77,7 +77,7 @@ own and control. Works fully offline, forever.
 > **Ad hook:** "One purchase. Yours forever. No subscription."
 
 ## 8. Hear your music clearly — maybe for the first time
-Sounds Good runs your audio through a high-fidelity engine that keeps every detail clean,
+Sounds Great runs your audio through a high-fidelity engine that keeps every detail clean,
 **crystal-clear, and pristine** — like a high-tech sound driver built into your phone.
 Textures and layers you never noticed rise to the surface. The result: you **fall in love
 with your favorite songs all over again** — and hear them like it's the first time.
@@ -93,15 +93,15 @@ it. This is what listening was supposed to feel like.
 
 ## 10. Built for people who feel their music
 For audiophiles. For the sound-obsessed. For those who **understand the power of sound and
-vibration** and want the richest, truest version of whatever they play or create. Sounds Good
+vibration** and want the richest, truest version of whatever they play or create. Sounds Great
 is made to give your ears the very best — and to get out of the way.
 
 > **Ad hook:** "For people who don't just hear music. They feel it."
 
 ---
 
-## Why we built Sounds Good (the founder's "why")
-We made Sounds Good for people who **love sound** — who feel it deeply, who understand the
+## Why we built Sounds Great (the founder's "why")
+We made Sounds Great for people who **love sound** — who feel it deeply, who understand the
 power of sound and vibration, and who want to experience it in the best possible way. Whether you're
 getting lost in a favorite album, settling into a **meditation or a sound bath**, or
 **creating your own** meditations, positive affirmations, audiobooks, and soundscapes, this

@@ -1,4 +1,4 @@
-# Sounds Good — Launch Setup Guide (Lemon Squeezy + Google Play)
+# Sounds Great — Launch Setup Guide (Lemon Squeezy + Google Play)
 
 Current as of June 2026. Two parts: (1) the Windows desktop product on Lemon Squeezy with
 license keys, (2) the phone app on Google Play.
@@ -14,7 +14,7 @@ Lemon Squeezy is the merchant of record — it handles sales tax/VAT for you. It
 ### Steps
 1. Sign in at **app.lemonsqueezy.com** → select your **Practical Path** store.
 2. **Products → New product** (the "+ New product" button).
-3. **Name:** `Sounds Good — Desktop (Windows)`. Add a description (reuse the selling points;
+3. **Name:** `Sounds Great — Desktop (Windows)`. Add a description (reuse the selling points;
    keep it experiential — no health claims).
 4. **Pricing:** one-time / single payment, **$19.99**. (Not a subscription.)
 5. **Deliverable (the file they download):** under the product's files, **upload the Windows
@@ -72,7 +72,7 @@ rest is prepared — the 14-day clock can run in the background.
 3. **Pay the one-time $25 registration fee** (real, non-prepaid card).
 4. **Identity verification:** upload your government ID (personal), or your D-U-N-S number +
    business documents (organization). Approval is usually a few hours to ~2 business days.
-5. **Create app:** Dashboard → **Create app**. Name `Sounds Good`, default language, type
+5. **Create app:** Dashboard → **Create app**. Name `Sounds Great`, default language, type
    **App**, **Free** (with in-app purchases).
 6. **Work the "Set up your app" checklist** (Google walks you through it):
    - **Privacy policy URL:** `https://practicalpathpdfs.com/apps/sounds-good/privacy/` (live).

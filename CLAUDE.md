@@ -71,6 +71,23 @@ Tagline: "Enhanced frequency tuning experience."
   kBuiltInEqPresets, a rich all-rounder better than flat) + Space on @0.9 + volume 6;
   pushes to engine, re-preloads, snackbar confirms. New strings translated es/ru/th via the
   audit→subagents→merge pipeline (maps now 457 each, 0 missing). analyze clean.
+- ⭐ APP RENAMED "Sounds Good" -> "Sounds Great" (2026-06-20): to avoid Play Store
+  confusion with an existing "Sounds Good" earbuds app. ALL visible names changed
+  (app ×2, website, store copy + 4-lang listings, images, splash/wordmark via live
+  tr()). INTERNAL ids kept: Android package, code folder, GitHub repo, sounds_good.exe
+  (OriginalFilename/InternalName) — renaming those would break the signing key + live
+  license product for no user benefit. Localized brand means WONDERFUL/AMAZING (never
+  "large"): es "Suena Increíble", ru "Звучит Потрясающе", th "เสียงเยี่ยม" (l10n maps 499).
+  brand.dart brandedText now highlights "Sounds Great". Website route moved to
+  /apps/sounds-great/ with redirects from the old path (astro.config). LS product_id
+  1159559 unchanged so the desktop license still validates. Images regenerated via
+  tools/make_brand_images.py (feature_graphic 1024x500 + LS square cover). USER TODO on
+  Lemon Squeezy: rename product to "Sounds Great - Desktop (Windows)", swap cover to
+  Downloads\SoundsGreat-LS-cover.png, replace file with Downloads\SoundsGreat-Windows.zip.
+- SAME BATCH (2026-06-20) feature changes: removed Orbital Sound from My Music + Spatial
+  mode from the Frequency page (kept Space/reverb + the Composer's 3D stage). Renamed
+  Frequency Playground -> Frequency Tuner; My Music "Reference tuning" -> "Hertz tuning".
+  Hz labels: 432="Corrected", 440="Standard", 444 DROPPED (old 444 saves fall back to 440).
 - DESKTOP LICENSE GATE — BUILT (2026-06-19): desktop is now license-gated (no longer
   always-full). license.dart (LicenseService) calls the Lemon Squeezy License API
   (activate/validate/deactivate, client-side, no secret) and locks to product_id 1159559

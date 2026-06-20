@@ -6,7 +6,7 @@ import 'entitlements.dart';
 import 'license.dart';
 import 'l10n/l10n.dart';
 
-const _buyUrl = 'https://practicalpathpdfs.com/apps/sounds-good/';
+const _buyUrl = 'https://practicalpathpdfs.com/apps/sounds-great/';
 
 /// Desktop-only gate. The Windows app is a paid product (Lemon Squeezy) with no
 /// free tier, so it stays on this screen until a valid license key is activated.
@@ -52,7 +52,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
               children: [
                 Image.asset('assets/branding/app_glyph.png', width: 88, height: 88),
                 const SizedBox(height: 16),
-                Text('Sounds Good',
+                Text('Sounds Great',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: kBrandPurple)),
                 const SizedBox(height: 4),
@@ -95,7 +95,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                 const SizedBox(height: 10),
                 TextButton(
                   onPressed: _buy,
-                  child: Text(tr("Don't have a key? Buy Sounds Good Desktop")),
+                  child: Text(tr("Don't have a key? Buy Sounds Great Desktop")),
                 ),
                 if (kDebugMode)
                   TextButton(

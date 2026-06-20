@@ -1,4 +1,4 @@
-# Sounds Good — Chakra Tones: Module Spec & Build Package
+# Sounds Great — Chakra Tones: Module Spec & Build Package
 
 > Hand this to Claude Code alongside `CLAUDE.md`, `sounds-good-architecture-and-handoff.md`, and `sounds-good-solfeggio-module.md`. It defines a chakra-frequency section: a tap-and-play set of tones, one per chakra. It reuses the existing tone engine (spec §4) — no new DSP.
 >
@@ -95,4 +95,4 @@ All user-created data stays on-device.
 - Build the §2 table as a static data constant; render the vertical body-ordered column from it.
 - Generate all strings from §2/§4 only. If a string names an effect, a body part being affected, or "balancing/unblocking," it's wrong — use the neutral theme word and attributed tradition note instead.
 - Put the disclaimer (§4) in the section header/first-use; reference the app-wide disclaimer.
-- Build-order placement: alongside the Solfeggio module and the Frequency Playground (spec §10, steps 2–3) — same engine, low implementation risk; the real work is correct, compliant copy and a clean color-coded column.
+- Build-order placement: alongside the Solfeggio module and the Frequency Tuner (spec §10, steps 2–3) — same engine, low implementation risk; the real work is correct, compliant copy and a clean color-coded column.

@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.soundsgood" "\0"
-            VALUE "FileDescription", "Sounds Good" "\0"
+            VALUE "FileDescription", "Sounds Great" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "sounds_good" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.soundsgood. All rights reserved." "\0"
             VALUE "OriginalFilename", "sounds_good.exe" "\0"
-            VALUE "ProductName", "Sounds Good" "\0"
+            VALUE "ProductName", "Sounds Great" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

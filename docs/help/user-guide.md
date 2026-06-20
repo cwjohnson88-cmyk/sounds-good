@@ -1,16 +1,16 @@
-# Sounds Good — User Guide
+# Sounds Great — User Guide
 
 *Your personal sound studio — tones, music, meditations, and immersive 3D audio, all on your own device.*
 
 This guide walks through every page and what each control does. (Mirrors the in-app **How to use** page.)
 
-**A note on framing:** Sounds Good is for entertainment and personal experimentation. It produces sounds and tones; it is not a medical device and does not diagnose, treat, cure, or prevent any condition. Band names describe frequency ranges people commonly explore — not promises of any effect. Keep the volume comfortable; use headphones for binaural and 3D audio.
+**A note on framing:** Sounds Great is for entertainment and personal experimentation. It produces sounds and tones; it is not a medical device and does not diagnose, treat, cure, or prevent any condition. Band names describe frequency ranges people commonly explore — not promises of any effect. Keep the volume comfortable; use headphones for binaural and 3D audio.
 
 ---
 
 ## Creator's suggested settings (start here)
 The whole reason this app exists is 432 Hz music. Here's the creator's go-to starting point — in My Music, tap **"Try the creator's settings"** to apply it all in one tap, or set it by hand:
-1. **Reference tuning → 432 Hz.**
+1. **Hertz tuning → 432 Hz.**
 2. **Space (room & width) → on, about 90% open.**
 3. **EQ → Rock** — a rich all-rounder, far better than flat (the one-tap uses this); switch to your genre any time.
 4. **Volume → about 6** to start.
@@ -36,14 +36,14 @@ Set the bar lower (around **6**) for strong, clean clarity with plenty of headro
 
 ---
 
-## Frequency Playground
+## Frequency Tuner
 Generate **binaural beats** — a slightly different tone in each ear — and explore them by brainwave band.
 
 1. **Put on headphones.** Binaural beats only work with a different tone in each ear.
 2. **Tap a starting point** — Delta, Theta, Alpha, Beta, or Gamma. It sets the base pitch and beat for that band; the label at the top shows where you are.
 3. **Press Play** to start, **Stop** to end.
 4. **Fine-tune** with the **Carrier** (base pitch) and **Beat rate** (the difference between the ears) sliders — or use the **− / +** buttons for exact values.
-5. **Spatial mode** adds gentle orbiting movement; **Space** adds a sense of room and width.
+5. **Space** adds a sense of room and width.
 6. Set the **Volume** (0–11).
 7. **Save** names and stores your sound settings. Starting points (the Hz/band) and saved presets (your sound settings) stay separate, so recalling one never changes the other.
 
@@ -57,10 +57,10 @@ Your on-device music player **and** studio: import or scan, browse, build playli
 3. **Play.** Tap a song; use the transport row — previous, play, pause, stop, next, loop — and drag the timeline to jump around.
 4. **Long-press** a song (phone) or **right-click** it (desktop) to **add to a playlist** or **remove it from the app** (this hides it from the app; it does not delete the file from your device).
 5. **Shape the sound** — open **Track · tune & effects**:
-   - **Reference tuning:** 432 / 440 / 444. 432 Hz is a touch warmer and lower than the standard 440; the change applies right at the playhead.
+   - **Hertz tuning:** 432 (Corrected) / 440 (Standard). 432 Hz is a touch warmer and lower than the 440 standard; the change applies right at the playhead.
    - **EQ:** quick presets plus a 6-band manual EQ.
-   - **Space** (room & width), **Orbital sound**, a **Tone bed** (a low binaural layer under the music), and **Volume**.
-6. **Save a setting** with a name — it stores tuning, EQ, space, orbital sound, tone bed, **and** volume together. The active setting lights up so you can see what's on.
+   - **Space** (room & width), a **Tone bed** (a low binaural layer under the music), and **Volume**.
+6. **Save a setting** with a name — it stores tuning, EQ, space, tone bed, **and** volume together. The active setting lights up so you can see what's on.
 7. **Per-playlist settings:** open or play a playlist and its saved setting loads automatically; play any non-playlist song and your everyday (global) setting returns.
 
 *Works on your own files; it doesn't process streaming/DRM tracks (Spotify, Apple Music).*

@@ -37,7 +37,7 @@ const _beds = [
 ];
 
 class _Tuning { final int hz; final String label; const _Tuning(this.hz, this.label); }
-const _tunings = [_Tuning(432, 'warmer'), _Tuning(440, 'standard'), _Tuning(444, 'brighter')];
+const _tunings = [_Tuning(432, 'Corrected'), _Tuning(440, 'Standard')];
 
 String _fmt(double s) {
   if (s.isNaN || s < 0) s = 0;
@@ -99,8 +99,6 @@ class _MusicPageState extends State<MusicPage> {
   double _bedLevel = 0.18;
   bool _spatial = false;
   double _spatialMove = 0.5;
-  bool _eightD = false;
-  double _eightDRate = 0.4;
   int _volume = 8;
   bool _mixDirty = false; // a mix control changed; _tick persists it (debounced)
   // The GLOBAL (all-songs/albums) setting. Restored whenever non-playlist content
@@ -131,16 +129,15 @@ class _MusicPageState extends State<MusicPage> {
     });
     _plStore.load().then((p) { if (mounted) setState(() => _playlists = p); });
     _mixStore.load().then((p) { if (mounted) setState(() => _mixPresets = p); });
-    // Restore the last-used mix (tuning / EQ / space / orbital sound / tone bed) so the
+    // Restore the last-used mix (tuning / EQ / space / tone bed) so the
     // player reopens exactly as the user left it — no need to re-dial it in.
     _mixStore.loadLast().then((m) {
       if (m == null || !mounted) return;
       setState(() {
-        _tuning = m.tuning;
+        _tuning = (m.tuning == 432) ? 432 : 440; // 444 dropped -> falls back to Standard
         for (var i = 0; i < 6 && i < m.eq.length; i++) { _eq[i] = m.eq[i]; }
         _spatial = m.spaceOn; _spatialMove = m.spaceAmt;
         _bedOn = m.bedOn; _bedIndex = m.bedIndex; _bedLevel = m.bedLevel;
-        _eightD = m.eightDOn; _eightDRate = m.eightDRate;
         if (m.volume != null) _volume = m.volume!;
       });
       _globalMix = m; // the persisted all-songs setting
@@ -338,7 +335,7 @@ class _MusicPageState extends State<MusicPage> {
     e..tuning = _tuning.toDouble()..spatial = _spatial..spatialMovement = _spatialMove..volumeLevel = volumeForEngine(_volume);
     for (var i = 0; i < 6; i++) { e.setEqBand(i, _eq[i]); }
     e.setToneBed(_bedOn, _beds[_bedIndex].carrier, _beds[_bedIndex].beat, _bedLevel);
-    e.setEightD(_eightD, _eightDRate);
+    e.setEightD(false, 0); // orbital sound removed — keep the engine effect off
   }
 
   void _playQueue(List<MusicTrack> queue, int index, {MixPreset? mix}) {
@@ -409,7 +406,7 @@ class _MusicPageState extends State<MusicPage> {
         name: name, tuning: _tuning, eq: List<double>.of(_eq),
         spaceOn: _spatial, spaceAmt: _spatialMove,
         bedOn: _bedOn, bedIndex: _bedIndex, bedLevel: _bedLevel,
-        eightDOn: _eightD, eightDRate: _eightDRate,
+        eightDOn: false, eightDRate: 0, // orbital sound removed
         volume: _volume,
       );
 
@@ -825,8 +822,6 @@ class _MusicPageState extends State<MusicPage> {
     if (m.bedOn != _bedOn) return false;
     if (m.bedOn && m.bedIndex != _bedIndex) return false;
     if (m.bedOn && (m.bedLevel - _bedLevel).abs() > 0.005) return false;
-    if (m.eightDOn != _eightD) return false;
-    if (m.eightDOn && (m.eightDRate - _eightDRate).abs() > 0.01) return false;
     if (m.volume != null && m.volume != _volume) return false;
     return true;
   }
@@ -838,11 +833,11 @@ class _MusicPageState extends State<MusicPage> {
     _markMixDirty();
   }
 
-  // ---- saved MIX presets (whole effects page: tuning + EQ + space + bed + orbital sound) ----
+  // ---- saved MIX presets (whole effects page: tuning + EQ + space + bed) ----
   Future<void> _saveMixPreset() async {
     final name = _eqNameController.text.trim();
     if (name.isEmpty) return;
-    final preset = _currentMix(name); // captures tuning/EQ/space/bed/orbital sound + volume
+    final preset = _currentMix(name); // captures tuning/EQ/space/bed + volume
     setState(() {
       _mixPresets = [..._mixPresets, preset];
       _eqNameController.clear();
@@ -852,14 +847,13 @@ class _MusicPageState extends State<MusicPage> {
 
   void _applyMixPreset(MixPreset p, String key) {
     setState(() {
-      _tuning = p.tuning;
+      _tuning = (p.tuning == 432) ? 432 : 440; // 444 dropped -> falls back to Standard
       for (var i = 0; i < 6 && i < p.eq.length; i++) { _eq[i] = p.eq[i]; }
       _spatial = p.spaceOn; _spatialMove = p.spaceAmt;
       _bedOn = p.bedOn; _bedIndex = p.bedIndex; _bedLevel = p.bedLevel;
-      _eightD = p.eightDOn; _eightDRate = p.eightDRate;
       if (p.volume != null) _volume = p.volume!; // restore saved volume (older presets: leave as-is)
     });
-    _pushFx(); // push tuning/eq/space/bed/orbital sound + volume to the engine in one go
+    _pushFx(); // push tuning/eq/space/bed + volume to the engine in one go
     _markMixDirty();
     _preloadedIndex = -1; _preloadUpcoming(); // tuning may have changed -> refresh gapless preload
   }
@@ -1427,8 +1421,8 @@ class _MusicPageState extends State<MusicPage> {
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
             // FREE: EQ presets + Volume (capped). PAID (Gated when not full): the
-            // creator one-tap, 432/444 tuning, manual EQ, saved settings, Space,
-            // Orbital, tone bed, and saving a setting.
+            // creator one-tap, Hertz tuning, manual EQ, saved settings, Space,
+            // tone bed, and saving a setting.
             Gated(locked: !isFull, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               // One-tap creator starting point: 432 + Rock EQ + open space + vol 6.
               SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
@@ -1440,7 +1434,7 @@ class _MusicPageState extends State<MusicPage> {
                 child: Text(tr('432 Hz · Rock EQ · open space · volume 6'),
                     style: const TextStyle(fontSize: 11, color: Colors.white54))),
               const Divider(height: 22),
-              _label(tr('Reference tuning')),
+              _label(tr('Hertz tuning')),
               Wrap(spacing: 8, children: [
                 for (final t in _tunings)
                   ChoiceChip(label: Text('${t.hz} · ${tr(t.label)}'), selected: _tuning == t.hz,
@@ -1484,7 +1478,7 @@ class _MusicPageState extends State<MusicPage> {
               ])),
 
             const Divider(height: 24),
-            // Space / Orbital / Tone bed — paid.
+            // Space / Tone bed — paid.
             Gated(locked: !isFull, child: Column(children: [
               SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Space · room & width')),
                   subtitle: Text(tr('Opens the music up with a sense of room.')),
@@ -1493,15 +1487,6 @@ class _MusicPageState extends State<MusicPage> {
               if (_spatial)
                 Slider(value: _spatialMove, min: 0, max: 1,
                     onChanged: (v) { setState(() => _spatialMove = v); _engine?.spatialMovement = v; _markMixDirty(); }),
-              SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Orbital sound')),
-                  subtitle: Text(tr('Slowly orbits the music around your head.')),
-                  value: _eightD, activeThumbColor: _accent,
-                  onChanged: (v) { setState(() => _eightD = v); _engine?.setEightD(v, _eightDRate); _markMixDirty(); }),
-              if (_eightD) ...[
-                _label(tr('Orbit speed')),
-                Slider(value: _eightDRate, min: 0, max: 1,
-                    onChanged: (v) { setState(() => _eightDRate = v); _engine?.setEightD(true, v); _markMixDirty(); }),
-              ],
               SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Tone bed (headphones)')),
                   value: _bedOn, activeThumbColor: _accent,
                   onChanged: (v) { setState(() => _bedOn = v); _pushBed(); }),
@@ -1539,7 +1524,7 @@ class _MusicPageState extends State<MusicPage> {
                 FilledButton.tonal(onPressed: _saveMixPreset, child: Text(tr('Save'))),
               ]),
               Padding(padding: const EdgeInsets.only(top: 6),
-                child: Text(tr('Saves tuning, EQ, space, orbital sound, tone bed and volume together.'),
+                child: Text(tr('Saves tuning, EQ, space, tone bed and volume together.'),
                     style: const TextStyle(fontSize: 11, color: Colors.white54))),
             ])),
           ],

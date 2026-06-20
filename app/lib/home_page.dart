@@ -103,7 +103,7 @@ class _HomePageState extends State<HomePage> {
 
   // Order here must match the destination order in the drawer.
   static const _titles = [
-    'Frequency Playground',
+    'Frequency Tuner',
     'My Music',
     'Solfeggio Tones',
     'Chakra Tones',
@@ -170,7 +170,7 @@ class _HomePageState extends State<HomePage> {
           const _LanguageTile(),
           const _TrialStatusTile(),
           _Section('Create & explore'),
-          NavigationDrawerDestination(icon: const Icon(Icons.graphic_eq), label: Text(tr('Frequency Playground'))),
+          NavigationDrawerDestination(icon: const Icon(Icons.graphic_eq), label: Text(tr('Frequency Tuner'))),
           NavigationDrawerDestination(icon: const Icon(Icons.library_music_outlined), label: Text(tr('My Music'))),
           _Section('Tones'),
           NavigationDrawerDestination(icon: const Icon(Icons.grid_view_rounded), label: Text(tr('Solfeggio'))),
@@ -219,7 +219,7 @@ class _DrawerHeader extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text(tr('Sounds Good'),
+              Text(tr('Sounds Great'),
                   style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kBrandPurple)),
               const SizedBox(width: 10),
               Image.asset('assets/branding/app_glyph.png', width: 38, height: 38),

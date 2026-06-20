@@ -1,4 +1,4 @@
-# Privacy Policy — Sounds Good
+# Privacy Policy — Sounds Great
 
 _Last updated: June 13, 2026_
 
@@ -10,11 +10,11 @@ _Last updated: June 13, 2026_
 
 ## ENGLISH
 
-**Sounds Good** ("the app", "we") is built to protect your privacy by default. The short
+**Sounds Great** ("the app", "we") is built to protect your privacy by default. The short
 version: we do **not** collect, store, transmit, or share any personal information.
 Everything you do in the app stays on your device.
 
-**Data we collect.** None. Sounds Good has no user accounts, no sign-in, no analytics, no
+**Data we collect.** None. Sounds Great has no user accounts, no sign-in, no analytics, no
 advertising, and no tracking of any kind. We do not collect personal information, usage
 data, or device identifiers.
 
@@ -26,7 +26,7 @@ They are never uploaded, transmitted, or shared by the app.
 files are stored locally on your device and stay under your control. You can delete them
 at any time within the app or by uninstalling the app.
 
-**Internet.** Sounds Good is designed to work fully offline. It does not send your content
+**Internet.** Sounds Great is designed to work fully offline. It does not send your content
 or any personal data over the internet.
 
 **Purchases.** Optional in-app purchases are processed by your app store (Google Play or
@@ -37,7 +37,7 @@ payment information; those purchases are governed by the store's own privacy pol
 third-party analytics, advertising, or tracking software. App-store billing is handled by
 the store, not by us.
 
-**Children.** Sounds Good is intended for a general/adult audience and is not directed at
+**Children.** Sounds Great is intended for a general/adult audience and is not directed at
 children. Because the app collects no data from anyone, it collects no data from children.
 
 **Permissions.**
@@ -57,12 +57,12 @@ the revised version here.
 
 ## ESPAÑOL
 
-**Sounds Good** ("la aplicación", "nosotros") está creada para proteger tu privacidad de
+**Sounds Great** ("la aplicación", "nosotros") está creada para proteger tu privacidad de
 forma predeterminada. En resumen: **no** recopilamos, almacenamos, transmitimos ni
 compartimos ninguna información personal. Todo lo que haces en la aplicación permanece en
 tu dispositivo.
 
-**Datos que recopilamos.** Ninguno. Sounds Good no tiene cuentas de usuario, ni inicio de
+**Datos que recopilamos.** Ninguno. Sounds Great no tiene cuentas de usuario, ni inicio de
 sesión, ni analíticas, ni publicidad, ni rastreo de ningún tipo. No recopilamos
 información personal, datos de uso ni identificadores del dispositivo.
 
@@ -74,7 +74,7 @@ dispositivo. La aplicación nunca las sube, transmite ni comparte.
 exportados se guardan localmente en tu dispositivo y permanecen bajo tu control. Puedes
 eliminarlos en cualquier momento dentro de la aplicación o desinstalándola.
 
-**Internet.** Sounds Good está diseñada para funcionar completamente sin conexión. No
+**Internet.** Sounds Great está diseñada para funcionar completamente sin conexión. No
 envía tu contenido ni datos personales por internet.
 
 **Compras.** Las compras opcionales dentro de la app las procesa tu tienda (Google Play o
@@ -86,7 +86,7 @@ la tienda.
 publicidad ni software de rastreo de terceros. La facturación de la tienda la gestiona la
 tienda, no nosotros.
 
-**Niños.** Sounds Good está dirigida a un público general/adulto y no a niños. Como la
+**Niños.** Sounds Great está dirigida a un público general/adulto y no a niños. Como la
 aplicación no recopila datos de nadie, tampoco recopila datos de niños.
 
 **Permisos.**

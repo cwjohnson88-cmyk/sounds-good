@@ -5,7 +5,7 @@ import 'l10n/l10n.dart';
 const _bg = Color(0xFF0B0D18); // brand dark background (matches native splash)
 
 /// Animated opening screen: the lotus rises and breathes inside expanding sound
-/// ripples, then the "Sounds Good" wordmark and tagline fade up. Calls [onDone]
+/// ripples, then the "Sounds Great" wordmark and tagline fade up. Calls [onDone]
 /// after a brief hold so the host can cross-fade into the app.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, required this.onDone});
@@ -109,12 +109,12 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                   ),
                 ),
                 SizedBox(height: 6 * k),
-                // "Sounds Good" wordmark in brand purple
+                // "Sounds Great" wordmark in brand purple
                 Opacity(
                   opacity: _wordFade.value.clamp(0.0, 1.0),
                   child: Transform.translate(
                     offset: Offset(0, _wordRise.value),
-                    child: Text(tr('Sounds Good'),
+                    child: Text(tr('Sounds Great'),
                         style: TextStyle(
                           color: kBrandPurple,
                           fontSize: 36 * k,
