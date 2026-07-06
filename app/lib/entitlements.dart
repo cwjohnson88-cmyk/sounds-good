@@ -25,6 +25,12 @@ class Entitlements extends ChangeNotifier {
   static const int kTrialDays = 7;
   static const int _trialMs = kTrialDays * 24 * 60 * 60 * 1000;
 
+  // Creator's build. Compile with --dart-define=OWNER_UNLOCK=true to get a copy
+  // that is fully unlocked from launch with NO trial/upgrade wording — for the
+  // owner's own phones. Public store builds don't pass the flag, so they behave
+  // normally (free tier + trial). Never pass this flag to a store build.
+  static const bool ownerUnlock = bool.fromEnvironment('OWNER_UNLOCK');
+
   bool _full = false;
   int? _trialStartMs;
   bool _licensed = false;
@@ -42,9 +48,9 @@ class Entitlements extends ChangeNotifier {
 
   // ---- mobile trial ----
   bool get inTrial =>
-      !isDesktop && !_full && _trialStartMs != null && (_now - _trialStartMs!) < _trialMs;
+      !ownerUnlock && !isDesktop && !_full && _trialStartMs != null && (_now - _trialStartMs!) < _trialMs;
   bool get trialEnded =>
-      !isDesktop && !_full && _trialStartMs != null && (_now - _trialStartMs!) >= _trialMs;
+      !ownerUnlock && !isDesktop && !_full && _trialStartMs != null && (_now - _trialStartMs!) >= _trialMs;
   int get trialDaysLeft {
     if (!inTrial) return 0;
     return ((_trialMs - (_now - _trialStartMs!)) / (24 * 60 * 60 * 1000)).ceil();
@@ -58,7 +64,7 @@ class Entitlements extends ChangeNotifier {
   bool get desktopNeedsActivation => isDesktop && !_licensed;
 
   /// The master flag every gated control reads.
-  bool get isFull => isDesktop ? _licensed : (_full || inTrial);
+  bool get isFull => ownerUnlock ? true : (isDesktop ? _licensed : (_full || inTrial));
 
   /// Load persisted state at startup. On mobile, auto-starts the 7-day trial on
   /// first launch. On desktop, loads the saved license (no trial).
@@ -68,7 +74,7 @@ class Entitlements extends ChangeNotifier {
     _licensed = prefs.getBool(_licActiveKey) ?? false;
     _licenseKey = prefs.getString(_licKeyKey);
     _licenseInstanceId = prefs.getString(_licInstKey);
-    if (!isDesktop) {
+    if (!isDesktop && !ownerUnlock) {
       _trialStartMs = prefs.getInt(_trialKey);
       if (!_full && _trialStartMs == null) {
         _trialStartMs = _now; // auto-start the trial
