@@ -13,6 +13,7 @@ import 'modules/solfeggio/solfeggio_page.dart';
 import 'modules/chakra/chakra_page.dart';
 import 'modules/drift/drift_page.dart';
 import 'modules/composer/composer_page.dart';
+import 'modules/karaoke/karaoke_page.dart';
 
 /// App shell with a navigation drawer. Pages live in an IndexedStack so each
 /// module's audio engine and state persist as you switch. The drawer scales to
@@ -109,6 +110,7 @@ class _HomePageState extends State<HomePage> {
     'Chakra Tones',
     'Sleep · Drift',
     'Meditation Composer',
+    'Pocket Karaoke',
     'How to use',
   ];
   final _pages = const [
@@ -118,6 +120,7 @@ class _HomePageState extends State<HomePage> {
     ChakraPage(),
     DriftPage(),
     ComposerPage(),
+    KaraokePage(),
     GuidePage(),
   ];
 
@@ -178,6 +181,7 @@ class _HomePageState extends State<HomePage> {
           _Section('Relax & create'),
           NavigationDrawerDestination(icon: const Icon(Icons.bedtime_outlined), label: Text(tr('Sleep · Drift'))),
           NavigationDrawerDestination(icon: const Icon(Icons.layers_outlined), label: Text(tr('Meditation Composer'))),
+          NavigationDrawerDestination(icon: const Icon(Icons.lyrics_outlined), label: Text(tr('Pocket Karaoke'))),
           _Section('Help'),
           NavigationDrawerDestination(icon: const Icon(Icons.help_outline), label: Text(tr('How to use'))),
           // About & safety — moved here from the top-right corner. Not a page, so

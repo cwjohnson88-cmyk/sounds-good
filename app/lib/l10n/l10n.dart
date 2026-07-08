@@ -548,6 +548,16 @@ const Map<String, String> _es = {
   'Tune your music to 432 Hz (Corrected)': 'Afina tu música a 432 Hz (Corregido)',
   'Open the room with real 3D Space': 'Abre la sala con Espacio 3D real',
   'Checking for a previous purchase…': 'Buscando una compra anterior…',
+  'Audio engine unavailable': 'Motor de audio no disponible',
+  'Could not load that song.': 'No se pudo cargar esa canción.',
+  'Could not read that lyrics file.': 'No se pudo leer ese archivo de letras.',
+  'Load an .lrc lyrics file and the words will scroll in time as the song plays, so you can sing along.': 'Carga un archivo de letras .lrc y las palabras se desplazarán al ritmo mientras suena la canción, para que puedas cantar.',
+  'Load lyrics (.lrc)': 'Cargar letras (.lrc)',
+  'No timed lyrics found in that file.': 'No se encontraron letras sincronizadas en ese archivo.',
+  'Pick a song': 'Elige una canción',
+  'Pick a song to sing': 'Elige una canción para cantar',
+  'Pocket Karaoke': 'Karaoke de bolsillo',
+  'Sing': 'Cantar',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1050,6 +1060,16 @@ const Map<String, String> _ru = {
   'Tune your music to 432 Hz (Corrected)': 'Настройте свою музыку на 432 Hz (Откорректированный)',
   'Open the room with real 3D Space': 'Раскройте комнату с настоящим 3D-Пространством',
   'Checking for a previous purchase…': 'Проверяем предыдущую покупку…',
+  'Audio engine unavailable': 'Аудиодвижок недоступен',
+  'Could not load that song.': 'Не удалось загрузить эту песню.',
+  'Could not read that lyrics file.': 'Не удалось прочитать этот файл с текстом.',
+  'Load an .lrc lyrics file and the words will scroll in time as the song plays, so you can sing along.': 'Загрузите файл текста .lrc, и слова будут прокручиваться в такт во время воспроизведения песни, чтобы вы могли подпевать.',
+  'Load lyrics (.lrc)': 'Загрузить текст (.lrc)',
+  'No timed lyrics found in that file.': 'В этом файле не найдено синхронизированного текста.',
+  'Pick a song': 'Выберите песню',
+  'Pick a song to sing': 'Выберите песню для пения',
+  'Pocket Karaoke': 'Карманное караоке',
+  'Sing': 'Петь',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1552,4 +1572,14 @@ const Map<String, String> _th = {
   'Tune your music to 432 Hz (Corrected)': 'จูนเพลงของคุณไปที่ 432 Hz (ปรับแก้แล้ว)',
   'Open the room with real 3D Space': 'เปิดห้องด้วยมิติเสียง 3D ของจริง',
   'Checking for a previous purchase…': 'กำลังตรวจสอบการซื้อก่อนหน้า…',
+  'Audio engine unavailable': 'เอนจินเสียงไม่พร้อมใช้งาน',
+  'Could not load that song.': 'ไม่สามารถโหลดเพลงนั้นได้',
+  'Could not read that lyrics file.': 'ไม่สามารถอ่านไฟล์เนื้อเพลงนั้นได้',
+  'Load an .lrc lyrics file and the words will scroll in time as the song plays, so you can sing along.': 'โหลดไฟล์เนื้อเพลง .lrc แล้วเนื้อร้องจะเลื่อนตามจังหวะขณะเพลงเล่น เพื่อให้คุณร้องตามได้',
+  'Load lyrics (.lrc)': 'โหลดเนื้อเพลง (.lrc)',
+  'No timed lyrics found in that file.': 'ไม่พบเนื้อเพลงแบบจับเวลาในไฟล์นั้น',
+  'Pick a song': 'เลือกเพลง',
+  'Pick a song to sing': 'เลือกเพลงเพื่อร้อง',
+  'Pocket Karaoke': 'คาราโอเกะพกพา',
+  'Sing': 'ร้องเพลง',
 };

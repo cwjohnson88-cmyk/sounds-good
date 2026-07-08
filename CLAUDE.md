@@ -71,6 +71,17 @@ Tagline: "Enhanced frequency tuning experience."
   kBuiltInEqPresets, a rich all-rounder better than flat) + Space on @0.9 + volume 6;
   pushes to engine, re-preloads, snackbar confirms. New strings translated es/ru/th via the
   audit→subagents→merge pipeline (maps now 457 each, 0 missing). analyze clean.
+- 🎤 POCKET KARAOKE — Phase 1 built (2026-06-21): new module lib/modules/karaoke/
+  (karaoke_page.dart + lrc.dart). Pick a song file + a timed-lyrics .lrc → lyrics
+  SCROLL + highlight in sync with playback (SgMusicEngine position ticker + LRC
+  binary-scan; auto-loads a sibling .lrc on desktop). Gated (LockedModule when
+  !isFull). Nav entry added under "Relax & create" (Icons.lyrics_outlined) — nav
+  index order: ...Composer(5), Karaoke(6), Guide(7). l10n done (maps 491). Cross-
+  platform (Windows + Android verified building; LRC parser unit-checked). PLANNED
+  NEXT PHASES (see [[project_pocket_karaoke]]): P2 record-along + tuned/mixed
+  playback + export (the core; universal, no live-latency); P3 live wired monitor
+  (experiment, keep if good); P4 video. Test assets: Downloads/karaoke-test/
+  test_song.wav + .lrc (also pushed to the A42).
 - ⭐ APP RENAMED "Sounds Good" -> "Sounds Great" (2026-06-20): to avoid Play Store
   confusion with an existing "Sounds Good" earbuds app. ALL visible names changed
   (app ×2, website, store copy + 4-lang listings, images, splash/wordmark via live
