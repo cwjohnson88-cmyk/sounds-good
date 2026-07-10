@@ -90,6 +90,31 @@ Tagline: "Enhanced frequency tuning experience."
   playback + export (the core; universal, no live-latency); P3 live wired monitor
   (experiment, keep if good); P4 video. Test assets: Downloads/karaoke-test/
   test_song.wav + .lrc (also pushed to the A42).
+- 🎤 POCKET KARAOKE — SONG LIBRARY + per-song tune/EQ (2026-07-10): karaoke is now a
+  managed LIBRARY, not one-off file picks. NEW lib/modules/karaoke/karaoke_library.dart:
+  KaraokeSong{id,title,audioPath,cdgPath?,lrcPath?,tuning?,eq?} + KaraokeLibraryStore
+  (shared_preferences key karaoke_library_v1; copies imported files into <appDocs>/
+  karaoke/ as <id>.<ext> so paths never break). Import three ways — Import songs (files),
+  Import .zip (unzip a downloaded karaoke pack), Import folder (desktop) — all funnel to
+  _ingest(): pairs files by BASENAME (song.mp3+song.cdg+song.lrc → one entry), requires a
+  playable audio ext, dedups by title. karaoke_page.dart REWRITTEN: library browse grid
+  (import buttons) when nothing open; player view when a song is tapped — auto-loads its
+  audio + .cdg graphics + .lrc lyrics and applies the song's SAVED tuning/EQ. "Tune & EQ"
+  panel: 432(Corrected)/440(Standard) chips + built-in EQ presets + 6-band sliders +
+  "Save tuning & EQ for this song" (persists per KaraokeSong). Gated behind isFull. Both
+  Windows (deployed both paths, launch-verified) + Android (creator APK pushed to A42
+  R5CR80QPNRR + WKB… phone). l10n maps now 510 each (0 missing). Test pack pushed:
+  /sdcard/Download/KaraokePack.zip (DancingQueen .cdg+.mp3). NEXT: playlists/groupings with
+  their own saved EQ, then P2 (record-along + tuned mix + export).
+  - BUILD-FIX GOTCHA (2026-07-10): adding the `archive` pkg surfaced a Gradle
+    `checkReleaseAarMetadata` failure — **flutter_native_splash 2.4.4 hardcodes
+    `compileSdkVersion 31`** in its android/build.gradle, which fails vs newer androidx
+    (fragment/window-core need 33+). REAL FIX = bump flutter_native_splash to **2.4.8**
+    (it dropped its Android native module entirely → no compileSdk-31 drag; it's a pure
+    build-time resource generator, main.dart never references it at runtime). Also pinned
+    `archive: ^4.0.0` (^3.6.0 downgraded from the already-resolved 4.0.9 → churn) and set
+    app compileSdk=36 (belt-and-suspenders). archive 4.x API: ZipDecoder().decodeBytes(),
+    ArchiveFile.isFile/.name/.content (content aliased to readBytes(), returns Uint8List).
 - ⭐ APP RENAMED "Sounds Good" -> "Sounds Great" (2026-06-20): to avoid Play Store
   confusion with an existing "Sounds Good" earbuds app. ALL visible names changed
   (app ×2, website, store copy + 4-lang listings, images, splash/wordmark via live
