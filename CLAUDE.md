@@ -115,6 +115,22 @@ Tagline: "Enhanced frequency tuning experience."
     `archive: ^4.0.0` (^3.6.0 downgraded from the already-resolved 4.0.9 → churn) and set
     app compileSdk=36 (belt-and-suspenders). archive 4.x API: ZipDecoder().decodeBytes(),
     ArchiveFile.isFile/.name/.content (content aliased to readBytes(), returns Uint8List).
+- 🎤 POCKET KARAOKE — ROOM SELECTOR + SET LISTS (2026-07-10): (1) "Headspace · room"
+  selector added to the karaoke Tune & EQ panel — chips Dry/Studio/Room/Hall/Cathedral
+  map to the FilePlayer Space amount (engine.spatial + spatialMovement = reverb wet +
+  a little width; const _rooms in karaoke_page.dart). Saved per song (KaraokeSong.space).
+  (2) SET LISTS (playlists) — completes the original "save EQ for songs OR groupings OR
+  playlists" ask. NEW KaraokePlaylist{id,name,songIds,tuning?,eq?,space?} + store CRUD
+  (key karaoke_playlists_v1). A set list's OWN saved sound (if set) overrides each song's
+  settings while singing through it. Library got a Songs/Set lists SegmentedButton; songs
+  have a ⋮ menu (Add to set list / Remove from library); set-list detail = create/rename/
+  delete, add/remove songs, "Play set list" (auto-advances song→song via the ticker's
+  natural-end detection: _activeList/_listIndex + _advanceList), per-list "Save sound to
+  this set list" (from the player) + "Clear sound". Player header shows list name + N/M.
+  Both platforms built + deployed (Windows both paths launch-verified; creator APK pushed
+  to both phones). l10n maps 535 each (0 missing). NEXT: P2 record-along (record voice over
+  the backing track → tuned/leveled mix → MP3 export) — the core sing-and-perfect feature;
+  needs on-device mic verification (can't test mic via adb).
 - ⭐ APP RENAMED "Sounds Good" -> "Sounds Great" (2026-06-20): to avoid Play Store
   confusion with an existing "Sounds Good" earbuds app. ALL visible names changed
   (app ×2, website, store copy + 4-lang listings, images, splash/wordmark via live
