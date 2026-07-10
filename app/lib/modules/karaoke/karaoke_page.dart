@@ -1,18 +1,27 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../audio/sg_music_ffi.dart';
+import '../../audio/sg_voice_ffi.dart';
+import '../../audio/sg_scene_ffi.dart';
 import '../../audio/audio_bus.dart';
 import '../../brand.dart';
 import '../../entitlements.dart';
 import '../../upgrade.dart';
 import '../../l10n/l10n.dart';
+import '../../export/export_flow.dart';
 import '../tune/eq_preset.dart' show kBuiltInEqPresets;
+import '../voice/voice_take.dart' show saveVoiceWav;
 import 'cdg.dart';
 import 'lrc.dart';
 import 'karaoke_library.dart';
+
+/// Record-along state machine: not recording / capturing / have a take to mix.
+enum _KRec { off, recording, recorded }
 
 const Color _accent = kBrandPurple;
 const _eqLabels = ['60', '200', '600', '2k', '6k', '12k'];
@@ -72,12 +81,28 @@ class _KaraokePageState extends State<KaraokePage> {
   int _active = -1;
   final ScrollController _scroll = ScrollController();
 
+  // ---- record-along ("sing & perfect") ----
+  SgVoiceEngine? _voice;      // mic capture
+  SgSceneEngine? _scene;      // backing + vocal mix (record playback / preview / export)
+  static const int _takeSr = 48000;
+  _KRec _rec = _KRec.off;
+  Float32List _take = Float32List(0);
+  int _vocalId = -1;
+  String? _vocalPath;
+  int _syncMs = 0;            // + = nudge vocal earlier (compensate capture latency)
+  double _vocalLevel = 1.0;   // vocal vs backing balance
+  double _recElapsed = 0;     // seconds captured so far
+  bool _prevPlaying = false;  // performance preview playing
+  Timer? _sceneTicker;
+
   late final VoidCallback _busStop = _stopForBus;
 
   @override
   void initState() {
     super.initState();
     try { _engine = SgMusicEngine(); } catch (e) { _loadError = '$e'; }
+    try { _voice = SgVoiceEngine(sampleRate: _takeSr.toDouble()); } catch (_) {}
+    try { _scene = SgSceneEngine(); } catch (_) {}
     _store.load().then((l) { if (mounted) setState(() => _library = l); });
     _store.loadPlaylists().then((l) { if (mounted) setState(() => _playlists = l); });
     Entitlements.instance.addListener(_onEnt);
@@ -89,10 +114,13 @@ class _KaraokePageState extends State<KaraokePage> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _sceneTicker?.cancel();
     Entitlements.instance.removeListener(_onEnt);
     LocaleController.instance.removeListener(_onEnt);
     AudioBus.instance.release(_busStop);
     _engine?.dispose();
+    _voice?.dispose();
+    _scene?.dispose();
     _cdgImage?.dispose();
     _scroll.dispose();
     super.dispose();
@@ -101,7 +129,17 @@ class _KaraokePageState extends State<KaraokePage> {
   void _stopForBus() {
     _engine?.pause();
     _ticker?.cancel();
-    if (mounted) setState(() => _playing = false);
+    _sceneTicker?.cancel();
+    if (_rec == _KRec.recording) {
+      // Another source stole the bus mid-take — finalize what we captured.
+      final v = _voice;
+      _scene?.stop();
+      if (v != null && v.isRecording) { v.stopRecord(); _take = v.copyTake(); }
+      if (_take.isNotEmpty) { _rec = _KRec.recorded; _rebuildMix(); } else { _rec = _KRec.off; }
+    } else {
+      _scene?.stop();
+    }
+    if (mounted) setState(() { _playing = false; _prevPlaying = false; });
   }
 
   void _snack(String m) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m))); }
@@ -151,8 +189,12 @@ class _KaraokePageState extends State<KaraokePage> {
     final e = _engine;
     if (e == null) return;
     _ticker?.cancel();
+    _sceneTicker?.cancel();
+    _scene?.stop();
     AudioBus.instance.release(_busStop);
     if (!e.load(s.audioPath)) { _snack(tr('Could not load that song.')); return; }
+    // reset any in-progress performance from the previous song
+    _rec = _KRec.off; _take = Float32List(0); _vocalId = -1; _prevPlaying = false;
     _activeList = viaList;
     _listIndex = listIndex;
     _hasCdg = false; _lyrics = const []; _cdgImage = null; _active = -1;
@@ -205,8 +247,11 @@ class _KaraokePageState extends State<KaraokePage> {
   void _closeSong() {
     _engine?.pause();
     _ticker?.cancel();
+    _sceneTicker?.cancel();
+    _voice?.stopRecord();
+    _scene?.stop();
     AudioBus.instance.release(_busStop);
-    setState(() { _current = null; _playing = false; _activeList = null; });
+    setState(() { _current = null; _playing = false; _activeList = null; _rec = _KRec.off; _prevPlaying = false; });
   }
 
   void _setLyrics(List<LyricLine> lines) {
@@ -298,6 +343,136 @@ class _KaraokePageState extends State<KaraokePage> {
     s.tuning = _tuning; s.eq = List<double>.of(_eq); s.space = _space;
     await _store.save(_library);
     _snack(tr('Saved tuning & EQ for this song.'));
+  }
+
+  // ---- record-along ("sing & perfect") ----
+  Future<bool> _ensureMic() async {
+    if (Entitlements.isDesktop) return true; // OS handles desktop mic permission
+    return (await Permission.microphone.request()).isGranted;
+  }
+
+  Future<void> _startRecording() async {
+    final song = _current; final sc = _scene; final v = _voice;
+    if (song == null || sc == null || v == null) return;
+    if (!await _ensureMic()) { _snack(tr('Microphone permission is needed to record.')); return; }
+    _engine?.pause(); _ticker?.cancel();
+    AudioBus.instance.claim(_busStop);
+    sc.stop(); sc.clear();
+    sc.addFile(song.audioPath, false, 1.0);
+    _vocalId = -1;
+    sc.seekSec(0);
+    if (!v.startRecord()) {
+      _snack(tr('Could not open the microphone.'));
+      sc.stop(); AudioBus.instance.release(_busStop);
+      return;
+    }
+    sc.play();
+    setState(() { _rec = _KRec.recording; _recElapsed = 0; _pos = 0; });
+    _startSceneTicker();
+  }
+
+  void _stopRecording() {
+    _sceneTicker?.cancel();
+    _scene?.stop();
+    _voice?.stopRecord();
+    _take = _voice?.copyTake() ?? Float32List(0);
+    AudioBus.instance.release(_busStop);
+    if (_take.isEmpty) {
+      _snack(tr('No audio was captured. Check your microphone.'));
+      setState(() => _rec = _KRec.off);
+      return;
+    }
+    setState(() { _rec = _KRec.recorded; _pos = 0; _prevPlaying = false; });
+    _rebuildMix();
+  }
+
+  // Shift the vocal by _syncMs to line it up with the backing (capture latency).
+  Float32List _applySync(Float32List take, int sr, int syncMs) {
+    final shift = (syncMs * sr / 1000).round();
+    if (shift == 0) return take;
+    if (shift > 0) { // vocal earlier: drop the head
+      return shift >= take.length ? Float32List(0) : Float32List.sublistView(take, shift);
+    }
+    final pad = -shift; // vocal later: pad silence at the head
+    final out = Float32List(pad + take.length);
+    out.setRange(pad, pad + take.length, take);
+    return out;
+  }
+
+  Future<void> _rebuildMix() async {
+    final song = _current; final sc = _scene;
+    if (song == null || sc == null || _take.isEmpty) return;
+    sc.stop(); sc.clear();
+    if (mounted) setState(() => _prevPlaying = false);
+    final adj = _applySync(_take, _takeSr, _syncMs);
+    _vocalPath = await saveVoiceWav(adj, _takeSr, 'karaoke_perf_${song.id}');
+    sc.addFile(song.audioPath, false, 1.0);
+    _vocalId = sc.addFile(_vocalPath!, false, _vocalLevel);
+    sc.seekSec(0);
+    if (mounted) setState(() => _pos = 0);
+  }
+
+  void _playPreview() {
+    final sc = _scene;
+    if (sc == null || _vocalId < 0) return;
+    AudioBus.instance.claim(_busStop);
+    sc.seekSec(0);
+    sc.play();
+    setState(() { _prevPlaying = true; _pos = 0; });
+    _startSceneTicker();
+  }
+
+  void _stopPreview() {
+    _scene?.stop();
+    _sceneTicker?.cancel();
+    AudioBus.instance.release(_busStop);
+    setState(() { _prevPlaying = false; _pos = 0; });
+  }
+
+  Future<void> _savePerformance() async {
+    final song = _current; final sc = _scene;
+    if (song == null || sc == null || _vocalId < 0) return;
+    if (_prevPlaying) _stopPreview();
+    await _rebuildMix(); // bake current sync/level
+    final secs = (_dur > 0 ? _dur : _take.length / _takeSr) + 0.5;
+    if (!mounted) return;
+    await runExportFlow(context,
+      defaultName: '${song.title} (karaoke)',
+      fixedSeconds: secs,
+      sheetTitle: tr('Save your performance'),
+      sheetSubtitle: tr('Mixes your voice with the track into an MP3.'),
+      export: (path, seconds, br) => sc.exportMp3Async(path, seconds, bitrateKbps: br));
+  }
+
+  void _discardPerformance() {
+    _scene?.stop();
+    _sceneTicker?.cancel();
+    AudioBus.instance.release(_busStop);
+    setState(() { _rec = _KRec.off; _take = Float32List(0); _vocalId = -1; _prevPlaying = false; _pos = 0; });
+  }
+
+  void _startSceneTicker() {
+    _sceneTicker?.cancel();
+    _sceneTicker = Timer.periodic(const Duration(milliseconds: 60), (_) {
+      final sc = _scene; if (sc == null) return;
+      final pos = sc.positionSec;
+      final playing = sc.isPlaying;
+      if (_hasCdg) {
+        _cdg.seekTo((pos * CdgRenderer.packetsPerSecond).floor());
+        _renderCdgFrame();
+      } else if (_lyrics.isNotEmpty) {
+        final active = activeLineIndex(_lyrics, (pos * 1000).round());
+        if (active != _active) { _active = active; _scrollTo(active); }
+      }
+      if (_rec == _KRec.recording) {
+        _recElapsed = _voice?.recordedSeconds ?? pos;
+        if (!playing && _dur > 0 && pos >= _dur - 0.4) { _stopRecording(); return; }
+        if (mounted) setState(() {});
+      } else { // preview
+        if (!playing) { _sceneTicker?.cancel(); if (mounted) setState(() { _prevPlaying = false; }); return; }
+        if (mounted) setState(() => _pos = pos);
+      }
+    });
   }
 
   // ---- set list CRUD ----
@@ -565,8 +740,9 @@ class _KaraokePageState extends State<KaraokePage> {
         ]),
       ),
       Expanded(child: _stage()),
-      _tuneEqPanel(),
-      _transport(),
+      if (_rec == _KRec.off) ...[_tuneEqPanel(), _transport()],
+      if (_rec == _KRec.recording) _recordingBar(),
+      if (_rec == _KRec.recorded) _performancePanel(),
     ]);
   }
 
@@ -668,12 +844,94 @@ class _KaraokePageState extends State<KaraokePage> {
               onChangeEnd: dur <= 0 ? null : _seek)),
           Text(_fmt(dur), style: const TextStyle(fontSize: 11, color: Colors.white54)),
         ]),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF0B0D18)),
+            onPressed: _togglePlay,
+            icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
+            label: Text(_playing ? tr('Pause') : tr('Sing')),
+          ),
+          const SizedBox(width: 10),
+          OutlinedButton.icon(
+            onPressed: _startRecording,
+            icon: const Icon(Icons.fiber_manual_record, size: 18, color: Color(0xFFE5484D)),
+            label: Text(tr('Record')),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  // ---- record mode ----
+  Widget _recordingBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const Icon(Icons.fiber_manual_record, size: 14, color: Color(0xFFE5484D)),
+          const SizedBox(width: 8),
+          Text('${tr('Recording')} · ${_fmt(_recElapsed)}',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        ]),
+        const SizedBox(height: 4),
+        Text(tr('Sing along — the track is playing. Tap Stop when you\'re done.'),
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.white38)),
+        const SizedBox(height: 8),
         FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF0B0D18)),
-          onPressed: _togglePlay,
-          icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-          label: Text(_playing ? tr('Pause') : tr('Sing')),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE5484D), foregroundColor: Colors.white),
+          onPressed: _stopRecording,
+          icon: const Icon(Icons.stop),
+          label: Text(tr('Stop')),
         ),
+      ]),
+    );
+  }
+
+  Widget _performancePanel() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('Your performance'), textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Row(children: [
+          Text(tr('Voice level'), style: const TextStyle(fontSize: 11, color: Colors.white54)),
+          Expanded(child: Slider(value: _vocalLevel, min: 0.2, max: 2.0,
+              onChanged: (v) { setState(() => _vocalLevel = v); if (_vocalId >= 0) _scene?.setLayerLevel(_vocalId, v); })),
+        ]),
+        Row(children: [
+          Text(tr('Sync'), style: const TextStyle(fontSize: 11, color: Colors.white54)),
+          Expanded(child: Slider(value: _syncMs.toDouble(), min: -300, max: 300, divisions: 60,
+              label: '$_syncMs ms',
+              onChanged: (v) => setState(() => _syncMs = v.round()),
+              onChangeEnd: (_) => _rebuildMix())),
+          Text('$_syncMs ms', style: const TextStyle(fontSize: 11, color: Colors.white54)),
+        ]),
+        Align(alignment: Alignment.centerLeft, child: Text(
+            tr('If your voice sounds ahead of or behind the music, nudge Sync until it lines up.'),
+            style: const TextStyle(fontSize: 10, color: Colors.white38, height: 1.3))),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF0B0D18)),
+            onPressed: _prevPlaying ? _stopPreview : _playPreview,
+            icon: Icon(_prevPlaying ? Icons.stop : Icons.play_arrow),
+            label: Text(_prevPlaying ? tr('Stop') : tr('Play back')),
+          )),
+          const SizedBox(width: 8),
+          Expanded(child: FilledButton.tonalIcon(
+            onPressed: _savePerformance,
+            icon: const Icon(Icons.save_alt, size: 18),
+            label: Text(tr('Save to phone')),
+          )),
+        ]),
+        const SizedBox(height: 6),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          TextButton.icon(onPressed: () { _discardPerformance(); _startRecording(); },
+              icon: const Icon(Icons.mic, size: 18), label: Text(tr('Re-record'))),
+          TextButton.icon(onPressed: _discardPerformance,
+              icon: const Icon(Icons.delete_outline, size: 18), label: Text(tr('Discard'))),
+        ]),
       ]),
     );
   }
