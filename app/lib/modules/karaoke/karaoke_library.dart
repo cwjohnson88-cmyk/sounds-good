@@ -49,12 +49,68 @@ class KaraokeSong {
       );
 }
 
+/// A "set list": an ordered group of songs (by id) with its own OPTIONAL saved
+/// tuning / EQ / room. When a set list has custom settings they override each
+/// song's own settings while singing through the list — so you can dial one
+/// sound for a whole party set.
+class KaraokePlaylist {
+  KaraokePlaylist({
+    required this.id,
+    required this.name,
+    List<String>? songIds,
+    this.tuning,
+    this.eq,
+    this.space,
+  }) : songIds = songIds ?? [];
+
+  final String id;
+  String name;
+  List<String> songIds;
+  int? tuning;
+  List<double>? eq;
+  double? space;
+
+  bool get hasSettings => tuning != null || eq != null || space != null;
+
+  Map<String, dynamic> toJson() => {
+        'id': id, 'name': name, 'songs': songIds,
+        'tuning': tuning, 'eq': eq, 'space': space,
+      };
+
+  factory KaraokePlaylist.fromJson(Map<String, dynamic> j) => KaraokePlaylist(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        songIds: (j['songs'] as List?)?.map((e) => e as String).toList() ?? [],
+        tuning: j['tuning'] as int?,
+        eq: (j['eq'] as List?)?.map((e) => (e as num).toDouble()).toList(),
+        space: (j['space'] as num?)?.toDouble(),
+      );
+}
+
 const _audioExts = {'mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus'};
 
 /// Persists the karaoke library + owns the on-disk copies under the app docs
 /// `karaoke/` folder.
 class KaraokeLibraryStore {
   static const _key = 'karaoke_library_v1';
+  static const _listKey = 'karaoke_playlists_v1';
+
+  // ---- set lists ----
+  Future<List<KaraokePlaylist>> loadPlaylists() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getStringList(_listKey) ?? const [];
+    final out = <KaraokePlaylist>[];
+    for (final s in raw) {
+      try { out.add(KaraokePlaylist.fromJson(jsonDecode(s) as Map<String, dynamic>)); }
+      catch (_) {/* skip corrupt */}
+    }
+    return out;
+  }
+
+  Future<void> savePlaylists(List<KaraokePlaylist> lists) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList(_listKey, [for (final l in lists) jsonEncode(l.toJson())]);
+  }
 
   Future<Directory> _dir() async {
     final d = await getApplicationDocumentsDirectory();

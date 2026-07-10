@@ -41,8 +41,16 @@ class _KaraokePageState extends State<KaraokePage> {
   String? _loadError;
   final KaraokeLibraryStore _store = KaraokeLibraryStore();
   List<KaraokeSong> _library = [];
+  List<KaraokePlaylist> _playlists = [];
   KaraokeSong? _current;
   bool _importing = false;
+
+  // library browse state
+  bool _showLists = false;        // Songs vs Set lists tab
+  KaraokePlaylist? _openList;      // a set list being viewed (detail)
+  // set-list playback context (when singing THROUGH a list)
+  KaraokePlaylist? _activeList;
+  int _listIndex = 0;
 
   bool _playing = false;
   double _pos = 0, _dur = 0;
@@ -71,6 +79,7 @@ class _KaraokePageState extends State<KaraokePage> {
     super.initState();
     try { _engine = SgMusicEngine(); } catch (e) { _loadError = '$e'; }
     _store.load().then((l) { if (mounted) setState(() => _library = l); });
+    _store.loadPlaylists().then((l) { if (mounted) setState(() => _playlists = l); });
     Entitlements.instance.addListener(_onEnt);
     LocaleController.instance.addListener(_onEnt);
   }
@@ -138,22 +147,27 @@ class _KaraokePageState extends State<KaraokePage> {
   }
 
   // ---- open a song ----
-  Future<void> _openSong(KaraokeSong s) async {
+  Future<void> _openSong(KaraokeSong s, {KaraokePlaylist? viaList, int listIndex = 0}) async {
     final e = _engine;
     if (e == null) return;
     _ticker?.cancel();
     AudioBus.instance.release(_busStop);
     if (!e.load(s.audioPath)) { _snack(tr('Could not load that song.')); return; }
+    _activeList = viaList;
+    _listIndex = listIndex;
     _hasCdg = false; _lyrics = const []; _cdgImage = null; _active = -1;
     if (s.cdgPath != null) {
       try { _cdg.load(await File(s.cdgPath!).readAsBytes()); _hasCdg = true; } catch (_) {}
     } else if (s.lrcPath != null) {
       try { final lines = parseLrc(await File(s.lrcPath!).readAsString()); if (lines.isNotEmpty) _setLyrics(lines); } catch (_) {}
     }
-    // apply this song's saved tuning + EQ + room
-    _tuning = s.tuning ?? 440;
-    for (var i = 0; i < 6; i++) { _eq[i] = (s.eq != null && i < s.eq!.length) ? s.eq![i] : 0; }
-    _space = s.space ?? 0;
+    // A set list with its own saved sound overrides the per-song settings.
+    final src = (viaList != null && viaList.hasSettings)
+        ? (tuning: viaList.tuning, eq: viaList.eq, space: viaList.space)
+        : (tuning: s.tuning, eq: s.eq, space: s.space);
+    _tuning = src.tuning ?? 440;
+    for (var i = 0; i < 6; i++) { _eq[i] = (src.eq != null && i < src.eq!.length) ? src.eq![i] : 0; }
+    _space = src.space ?? 0;
     e.tuning = _tuning.toDouble();
     for (var i = 0; i < 6; i++) { e.setEqBand(i, _eq[i]); }
     e.spatial = _space > 0;
@@ -162,11 +176,37 @@ class _KaraokePageState extends State<KaraokePage> {
     if (_hasCdg) { _cdg.seekTo(0); _renderCdgFrame(); }
   }
 
+  // Songs of a set list, resolved to library entries in list order (skips missing).
+  List<KaraokeSong> _songsOf(KaraokePlaylist l) {
+    final byId = {for (final s in _library) s.id: s};
+    return [for (final id in l.songIds) if (byId[id] != null) byId[id]!];
+  }
+
+  Future<void> _playList(KaraokePlaylist l, {int from = 0}) async {
+    final songs = _songsOf(l);
+    if (songs.isEmpty) { _snack(tr('This set list is empty.')); return; }
+    final i = from.clamp(0, songs.length - 1);
+    await _openSong(songs[i], viaList: l, listIndex: i);
+    _togglePlay(); // start singing
+  }
+
+  // Advance to the next song in the active set list (called at end of song).
+  Future<bool> _advanceList() async {
+    final l = _activeList;
+    if (l == null) return false;
+    final songs = _songsOf(l);
+    final next = _listIndex + 1;
+    if (next >= songs.length) return false;
+    await _openSong(songs[next], viaList: l, listIndex: next);
+    _togglePlay();
+    return true;
+  }
+
   void _closeSong() {
     _engine?.pause();
     _ticker?.cancel();
     AudioBus.instance.release(_busStop);
-    setState(() { _current = null; _playing = false; });
+    setState(() { _current = null; _playing = false; _activeList = null; });
   }
 
   void _setLyrics(List<LyricLine> lines) {
@@ -206,8 +246,20 @@ class _KaraokePageState extends State<KaraokePage> {
         final active = activeLineIndex(_lyrics, (pos * 1000).round());
         if (active != _active) { _active = active; _scrollTo(active); }
       }
-      if (mounted) setState(() { _pos = pos; _dur = e.duration; if (!playing) _playing = false; });
-      if (!playing) _ticker?.cancel();
+      if (!playing) {
+        _ticker?.cancel();
+        // Natural end (user-pause cancels the ticker before it sees this).
+        final ended = _dur > 0 && pos >= _dur - 0.5;
+        if (ended && _activeList != null) {
+          _advanceList().then((advanced) {
+            if (!advanced && mounted) setState(() { _playing = false; _activeList = null; });
+          });
+          return;
+        }
+        if (mounted) setState(() { _pos = pos; _dur = e.duration; _playing = false; });
+        return;
+      }
+      if (mounted) setState(() { _pos = pos; _dur = e.duration; });
     });
   }
 
@@ -248,6 +300,80 @@ class _KaraokePageState extends State<KaraokePage> {
     _snack(tr('Saved tuning & EQ for this song.'));
   }
 
+  // ---- set list CRUD ----
+  Future<String?> _promptName(String title, {String initial = ''}) async {
+    final ctrl = TextEditingController(text: initial);
+    return showDialog<String>(context: context, builder: (c) => AlertDialog(
+      title: Text(title),
+      content: TextField(controller: ctrl, autofocus: true,
+          decoration: InputDecoration(hintText: tr('Name')), textCapitalization: TextCapitalization.words),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: Text(tr('Save'))),
+      ],
+    ));
+  }
+
+  Future<void> _createPlaylist() async {
+    final name = await _promptName(tr('New set list'));
+    if (name == null || name.isEmpty) return;
+    final l = KaraokePlaylist(id: 'p${DateTime.now().millisecondsSinceEpoch}', name: name);
+    setState(() => _playlists = [..._playlists, l]);
+    await _store.savePlaylists(_playlists);
+  }
+
+  Future<void> _renamePlaylist(KaraokePlaylist l) async {
+    final name = await _promptName(tr('Rename set list'), initial: l.name);
+    if (name == null || name.isEmpty) return;
+    setState(() => l.name = name);
+    await _store.savePlaylists(_playlists);
+  }
+
+  Future<void> _deletePlaylist(KaraokePlaylist l) async {
+    setState(() { _playlists = _playlists.where((x) => x.id != l.id).toList(); if (_openList?.id == l.id) _openList = null; });
+    await _store.savePlaylists(_playlists);
+  }
+
+  Future<void> _addSongToList(KaraokeSong s) async {
+    if (_playlists.isEmpty) { await _createPlaylist(); if (_playlists.isEmpty) return; }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (c) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.all(16),
+            child: Text(tr('Add to set list'), style: const TextStyle(fontWeight: FontWeight.w600))),
+        for (final l in _playlists)
+          ListTile(
+            leading: const Icon(Icons.queue_music, color: _accent),
+            title: Text(l.name),
+            trailing: l.songIds.contains(s.id) ? const Icon(Icons.check, color: _accent, size: 18) : null,
+            onTap: () async {
+              if (!l.songIds.contains(s.id)) { setState(() => l.songIds.add(s.id)); await _store.savePlaylists(_playlists); }
+              if (c.mounted) Navigator.pop(c);
+              _snack('${tr('Added to')} ${l.name}');
+            },
+          ),
+        ListTile(leading: const Icon(Icons.add), title: Text(tr('New set list')),
+            onTap: () async { if (c.mounted) Navigator.pop(c); await _createPlaylist(); if (mounted) _addSongToList(s); }),
+      ]),
+    ));
+  }
+
+  Future<void> _removeFromList(KaraokePlaylist l, String songId) async {
+    setState(() => l.songIds.remove(songId));
+    await _store.savePlaylists(_playlists);
+  }
+
+  Future<void> _saveSoundToList(KaraokePlaylist l) async {
+    l.tuning = _tuning; l.eq = List<double>.of(_eq); l.space = _space;
+    await _store.savePlaylists(_playlists);
+    _snack('${tr('Set list sound saved:')} ${l.name}');
+  }
+
+  Future<void> _clearListSound(KaraokePlaylist l) async {
+    setState(() { l.tuning = null; l.eq = null; l.space = null; });
+    await _store.savePlaylists(_playlists);
+  }
+
   static String _fmt(double s) {
     if (s.isNaN || s < 0) s = 0;
     return '${s ~/ 60}:${(s % 60).floor().toString().padLeft(2, '0')}';
@@ -271,22 +397,38 @@ class _KaraokePageState extends State<KaraokePage> {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr('Your karaoke songs'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 4, children: [
-            FilledButton.tonalIcon(onPressed: _importing ? null : _importFiles,
-                icon: const Icon(Icons.upload_file, size: 18), label: Text(tr('Import songs'))),
-            OutlinedButton.icon(onPressed: _importing ? null : _importZip,
-                icon: const Icon(Icons.folder_zip_outlined, size: 18), label: Text(tr('Import .zip'))),
-            if (Entitlements.isDesktop)
-              OutlinedButton.icon(onPressed: _importing ? null : _importFolder,
-                  icon: const Icon(Icons.folder_open, size: 18), label: Text(tr('Import folder'))),
-          ]),
-        ]),
+        child: SegmentedButton<bool>(
+          segments: [
+            ButtonSegment(value: false, label: Text(tr('Songs')), icon: const Icon(Icons.library_music_outlined, size: 18)),
+            ButtonSegment(value: true, label: Text(tr('Set lists')), icon: const Icon(Icons.queue_music, size: 18)),
+          ],
+          selected: {_showLists},
+          onSelectionChanged: (s) => setState(() { _showLists = s.first; _openList = null; }),
+          showSelectedIcon: false,
+        ),
       ),
       if (_importing) const LinearProgressIndicator(minHeight: 2),
       const Divider(height: 12),
+      Expanded(child: _showLists
+          ? (_openList == null ? _setListsList() : _playlistDetail(_openList!))
+          : _songsList()),
+    ]);
+  }
+
+  Widget _songsList() {
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Wrap(spacing: 8, runSpacing: 4, children: [
+          FilledButton.tonalIcon(onPressed: _importing ? null : _importFiles,
+              icon: const Icon(Icons.upload_file, size: 18), label: Text(tr('Import songs'))),
+          OutlinedButton.icon(onPressed: _importing ? null : _importZip,
+              icon: const Icon(Icons.folder_zip_outlined, size: 18), label: Text(tr('Import .zip'))),
+          if (Entitlements.isDesktop)
+            OutlinedButton.icon(onPressed: _importing ? null : _importFolder,
+                icon: const Icon(Icons.folder_open, size: 18), label: Text(tr('Import folder'))),
+        ]),
+      ),
       Expanded(
         child: _library.isEmpty
             ? Center(child: Padding(padding: const EdgeInsets.all(28),
@@ -303,9 +445,101 @@ class _KaraokePageState extends State<KaraokePage> {
                         ? Text(tr('Saved tuning & EQ'), style: const TextStyle(fontSize: 11, color: Colors.white38))
                         : null,
                     onTap: () => _openSong(s),
+                    trailing: PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_vert, size: 20, color: Colors.white38),
+                      onSelected: (v) async {
+                        if (v == 'add') { await _addSongToList(s); }
+                        else if (v == 'del') { await _store.remove(s, _library); if (mounted) setState(() {}); }
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: 'add', child: Row(children: [const Icon(Icons.playlist_add, size: 18), const SizedBox(width: 10), Text(tr('Add to set list'))])),
+                        PopupMenuItem(value: 'del', child: Row(children: [const Icon(Icons.delete_outline, size: 18), const SizedBox(width: 10), Text(tr('Remove from library'))])),
+                      ],
+                    ),
+                  );
+                },
+              ),
+      ),
+    ]);
+  }
+
+  Widget _setListsList() {
+    return Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Align(alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(onPressed: _createPlaylist,
+              icon: const Icon(Icons.add, size: 18), label: Text(tr('New set list'))))),
+      Expanded(
+        child: _playlists.isEmpty
+            ? Center(child: Padding(padding: const EdgeInsets.all(28),
+                child: Text(tr('Make a set list to queue songs for a session — and give the whole list its own tuning, EQ and room.'),
+                    textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, height: 1.4))))
+            : ListView.builder(
+                itemCount: _playlists.length,
+                itemBuilder: (c, i) {
+                  final l = _playlists[i];
+                  final n = l.songIds.length;
+                  return ListTile(
+                    leading: const Icon(Icons.queue_music, color: _accent),
+                    title: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text('$n ${n == 1 ? tr('song') : tr('songs')}${l.hasSettings ? ' · ${tr('custom sound')}' : ''}',
+                        style: const TextStyle(fontSize: 11, color: Colors.white38)),
+                    onTap: () => setState(() => _openList = l),
+                    trailing: const Icon(Icons.chevron_right, color: Colors.white38),
+                  );
+                },
+              ),
+      ),
+    ]);
+  }
+
+  Widget _playlistDetail(KaraokePlaylist l) {
+    final songs = _songsOf(l);
+    return Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(4, 0, 12, 0),
+        child: Row(children: [
+          IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _openList = null), tooltip: tr('Back')),
+          Expanded(child: Text(l.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          IconButton(icon: const Icon(Icons.edit_outlined, size: 20), onPressed: () => _renamePlaylist(l), tooltip: tr('Rename set list')),
+          IconButton(icon: const Icon(Icons.delete_outline, size: 20), onPressed: () async {
+            await _deletePlaylist(l);
+          }, tooltip: tr('Delete set list')),
+        ]),
+      ),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(children: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF0B0D18)),
+            onPressed: songs.isEmpty ? null : () => _playList(l),
+            icon: const Icon(Icons.play_arrow), label: Text(tr('Play set list'))),
+          const Spacer(),
+          if (l.hasSettings)
+            TextButton(onPressed: () => _clearListSound(l), child: Text(tr('Clear sound'))),
+        ]),
+      ),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+        child: Align(alignment: Alignment.centerLeft, child: Text(
+          l.hasSettings
+              ? '${tr('This set list has its own tuning, EQ & room.')} '
+              : tr('Tip: open a song, dial the Tune & EQ, then use "Save sound to this set list".'),
+          style: const TextStyle(fontSize: 11, color: Colors.white38, height: 1.3)))),
+      const Divider(height: 8),
+      Expanded(
+        child: songs.isEmpty
+            ? Center(child: Padding(padding: const EdgeInsets.all(24),
+                child: Text(tr('No songs yet. Add songs from the Songs tab (⋮ → Add to set list).'),
+                    textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54))))
+            : ListView.builder(
+                itemCount: songs.length,
+                itemBuilder: (c, i) {
+                  final s = songs[i];
+                  return ListTile(
+                    leading: Text('${i + 1}', style: const TextStyle(color: Colors.white38)),
+                    title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () => _playList(l, from: i),
                     trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 20, color: Colors.white38),
-                      onPressed: () async { await _store.remove(s, _library); if (mounted) setState(() {}); },
+                      icon: const Icon(Icons.remove_circle_outline, size: 20, color: Colors.white38),
+                      onPressed: () => _removeFromList(l, s.id),
                     ),
                   );
                 },
@@ -321,8 +555,13 @@ class _KaraokePageState extends State<KaraokePage> {
         padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
         child: Row(children: [
           IconButton(icon: const Icon(Icons.arrow_back), onPressed: _closeSong, tooltip: tr('Back')),
-          Expanded(child: Text(_current!.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-              maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(_current!.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (_activeList != null)
+              Text('${_activeList!.name} · ${_listIndex + 1}/${_songsOf(_activeList!).length}',
+                  style: const TextStyle(fontSize: 11, color: _accent), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ])),
         ]),
       ),
       Expanded(child: _stage()),
@@ -403,6 +642,12 @@ class _KaraokePageState extends State<KaraokePage> {
           SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
               onPressed: _saveForSong, icon: const Icon(Icons.save_outlined, size: 18),
               label: Text(tr('Save tuning & EQ for this song')))),
+          if (_activeList != null) ...[
+            const SizedBox(height: 6),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                onPressed: () => _saveSoundToList(_activeList!), icon: const Icon(Icons.queue_music, size: 18),
+                label: Text(tr('Save sound to this set list')))),
+          ],
         ],
       ),
     );
