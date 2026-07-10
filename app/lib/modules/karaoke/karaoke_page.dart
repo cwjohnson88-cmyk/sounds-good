@@ -9,17 +9,17 @@ import '../../brand.dart';
 import '../../entitlements.dart';
 import '../../upgrade.dart';
 import '../../l10n/l10n.dart';
+import '../tune/eq_preset.dart' show kBuiltInEqPresets;
 import 'cdg.dart';
 import 'lrc.dart';
+import 'karaoke_library.dart';
 
 const Color _accent = kBrandPurple;
+const _eqLabels = ['60', '200', '600', '2k', '6k', '12k'];
 
-/// Pocket Karaoke: play one of your karaoke songs and follow the words.
-/// Two content types are supported:
-///  - CD+G (.cdg + .mp3) — the standard karaoke format; renders the real karaoke
-///    graphics (lyrics + sung/upcoming colour wipe) synced to the song.
-///  - .lrc timed text lyrics — scroll + highlight the current line.
-/// (Recording your voice + tuned mix comes in a later phase.)
+/// Pocket Karaoke: a jukebox of your karaoke songs (CD+G .cdg + .mp3, or .lrc
+/// text lyrics). Import a folder / files / .zip and they're paired, stored, and
+/// tap-to-play. Tune to 432 Hz + shape the 6-band EQ, saved per song.
 class KaraokePage extends StatefulWidget {
   const KaraokePage({super.key});
   @override
@@ -29,17 +29,25 @@ class KaraokePage extends StatefulWidget {
 class _KaraokePageState extends State<KaraokePage> {
   SgMusicEngine? _engine;
   String? _loadError;
-  String? _songName;
+  final KaraokeLibraryStore _store = KaraokeLibraryStore();
+  List<KaraokeSong> _library = [];
+  KaraokeSong? _current;
+  bool _importing = false;
+
   bool _playing = false;
   double _pos = 0, _dur = 0;
   Timer? _ticker;
 
-  // CD+G mode
+  // effects (applied live; saved per song)
+  int _tuning = 440;
+  final List<double> _eq = List.filled(6, 0);
+
+  // CD+G
   final CdgRenderer _cdg = CdgRenderer();
   bool _hasCdg = false;
   ui.Image? _cdgImage;
 
-  // .lrc mode
+  // .lrc
   List<LyricLine> _lyrics = const [];
   List<GlobalKey> _keys = const [];
   int _active = -1;
@@ -51,6 +59,7 @@ class _KaraokePageState extends State<KaraokePage> {
   void initState() {
     super.initState();
     try { _engine = SgMusicEngine(); } catch (e) { _loadError = '$e'; }
+    _store.load().then((l) { if (mounted) setState(() => _library = l); });
     Entitlements.instance.addListener(_onEnt);
     LocaleController.instance.addListener(_onEnt);
   }
@@ -75,68 +84,75 @@ class _KaraokePageState extends State<KaraokePage> {
     if (mounted) setState(() => _playing = false);
   }
 
-  // ---- loading ----
-  Future<void> _pickCdg() async {
-    const group = XTypeGroup(label: 'karaoke', extensions: ['cdg']);
-    final f = await openFile(acceptedTypeGroups: [group]);
-    if (f == null) return;
-    try {
-      _cdg.load(await f.readAsBytes());
-    } catch (_) {
-      _snack(tr('Could not read that karaoke file.'));
-      return;
-    }
-    setState(() { _hasCdg = true; _lyrics = const []; _cdgImage = null; });
-    // Desktop: auto-load the matching .mp3 sitting next to the .cdg.
-    final loaded = await _tryLoadSibling(f.path, 'mp3');
-    if (!loaded) {
-      _snack(tr('Karaoke loaded — now pick the matching song (.mp3).'));
-    } else {
-      _renderCdgFrame();
-    }
-  }
+  void _snack(String m) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m))); }
 
-  Future<bool> _tryLoadSibling(String p, String ext) async {
+  Set<String> get _titles => {for (final s in _library) s.title.toLowerCase()};
+
+  // ---- import ----
+  Future<void> _runImport(Future<List<KaraokeSong>> Function() job) async {
+    setState(() => _importing = true);
     try {
-      final dot = p.lastIndexOf('.');
-      if (dot <= 0) return false;
-      final sib = File('${p.substring(0, dot)}.$ext');
-      if (!await sib.exists()) return false;
-      if (ext == 'mp3') {
-        final e = _engine;
-        if (e == null || !e.load(sib.path)) return false;
-        setState(() { _songName = _basename(sib.path); _dur = e.duration; _pos = 0; _playing = false; });
-        return true;
-      } else {
-        final lines = parseLrc(await sib.readAsString());
-        if (lines.isNotEmpty && mounted) setState(() => _setLyrics(lines));
-        return lines.isNotEmpty;
+      final added = await job();
+      if (added.isEmpty) { _snack(tr('No karaoke songs found to import.')); }
+      else {
+        _library = [..._library, ...added]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+        await _store.save(_library);
+        _snack('${added.length} ${tr('songs added')}');
       }
-    } catch (_) { return false; }
+    } catch (_) {
+      _snack(tr('Import failed. Please try again.'));
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
   }
 
-  Future<void> _pickSong() async {
-    const group = XTypeGroup(label: 'audio', extensions: ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus']);
-    final f = await openFile(acceptedTypeGroups: [group]);
+  Future<void> _importFiles() async {
+    const g = XTypeGroup(label: 'karaoke', extensions: ['cdg', 'mp3', 'lrc', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus']);
+    final files = await openFiles(acceptedTypeGroups: [g]);
+    if (files.isEmpty) return;
+    await _runImport(() => _store.importFiles(files, _titles));
+  }
+
+  Future<void> _importZip() async {
+    const g = XTypeGroup(label: 'zip', extensions: ['zip']);
+    final f = await openFile(acceptedTypeGroups: [g]);
     if (f == null) return;
+    await _runImport(() => _store.importZip(f, _titles));
+  }
+
+  Future<void> _importFolder() async {
+    final dir = await getDirectoryPath();
+    if (dir == null) return;
+    await _runImport(() => _store.importFolder(dir, _titles));
+  }
+
+  // ---- open a song ----
+  Future<void> _openSong(KaraokeSong s) async {
     final e = _engine;
     if (e == null) return;
-    if (!e.load(f.path)) { _snack(tr('Could not load that song.')); return; }
-    setState(() { _songName = f.name; _dur = e.duration; _pos = 0; _playing = false; });
-    if (!_hasCdg) await _tryLoadSibling(f.path, 'lrc');
+    _ticker?.cancel();
+    AudioBus.instance.release(_busStop);
+    if (!e.load(s.audioPath)) { _snack(tr('Could not load that song.')); return; }
+    _hasCdg = false; _lyrics = const []; _cdgImage = null; _active = -1;
+    if (s.cdgPath != null) {
+      try { _cdg.load(await File(s.cdgPath!).readAsBytes()); _hasCdg = true; } catch (_) {}
+    } else if (s.lrcPath != null) {
+      try { final lines = parseLrc(await File(s.lrcPath!).readAsString()); if (lines.isNotEmpty) _setLyrics(lines); } catch (_) {}
+    }
+    // apply this song's saved tuning + EQ
+    _tuning = s.tuning ?? 440;
+    for (var i = 0; i < 6; i++) { _eq[i] = (s.eq != null && i < s.eq!.length) ? s.eq![i] : 0; }
+    e.tuning = _tuning.toDouble();
+    for (var i = 0; i < 6; i++) { e.setEqBand(i, _eq[i]); }
+    setState(() { _current = s; _dur = e.duration; _pos = 0; _playing = false; });
+    if (_hasCdg) { _cdg.seekTo(0); _renderCdgFrame(); }
   }
 
-  Future<void> _pickLrc() async {
-    const group = XTypeGroup(label: 'lyrics', extensions: ['lrc', 'txt']);
-    final f = await openFile(acceptedTypeGroups: [group]);
-    if (f == null) return;
-    try {
-      final lines = parseLrc(await File(f.path).readAsString());
-      if (lines.isEmpty) { _snack(tr('No timed lyrics found in that file.')); return; }
-      setState(() { _hasCdg = false; _setLyrics(lines); });
-    } catch (_) {
-      _snack(tr('Could not read that lyrics file.'));
-    }
+  void _closeSong() {
+    _engine?.pause();
+    _ticker?.cancel();
+    AudioBus.instance.release(_busStop);
+    setState(() { _current = null; _playing = false; });
   }
 
   void _setLyrics(List<LyricLine> lines) {
@@ -148,7 +164,7 @@ class _KaraokePageState extends State<KaraokePage> {
   // ---- playback ----
   void _togglePlay() {
     final e = _engine;
-    if (e == null || _songName == null) return;
+    if (e == null || _current == null) return;
     if (_playing) {
       e.pause();
       AudioBus.instance.release(_busStop);
@@ -172,7 +188,7 @@ class _KaraokePageState extends State<KaraokePage> {
       if (_hasCdg) {
         _cdg.seekTo((pos * CdgRenderer.packetsPerSecond).floor());
         _renderCdgFrame();
-      } else {
+      } else if (_lyrics.isNotEmpty) {
         final active = activeLineIndex(_lyrics, (pos * 1000).round());
         if (active != _active) { _active = active; _scrollTo(active); }
       }
@@ -193,31 +209,24 @@ class _KaraokePageState extends State<KaraokePage> {
   void _scrollTo(int index) {
     if (index < 0 || index >= _keys.length) return;
     final ctx = _keys[index].currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(ctx, alignment: 0.5, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
-    }
+    if (ctx != null) Scrollable.ensureVisible(ctx, alignment: 0.5, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
   }
 
   void _seek(double s) {
     _engine?.seek(s);
     setState(() => _pos = s);
-    if (_hasCdg) {
-      _cdg.seekTo((s * CdgRenderer.packetsPerSecond).floor());
-      _renderCdgFrame();
-    } else {
-      final a = activeLineIndex(_lyrics, (s * 1000).round());
-      setState(() => _active = a);
-      _scrollTo(a);
-    }
+    if (_hasCdg) { _cdg.seekTo((s * CdgRenderer.packetsPerSecond).floor()); _renderCdgFrame(); }
+    else if (_lyrics.isNotEmpty) { final a = activeLineIndex(_lyrics, (s * 1000).round()); setState(() => _active = a); _scrollTo(a); }
   }
 
-  void _snack(String m) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
-  }
-
-  static String _basename(String p) {
-    final i = p.replaceAll('\\', '/').lastIndexOf('/');
-    return i >= 0 ? p.substring(i + 1) : p;
+  // ---- effects ----
+  void _setTuning(int hz) { setState(() => _tuning = hz); _engine?.tuning = hz.toDouble(); }
+  void _applyEq(List<double> g) { for (var i = 0; i < 6; i++) { _eq[i] = g[i]; _engine?.setEqBand(i, g[i]); } setState(() {}); }
+  Future<void> _saveForSong() async {
+    final s = _current; if (s == null) return;
+    s.tuning = _tuning; s.eq = List<double>.of(_eq);
+    await _store.save(_library);
+    _snack(tr('Saved tuning & EQ for this song.'));
   }
 
   static String _fmt(double s) {
@@ -228,95 +237,148 @@ class _KaraokePageState extends State<KaraokePage> {
   @override
   Widget build(BuildContext context) {
     if (!Entitlements.instance.isFull) {
-      return const LockedModule(
-        icon: Icons.lyrics,
-        title: 'Pocket Karaoke',
-        blurb: 'Sing along to your own karaoke songs. Unlock to play.',
-      );
+      return const LockedModule(icon: Icons.lyrics, title: 'Pocket Karaoke',
+          blurb: 'Sing along to your own karaoke songs. Unlock to play.');
     }
     if (_loadError != null) {
       return Center(child: Padding(padding: const EdgeInsets.all(24),
           child: Text('${tr('Audio engine unavailable')}\n$_loadError', textAlign: TextAlign.center)));
     }
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_songName ?? tr('Pick a karaoke song'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 4, children: [
-              FilledButton.tonalIcon(onPressed: _pickCdg,
-                  icon: const Icon(Icons.queue_music, size: 18), label: Text(tr('Open karaoke (.cdg)'))),
-              OutlinedButton.icon(onPressed: _pickSong,
-                  icon: const Icon(Icons.library_music_outlined, size: 18), label: Text(tr('Pick song (.mp3)'))),
-              OutlinedButton.icon(onPressed: _pickLrc,
-                  icon: const Icon(Icons.lyrics_outlined, size: 18), label: Text(tr('Load lyrics (.lrc)'))),
-            ]),
+    return _current == null ? _libraryView() : _playerView();
+  }
+
+  // ---- library screen ----
+  Widget _libraryView() {
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('Your karaoke songs'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            FilledButton.tonalIcon(onPressed: _importing ? null : _importFiles,
+                icon: const Icon(Icons.upload_file, size: 18), label: Text(tr('Import songs'))),
+            OutlinedButton.icon(onPressed: _importing ? null : _importZip,
+                icon: const Icon(Icons.folder_zip_outlined, size: 18), label: Text(tr('Import .zip'))),
+            if (Entitlements.isDesktop)
+              OutlinedButton.icon(onPressed: _importing ? null : _importFolder,
+                  icon: const Icon(Icons.folder_open, size: 18), label: Text(tr('Import folder'))),
           ]),
-        ),
-        const Divider(height: 12),
-        Expanded(child: _stage()),
-        _transport(),
-      ],
-    );
+        ]),
+      ),
+      if (_importing) const LinearProgressIndicator(minHeight: 2),
+      const Divider(height: 12),
+      Expanded(
+        child: _library.isEmpty
+            ? Center(child: Padding(padding: const EdgeInsets.all(28),
+                child: Text(tr('Import a folder, some files, or a .zip of karaoke songs (.cdg + .mp3). They get paired and stored, so tapping a song just loads and plays.'),
+                    textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, height: 1.4))))
+            : ListView.builder(
+                itemCount: _library.length,
+                itemBuilder: (c, i) {
+                  final s = _library[i];
+                  return ListTile(
+                    leading: Icon(s.hasCdg ? Icons.queue_music : Icons.lyrics_outlined, color: _accent),
+                    title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: s.tuning != null || s.eq != null
+                        ? Text(tr('Saved tuning & EQ'), style: const TextStyle(fontSize: 11, color: Colors.white38))
+                        : null,
+                    onTap: () => _openSong(s),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 20, color: Colors.white38),
+                      onPressed: () async { await _store.remove(s, _library); if (mounted) setState(() {}); },
+                    ),
+                  );
+                },
+              ),
+      ),
+    ]);
+  }
+
+  // ---- player screen ----
+  Widget _playerView() {
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
+        child: Row(children: [
+          IconButton(icon: const Icon(Icons.arrow_back), onPressed: _closeSong, tooltip: tr('Back')),
+          Expanded(child: Text(_current!.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ]),
+      ),
+      Expanded(child: _stage()),
+      _tuneEqPanel(),
+      _transport(),
+    ]);
   }
 
   Widget _stage() {
     if (_hasCdg) {
-      return Container(
-        color: Colors.black,
-        alignment: Alignment.center,
-        child: _cdgImage == null
-            ? const SizedBox.shrink()
-            : AspectRatio(
-                aspectRatio: CdgRenderer.w / CdgRenderer.h,
-                child: RawImage(image: _cdgImage, fit: BoxFit.contain, filterQuality: FilterQuality.none),
-              ),
-      );
+      return Container(color: Colors.black, alignment: Alignment.center,
+          child: _cdgImage == null ? const SizedBox.shrink()
+              : AspectRatio(aspectRatio: CdgRenderer.w / CdgRenderer.h,
+                  child: RawImage(image: _cdgImage, fit: BoxFit.contain, filterQuality: FilterQuality.none)));
     }
     if (_lyrics.isNotEmpty) return _lyricsView();
-    return _empty();
+    return Center(child: Padding(padding: const EdgeInsets.all(24),
+        child: Text(tr('No lyrics for this song — the music will still play.'),
+            textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54))));
   }
 
-  Widget _empty() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.mic_none, size: 48, color: Colors.white24),
-            const SizedBox(height: 12),
-            Text(tr('Open a karaoke file (.cdg with its .mp3) — the lyrics play on screen with the highlight so you can sing along. You can also load .lrc text lyrics with a song.'),
-                textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, height: 1.4)),
-          ]),
-        ),
-      );
-
   Widget _lyricsView() {
-    final pad = MediaQuery.sizeOf(context).height * 0.32;
+    final pad = MediaQuery.sizeOf(context).height * 0.28;
     return SingleChildScrollView(
       controller: _scroll,
       padding: EdgeInsets.symmetric(vertical: pad, horizontal: 20),
       child: Column(children: [
         for (int i = 0; i < _lyrics.length; i++)
-          Padding(
-            key: _keys[i],
-            padding: const EdgeInsets.symmetric(vertical: 7),
-            child: Text(
-              _lyrics[i].text.isEmpty ? '♪' : _lyrics[i].text,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: i == _active ? 23 : 16,
-                height: 1.3,
-                fontWeight: i == _active ? FontWeight.bold : FontWeight.w400,
-                color: i == _active ? _accent : Colors.white38,
-              ),
-            ),
-          ),
+          Padding(key: _keys[i], padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Text(_lyrics[i].text.isEmpty ? '♪' : _lyrics[i].text, textAlign: TextAlign.center,
+                style: TextStyle(fontSize: i == _active ? 23 : 16, height: 1.3,
+                    fontWeight: i == _active ? FontWeight.bold : FontWeight.w400,
+                    color: i == _active ? _accent : Colors.white38))),
       ]),
     );
   }
+
+  Widget _tuneEqPanel() {
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+        leading: const Icon(Icons.tune, size: 20, color: _accent),
+        title: Text(tr('Tune & EQ'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        children: [
+          Align(alignment: Alignment.centerLeft, child: Text(tr('Hertz tuning'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
+          Wrap(spacing: 8, children: [
+            for (final t in const [[432, 'Corrected'], [440, 'Standard']])
+              ChoiceChip(label: Text('${t[0]} · ${tr(t[1] as String)}'), selected: _tuning == t[0],
+                  onSelected: (_) => _setTuning(t[0] as int)),
+          ]),
+          const SizedBox(height: 6),
+          Align(alignment: Alignment.centerLeft, child: Text(tr('EQ presets'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final p in kBuiltInEqPresets)
+              ChoiceChip(label: Text(p.name), selected: _eqMatches(p.gains), onSelected: (_) => _applyEq(p.gains)),
+          ]),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (var i = 0; i < 6; i++)
+              Expanded(child: Column(children: [
+                SizedBox(height: 90, child: RotatedBox(quarterTurns: 3, child: Slider(value: _eq[i], min: -12, max: 12,
+                    onChanged: (v) { setState(() => _eq[i] = v); _engine?.setEqBand(i, v); }))),
+                Text(_eqLabels[i], style: const TextStyle(fontSize: 10, color: Colors.white54)),
+              ])),
+          ]),
+          SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
+              onPressed: _saveForSong, icon: const Icon(Icons.save_outlined, size: 18),
+              label: Text(tr('Save tuning & EQ for this song')))),
+        ],
+      ),
+    );
+  }
+
+  bool _eqMatches(List<double> g) { for (var i = 0; i < 6; i++) { if (_eq[i].round() != g[i].round()) return false; } return true; }
 
   Widget _transport() {
     final dur = _dur > 0 ? _dur : 0.0;
@@ -326,18 +388,14 @@ class _KaraokePageState extends State<KaraokePage> {
       child: Column(children: [
         Row(children: [
           Text(_fmt(pos), style: const TextStyle(fontSize: 11, color: Colors.white54)),
-          Expanded(
-            child: Slider(
-              value: pos, min: 0, max: dur <= 0 ? 1 : dur,
+          Expanded(child: Slider(value: pos, min: 0, max: dur <= 0 ? 1 : dur,
               onChanged: dur <= 0 ? null : (v) => setState(() => _pos = v),
-              onChangeEnd: dur <= 0 ? null : _seek,
-            ),
-          ),
+              onChangeEnd: dur <= 0 ? null : _seek)),
           Text(_fmt(dur), style: const TextStyle(fontSize: 11, color: Colors.white54)),
         ]),
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF0B0D18)),
-          onPressed: _songName == null ? null : _togglePlay,
+          onPressed: _togglePlay,
           icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
           label: Text(_playing ? tr('Pause') : tr('Sing')),
         ),

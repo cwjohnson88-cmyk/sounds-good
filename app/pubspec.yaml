@@ -48,6 +48,7 @@ dependencies:
   http: ^1.2.0            # Lemon Squeezy license activation (desktop)
   url_launcher: ^6.3.0    # open the website / store links
   in_app_purchase: ^3.2.0 # Google Play Billing for the $19.99 full unlock (mobile)
+  archive: ^4.0.0         # unzip downloaded karaoke bundles (.cdg/.mp3 packs)
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -59,7 +60,7 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.1
-  flutter_native_splash: ^2.4.1
+  flutter_native_splash: ^2.4.8
 
 # Launch/splash screen (run: dart run flutter_native_splash:create).
 # Intentionally JUST the dark brand colour, no image: the OS splash should be a

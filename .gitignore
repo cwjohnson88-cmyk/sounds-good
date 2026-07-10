@@ -69,3 +69,4 @@ desktop.ini
 # Python cache
 **/__pycache__/
 *.pyc
+l10n_missing.json

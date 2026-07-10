@@ -16,7 +16,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.soundsgood.sounds_good"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36 // pinned: newer androidx (file_selector/in_app_purchase) require 35+
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
