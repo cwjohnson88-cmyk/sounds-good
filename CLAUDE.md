@@ -71,8 +71,16 @@ Tagline: "Enhanced frequency tuning experience."
   kBuiltInEqPresets, a rich all-rounder better than flat) + Space on @0.9 + volume 6;
   pushes to engine, re-preloads, snackbar confirms. New strings translated es/ru/th via the
   audit→subagents→merge pipeline (maps now 457 each, 0 missing). analyze clean.
-- 🎤 POCKET KARAOKE — Phase 1 built (2026-06-21): new module lib/modules/karaoke/
-  (karaoke_page.dart + lrc.dart). Pick a song file + a timed-lyrics .lrc → lyrics
+- 🎤 POCKET KARAOKE — Phase 1 + CD+G (2026-06-21): new module lib/modules/karaoke/
+  (karaoke_page.dart + lrc.dart + cdg.dart). Supports the STANDARD karaoke format
+  **CD+G (.cdg + .mp3)** — cdg.dart is a from-scratch CD+G decoder (24-byte packets
+  @300/s: memory-preset, tile-block normal+XOR, CLUT lo/hi, scroll) that renders
+  the real karaoke graphics (lyrics + sung/upcoming colour wipe) to a ui.Image
+  synced to the mp3 playhead; VERIFIED against real files (python render of ABBA
+  Dancing Queen showed correct lyrics+highlight). NOTE: .cdg can't convert to .lrc
+  (lyrics are pixels, not text) — so we render CD+G natively. Desktop auto-loads the
+  sibling .mp3 next to the .cdg; Android needs a manual .mp3 pick (picked file is a
+  cache copy). ALSO supports .lrc timed-text lyrics (pick a song file + a timed-lyrics .lrc → lyrics
   SCROLL + highlight in sync with playback (SgMusicEngine position ticker + LRC
   binary-scan; auto-loads a sibling .lrc on desktop). Gated (LockedModule when
   !isFull). Nav entry added under "Relax & create" (Icons.lyrics_outlined) — nav

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import '../../audio/sg_music_ffi.dart';
@@ -8,13 +9,17 @@ import '../../brand.dart';
 import '../../entitlements.dart';
 import '../../upgrade.dart';
 import '../../l10n/l10n.dart';
+import 'cdg.dart';
 import 'lrc.dart';
 
 const Color _accent = kBrandPurple;
 
-/// Pocket Karaoke (Phase 1): pick one of your songs + a timed-lyrics (.lrc) file,
-/// then play — the lyrics scroll and highlight in sync with the song so you can
-/// sing along. Recording your voice + the tuned mix comes in a later phase.
+/// Pocket Karaoke: play one of your karaoke songs and follow the words.
+/// Two content types are supported:
+///  - CD+G (.cdg + .mp3) — the standard karaoke format; renders the real karaoke
+///    graphics (lyrics + sung/upcoming colour wipe) synced to the song.
+///  - .lrc timed text lyrics — scroll + highlight the current line.
+/// (Recording your voice + tuned mix comes in a later phase.)
 class KaraokePage extends StatefulWidget {
   const KaraokePage({super.key});
   @override
@@ -25,12 +30,19 @@ class _KaraokePageState extends State<KaraokePage> {
   SgMusicEngine? _engine;
   String? _loadError;
   String? _songName;
-  List<LyricLine> _lyrics = const [];
-  List<GlobalKey> _keys = const [];
   bool _playing = false;
   double _pos = 0, _dur = 0;
-  int _active = -1;
   Timer? _ticker;
+
+  // CD+G mode
+  final CdgRenderer _cdg = CdgRenderer();
+  bool _hasCdg = false;
+  ui.Image? _cdgImage;
+
+  // .lrc mode
+  List<LyricLine> _lyrics = const [];
+  List<GlobalKey> _keys = const [];
+  int _active = -1;
   final ScrollController _scroll = ScrollController();
 
   late final VoidCallback _busStop = _stopForBus;
@@ -52,6 +64,7 @@ class _KaraokePageState extends State<KaraokePage> {
     LocaleController.instance.removeListener(_onEnt);
     AudioBus.instance.release(_busStop);
     _engine?.dispose();
+    _cdgImage?.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -62,10 +75,44 @@ class _KaraokePageState extends State<KaraokePage> {
     if (mounted) setState(() => _playing = false);
   }
 
-  void _setLyrics(List<LyricLine> lines) {
-    _lyrics = lines;
-    _keys = List.generate(lines.length, (_) => GlobalKey());
-    _active = -1;
+  // ---- loading ----
+  Future<void> _pickCdg() async {
+    const group = XTypeGroup(label: 'karaoke', extensions: ['cdg']);
+    final f = await openFile(acceptedTypeGroups: [group]);
+    if (f == null) return;
+    try {
+      _cdg.load(await f.readAsBytes());
+    } catch (_) {
+      _snack(tr('Could not read that karaoke file.'));
+      return;
+    }
+    setState(() { _hasCdg = true; _lyrics = const []; _cdgImage = null; });
+    // Desktop: auto-load the matching .mp3 sitting next to the .cdg.
+    final loaded = await _tryLoadSibling(f.path, 'mp3');
+    if (!loaded) {
+      _snack(tr('Karaoke loaded — now pick the matching song (.mp3).'));
+    } else {
+      _renderCdgFrame();
+    }
+  }
+
+  Future<bool> _tryLoadSibling(String p, String ext) async {
+    try {
+      final dot = p.lastIndexOf('.');
+      if (dot <= 0) return false;
+      final sib = File('${p.substring(0, dot)}.$ext');
+      if (!await sib.exists()) return false;
+      if (ext == 'mp3') {
+        final e = _engine;
+        if (e == null || !e.load(sib.path)) return false;
+        setState(() { _songName = _basename(sib.path); _dur = e.duration; _pos = 0; _playing = false; });
+        return true;
+      } else {
+        final lines = parseLrc(await sib.readAsString());
+        if (lines.isNotEmpty && mounted) setState(() => _setLyrics(lines));
+        return lines.isNotEmpty;
+      }
+    } catch (_) { return false; }
   }
 
   Future<void> _pickSong() async {
@@ -75,25 +122,8 @@ class _KaraokePageState extends State<KaraokePage> {
     final e = _engine;
     if (e == null) return;
     if (!e.load(f.path)) { _snack(tr('Could not load that song.')); return; }
-    setState(() {
-      _songName = f.name;
-      _dur = e.duration;
-      _pos = 0;
-      _playing = false;
-    });
-    await _tryAutoLrc(f.path); // desktop: auto-pick a sibling .lrc
-  }
-
-  Future<void> _tryAutoLrc(String songPath) async {
-    try {
-      final dot = songPath.lastIndexOf('.');
-      if (dot <= 0) return;
-      final file = File('${songPath.substring(0, dot)}.lrc');
-      if (await file.exists()) {
-        final lines = parseLrc(await file.readAsString());
-        if (lines.isNotEmpty && mounted) setState(() => _setLyrics(lines));
-      }
-    } catch (_) {/* no sibling lyrics — user can load manually */}
+    setState(() { _songName = f.name; _dur = e.duration; _pos = 0; _playing = false; });
+    if (!_hasCdg) await _tryLoadSibling(f.path, 'lrc');
   }
 
   Future<void> _pickLrc() async {
@@ -103,12 +133,19 @@ class _KaraokePageState extends State<KaraokePage> {
     try {
       final lines = parseLrc(await File(f.path).readAsString());
       if (lines.isEmpty) { _snack(tr('No timed lyrics found in that file.')); return; }
-      setState(() => _setLyrics(lines));
+      setState(() { _hasCdg = false; _setLyrics(lines); });
     } catch (_) {
       _snack(tr('Could not read that lyrics file.'));
     }
   }
 
+  void _setLyrics(List<LyricLine> lines) {
+    _lyrics = lines;
+    _keys = List.generate(lines.length, (_) => GlobalKey());
+    _active = -1;
+  }
+
+  // ---- playback ----
   void _togglePlay() {
     final e = _engine;
     if (e == null || _songName == null) return;
@@ -127,17 +164,29 @@ class _KaraokePageState extends State<KaraokePage> {
 
   void _startTicker() {
     _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
+    _ticker = Timer.periodic(const Duration(milliseconds: 60), (_) {
       final e = _engine;
       if (e == null) return;
       final pos = e.position;
       final playing = e.isPlaying;
-      final active = activeLineIndex(_lyrics, (pos * 1000).round());
-      if (active != _active) _scrollTo(active);
-      if (mounted) {
-        setState(() { _pos = pos; _dur = e.duration; _active = active; if (!playing) _playing = false; });
+      if (_hasCdg) {
+        _cdg.seekTo((pos * CdgRenderer.packetsPerSecond).floor());
+        _renderCdgFrame();
+      } else {
+        final active = activeLineIndex(_lyrics, (pos * 1000).round());
+        if (active != _active) { _active = active; _scrollTo(active); }
       }
+      if (mounted) setState(() { _pos = pos; _dur = e.duration; if (!playing) _playing = false; });
       if (!playing) _ticker?.cancel();
+    });
+  }
+
+  void _renderCdgFrame() {
+    _cdg.toImage().then((img) {
+      if (!mounted) { img.dispose(); return; }
+      final old = _cdgImage;
+      setState(() => _cdgImage = img);
+      old?.dispose();
     });
   }
 
@@ -151,19 +200,29 @@ class _KaraokePageState extends State<KaraokePage> {
 
   void _seek(double s) {
     _engine?.seek(s);
-    final a = activeLineIndex(_lyrics, (s * 1000).round());
-    setState(() { _pos = s; _active = a; });
-    _scrollTo(a);
+    setState(() => _pos = s);
+    if (_hasCdg) {
+      _cdg.seekTo((s * CdgRenderer.packetsPerSecond).floor());
+      _renderCdgFrame();
+    } else {
+      final a = activeLineIndex(_lyrics, (s * 1000).round());
+      setState(() => _active = a);
+      _scrollTo(a);
+    }
   }
 
   void _snack(String m) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   }
 
+  static String _basename(String p) {
+    final i = p.replaceAll('\\', '/').lastIndexOf('/');
+    return i >= 0 ? p.substring(i + 1) : p;
+  }
+
   static String _fmt(double s) {
     if (s.isNaN || s < 0) s = 0;
-    final m = (s ~/ 60), sec = (s % 60).floor();
-    return '$m:${sec.toString().padLeft(2, '0')}';
+    return '${s ~/ 60}:${(s % 60).floor().toString().padLeft(2, '0')}';
   }
 
   @override
@@ -172,7 +231,7 @@ class _KaraokePageState extends State<KaraokePage> {
       return const LockedModule(
         icon: Icons.lyrics,
         title: 'Pocket Karaoke',
-        blurb: 'Sing along to your own songs with scrolling lyrics. Unlock to play.',
+        blurb: 'Sing along to your own karaoke songs. Unlock to play.',
       );
     }
     if (_loadError != null) {
@@ -181,38 +240,54 @@ class _KaraokePageState extends State<KaraokePage> {
     }
     return Column(
       children: [
-        // Song header + pickers
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_songName ?? tr('Pick a song to sing'),
+            Text(_songName ?? tr('Pick a karaoke song'),
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 4, children: [
-              FilledButton.tonalIcon(onPressed: _pickSong,
-                  icon: const Icon(Icons.library_music_outlined, size: 18), label: Text(tr('Pick a song'))),
+              FilledButton.tonalIcon(onPressed: _pickCdg,
+                  icon: const Icon(Icons.queue_music, size: 18), label: Text(tr('Open karaoke (.cdg)'))),
+              OutlinedButton.icon(onPressed: _pickSong,
+                  icon: const Icon(Icons.library_music_outlined, size: 18), label: Text(tr('Pick song (.mp3)'))),
               OutlinedButton.icon(onPressed: _pickLrc,
                   icon: const Icon(Icons.lyrics_outlined, size: 18), label: Text(tr('Load lyrics (.lrc)'))),
             ]),
           ]),
         ),
         const Divider(height: 12),
-        // Scrolling lyrics
-        Expanded(child: _lyrics.isEmpty ? _emptyLyrics() : _lyricsView()),
-        // Transport
+        Expanded(child: _stage()),
         _transport(),
       ],
     );
   }
 
-  Widget _emptyLyrics() => Center(
+  Widget _stage() {
+    if (_hasCdg) {
+      return Container(
+        color: Colors.black,
+        alignment: Alignment.center,
+        child: _cdgImage == null
+            ? const SizedBox.shrink()
+            : AspectRatio(
+                aspectRatio: CdgRenderer.w / CdgRenderer.h,
+                child: RawImage(image: _cdgImage, fit: BoxFit.contain, filterQuality: FilterQuality.none),
+              ),
+      );
+    }
+    if (_lyrics.isNotEmpty) return _lyricsView();
+    return _empty();
+  }
+
+  Widget _empty() => Center(
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.mic_none, size: 48, color: Colors.white24),
             const SizedBox(height: 12),
-            Text(tr('Load an .lrc lyrics file and the words will scroll in time as the song plays, so you can sing along.'),
+            Text(tr('Open a karaoke file (.cdg with its .mp3) — the lyrics play on screen with the highlight so you can sing along. You can also load .lrc text lyrics with a song.'),
                 textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, height: 1.4)),
           ]),
         ),

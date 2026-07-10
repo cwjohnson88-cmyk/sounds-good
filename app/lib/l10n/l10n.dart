@@ -558,6 +558,12 @@ const Map<String, String> _es = {
   'Pick a song to sing': 'Elige una canción para cantar',
   'Pocket Karaoke': 'Karaoke de bolsillo',
   'Sing': 'Cantar',
+  'Could not read that karaoke file.': 'No se pudo leer ese archivo de karaoke.',
+  'Karaoke loaded — now pick the matching song (.mp3).': 'Karaoke cargado — ahora elige la canción correspondiente (.mp3).',
+  'Open a karaoke file (.cdg with its .mp3) — the lyrics play on screen with the highlight so you can sing along. You can also load .lrc text lyrics with a song.': 'Abre un archivo de karaoke (.cdg con su .mp3) — la letra se reproduce en pantalla con el resaltado para que cantes al ritmo. También puedes cargar la letra en texto .lrc con una canción.',
+  'Open karaoke (.cdg)': 'Abrir karaoke (.cdg)',
+  'Pick a karaoke song': 'Elige una canción de karaoke',
+  'Pick song (.mp3)': 'Elige la canción (.mp3)',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1070,6 +1076,12 @@ const Map<String, String> _ru = {
   'Pick a song to sing': 'Выберите песню для пения',
   'Pocket Karaoke': 'Карманное караоке',
   'Sing': 'Петь',
+  'Could not read that karaoke file.': 'Не удалось прочитать этот файл караоке.',
+  'Karaoke loaded — now pick the matching song (.mp3).': 'Караоке загружено — теперь выберите подходящую песню (.mp3).',
+  'Open a karaoke file (.cdg with its .mp3) — the lyrics play on screen with the highlight so you can sing along. You can also load .lrc text lyrics with a song.': 'Откройте файл караоке (.cdg вместе с его .mp3) — слова отображаются на экране с подсветкой, чтобы вы могли подпевать. Вы также можете загрузить текстовые слова .lrc вместе с песней.',
+  'Open karaoke (.cdg)': 'Открыть караоке (.cdg)',
+  'Pick a karaoke song': 'Выберите песню для караоке',
+  'Pick song (.mp3)': 'Выберите песню (.mp3)',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1582,4 +1594,10 @@ const Map<String, String> _th = {
   'Pick a song to sing': 'เลือกเพลงเพื่อร้อง',
   'Pocket Karaoke': 'คาราโอเกะพกพา',
   'Sing': 'ร้องเพลง',
+  'Could not read that karaoke file.': 'ไม่สามารถอ่านไฟล์คาราโอเกะนั้นได้',
+  'Karaoke loaded — now pick the matching song (.mp3).': 'โหลดคาราโอเกะแล้ว — ตอนนี้เลือกเพลงที่ตรงกัน (.mp3)',
+  'Open a karaoke file (.cdg with its .mp3) — the lyrics play on screen with the highlight so you can sing along. You can also load .lrc text lyrics with a song.': 'เปิดไฟล์คาราโอเกะ (.cdg พร้อมไฟล์ .mp3) — เนื้อเพลงจะแสดงบนหน้าจอพร้อมไฮไลต์ เพื่อให้คุณร้องตามได้ คุณยังสามารถโหลดเนื้อเพลงแบบข้อความ .lrc พร้อมกับเพลงได้',
+  'Open karaoke (.cdg)': 'เปิดคาราโอเกะ (.cdg)',
+  'Pick a karaoke song': 'เลือกเพลงคาราโอเกะ',
+  'Pick song (.mp3)': 'เลือกเพลง (.mp3)',
 };
