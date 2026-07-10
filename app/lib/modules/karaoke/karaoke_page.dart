@@ -17,6 +17,16 @@ import 'karaoke_library.dart';
 const Color _accent = kBrandPurple;
 const _eqLabels = ['60', '200', '600', '2k', '6k', '12k'];
 
+/// "Headspace" room selector — each room maps to the FilePlayer Space amount
+/// (0 = dry/off, up to 1.0 = big cathedral). Reverb + a little stereo width.
+const List<(String, double)> _rooms = [
+  ('Dry', 0.0),
+  ('Studio', 0.22),
+  ('Room', 0.45),
+  ('Hall', 0.7),
+  ('Cathedral', 1.0),
+];
+
 /// Pocket Karaoke: a jukebox of your karaoke songs (CD+G .cdg + .mp3, or .lrc
 /// text lyrics). Import a folder / files / .zip and they're paired, stored, and
 /// tap-to-play. Tune to 432 Hz + shape the 6-band EQ, saved per song.
@@ -41,6 +51,7 @@ class _KaraokePageState extends State<KaraokePage> {
   // effects (applied live; saved per song)
   int _tuning = 440;
   final List<double> _eq = List.filled(6, 0);
+  double _space = 0; // headspace / room amount 0..1
 
   // CD+G
   final CdgRenderer _cdg = CdgRenderer();
@@ -139,11 +150,14 @@ class _KaraokePageState extends State<KaraokePage> {
     } else if (s.lrcPath != null) {
       try { final lines = parseLrc(await File(s.lrcPath!).readAsString()); if (lines.isNotEmpty) _setLyrics(lines); } catch (_) {}
     }
-    // apply this song's saved tuning + EQ
+    // apply this song's saved tuning + EQ + room
     _tuning = s.tuning ?? 440;
     for (var i = 0; i < 6; i++) { _eq[i] = (s.eq != null && i < s.eq!.length) ? s.eq![i] : 0; }
+    _space = s.space ?? 0;
     e.tuning = _tuning.toDouble();
     for (var i = 0; i < 6; i++) { e.setEqBand(i, _eq[i]); }
+    e.spatial = _space > 0;
+    e.spatialMovement = _space;
     setState(() { _current = s; _dur = e.duration; _pos = 0; _playing = false; });
     if (_hasCdg) { _cdg.seekTo(0); _renderCdgFrame(); }
   }
@@ -222,9 +236,14 @@ class _KaraokePageState extends State<KaraokePage> {
   // ---- effects ----
   void _setTuning(int hz) { setState(() => _tuning = hz); _engine?.tuning = hz.toDouble(); }
   void _applyEq(List<double> g) { for (var i = 0; i < 6; i++) { _eq[i] = g[i]; _engine?.setEqBand(i, g[i]); } setState(() {}); }
+  void _setRoom(double amt) {
+    setState(() => _space = amt);
+    _engine?.spatial = amt > 0;
+    _engine?.spatialMovement = amt;
+  }
   Future<void> _saveForSong() async {
     final s = _current; if (s == null) return;
-    s.tuning = _tuning; s.eq = List<double>.of(_eq);
+    s.tuning = _tuning; s.eq = List<double>.of(_eq); s.space = _space;
     await _store.save(_library);
     _snack(tr('Saved tuning & EQ for this song.'));
   }
@@ -370,6 +389,17 @@ class _KaraokePageState extends State<KaraokePage> {
                 Text(_eqLabels[i], style: const TextStyle(fontSize: 10, color: Colors.white54)),
               ])),
           ]),
+          const SizedBox(height: 6),
+          Align(alignment: Alignment.centerLeft, child: Text(tr('Headspace · room'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
+          const SizedBox(height: 2),
+          Align(alignment: Alignment.centerLeft, child: Text(tr('Adds a sense of room to make it sound fuller.'), style: const TextStyle(fontSize: 10, color: Colors.white38))),
+          const SizedBox(height: 4),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final r in _rooms)
+              ChoiceChip(label: Text(tr(r.$1)), selected: (_space - r.$2).abs() < 0.01,
+                  onSelected: (_) => _setRoom(r.$2)),
+          ]),
+          const SizedBox(height: 8),
           SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
               onPressed: _saveForSong, icon: const Icon(Icons.save_outlined, size: 18),
               label: Text(tr('Save tuning & EQ for this song')))),

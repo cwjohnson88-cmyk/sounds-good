@@ -577,6 +577,13 @@ const Map<String, String> _es = {
   'Tune & EQ': 'Afinación y EQ',
   'Your karaoke songs': 'Tus canciones de karaoke',
   'songs added': 'canciones agregadas',
+  'Dry': 'Seco',
+  'Studio': 'Estudio',
+  'Room': 'Sala',
+  'Hall': 'Salón',
+  'Cathedral': 'Catedral',
+  'Headspace · room': 'Espacio · sala',
+  'Adds a sense of room to make it sound fuller.': 'Añade una sensación de sala para un sonido más pleno.',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1108,6 +1115,13 @@ const Map<String, String> _ru = {
   'Tune & EQ': 'Строй и EQ',
   'Your karaoke songs': 'Ваши караоке-песни',
   'songs added': 'песен добавлено',
+  'Dry': 'Сухой',
+  'Studio': 'Студия',
+  'Room': 'Комната',
+  'Hall': 'Зал',
+  'Cathedral': 'Собор',
+  'Headspace · room': 'Простор · комната',
+  'Adds a sense of room to make it sound fuller.': 'Добавляет ощущение помещения для более полного звучания.',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1639,4 +1653,11 @@ const Map<String, String> _th = {
   'Tune & EQ': 'จูนและ EQ',
   'Your karaoke songs': 'เพลงคาราโอเกะของคุณ',
   'songs added': 'เพลงที่เพิ่มแล้ว',
+  'Dry': 'แห้ง',
+  'Studio': 'สตูดิโอ',
+  'Room': 'ห้อง',
+  'Hall': 'ฮอลล์',
+  'Cathedral': 'มหาวิหาร',
+  'Headspace · room': 'พื้นที่ · ห้อง',
+  'Adds a sense of room to make it sound fuller.': 'เพิ่มความรู้สึกของห้องเพื่อให้เสียงเต็มอิ่มขึ้น',
 };

@@ -18,6 +18,7 @@ class KaraokeSong {
     this.lrcPath,
     this.tuning,
     this.eq,
+    this.space,
   });
 
   final String id;
@@ -27,12 +28,13 @@ class KaraokeSong {
   String? lrcPath;
   int? tuning; // 432 / 440 saved for this song
   List<double>? eq; // 6-band saved for this song
+  double? space; // room / headspace amount 0..1 (0 = off) saved for this song
 
   bool get hasCdg => cdgPath != null;
 
   Map<String, dynamic> toJson() => {
         'id': id, 'title': title, 'audio': audioPath,
-        'cdg': cdgPath, 'lrc': lrcPath, 'tuning': tuning, 'eq': eq,
+        'cdg': cdgPath, 'lrc': lrcPath, 'tuning': tuning, 'eq': eq, 'space': space,
       };
 
   factory KaraokeSong.fromJson(Map<String, dynamic> j) => KaraokeSong(
@@ -43,6 +45,7 @@ class KaraokeSong {
         lrcPath: j['lrc'] as String?,
         tuning: j['tuning'] as int?,
         eq: (j['eq'] as List?)?.map((e) => (e as num).toDouble()).toList(),
+        space: (j['space'] as num?)?.toDouble(),
       );
 }
 
