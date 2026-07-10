@@ -128,9 +128,26 @@ Tagline: "Enhanced frequency tuning experience."
   natural-end detection: _activeList/_listIndex + _advanceList), per-list "Save sound to
   this set list" (from the player) + "Clear sound". Player header shows list name + N/M.
   Both platforms built + deployed (Windows both paths launch-verified; creator APK pushed
-  to both phones). l10n maps 535 each (0 missing). NEXT: P2 record-along (record voice over
-  the backing track → tuned/leveled mix → MP3 export) — the core sing-and-perfect feature;
-  needs on-device mic verification (can't test mic via adb).
+  to both phones). l10n maps 535 each (0 missing).
+- 🎤 POCKET KARAOKE — RECORD-ALONG "sing & perfect" (2026-07-10): the core feature. Sing over
+  the backing, record your voice, balance/sync, save as MP3. ARCHITECTURE (verified engine
+  behavior first — no guessing): SgSceneEngine drives the backing during record + preview +
+  export (ONE signal path → preview == export; scene.positionSec keeps CD+G/lyrics synced).
+  SgVoiceEngine captures the mic (copyTake() is auto-normalized), written to a WAV via
+  saveVoiceWav and added as a SECOND scene layer. ⚠️ KEY FINDING: VoiceEngine.loadFile REPLACES
+  take_ (VoiceEngine.cpp `take_ = std::move(buf)`) so it CANNOT hold vocal+backing together —
+  SceneEngine (multi-file addFile layers + exportMp3Async + positionSec) is the mixer, not
+  VoiceEngine. State machine _KRec off/recording/recorded; Record btn on transport; live REC
+  timer + Stop; performance panel = Play back / Voice level (setLayerLevel live) / Sync (±300ms,
+  _applySync trims or pads the vocal head then _rebuildMix) / Save to phone (runExportFlow →
+  scene.exportMp3Async) / Re-record / Discard. Backing plays RAW at standard pitch so
+  heard==recorded==exported (432-baked karaoke recording = follow-up). Bus-loss mid-take
+  finalizes the capture. Both platforms built + deployed (Windows launch-verified; APK on both
+  phones). l10n 548 each (0 missing). ⚠️ MIC CAN'T BE VERIFIED VIA ADB — user must test on the
+  A42: record a song, then nudge Sync until the voice lines up. Sg{Voice,Scene}Engine created in
+  karaoke initState, disposed in dispose; separate from the practice "Sing" path (SgMusicEngine,
+  which keeps tuning/EQ/room). NEXT (optional): 432-baked recording (needs offline-render of the
+  tuned backing), persist performances as a list, live wired monitor (P3), video (P4).
 - ⭐ APP RENAMED "Sounds Good" -> "Sounds Great" (2026-06-20): to avoid Play Store
   confusion with an existing "Sounds Good" earbuds app. ALL visible names changed
   (app ×2, website, store copy + 4-lang listings, images, splash/wordmark via live
