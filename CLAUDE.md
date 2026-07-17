@@ -148,6 +148,31 @@ Tagline: "Enhanced frequency tuning experience."
   karaoke initState, disposed in dispose; separate from the practice "Sing" path (SgMusicEngine,
   which keeps tuning/EQ/room). NEXT (optional): 432-baked recording (needs offline-render of the
   tuned backing), persist performances as a list, live wired monitor (P3), video (P4).
+- 🌐 SYSTEM 432 INITIATIVE (2026-07-10): retune ALL device audio (Spotify/YouTube/etc)
+  to 432 Hz, per-platform. RESEARCH VERDICTS (two web-research agents, sources in chat):
+  • WINDOWS ✅ BUILT+VERIFIED: native/system432/sg432_vst.dll — clean-room minimal VST2
+    ABI wrapping vendored Signalsmith Stretch @432/440, hosted by Equalizer APO (driver
+    level → all apps). Offline test host PROVES 440→431.92/432.12 Hz @48k/44.1k, ~87ms.
+    ⚠️ EMPIRICAL: block=0.09s is MORE accurate AND lower-latency than presetDefault
+    (0.12s → +0.15..0.55 Hz); 0.06s is off-pitch (+1.3..2 Hz). Don't shrink the block.
+    ⚠️ This machine can't exec a freshly-linked exe inside the same cmd session (AV/
+    sandbox) — build script runs the test as a separate process. NOT yet live-tested in
+    EAPO on the user's PC (needs EAPO install + reboot; README.md has steps). NEXT:
+    in-app "System 432" page (detect EAPO via its registry ConfigPath, toggle = edit
+    config.txt line, warn about app's own 432 double-shift).
+  • ANDROID ⚠️ EXPERIMENTAL AT BEST: Spotify = DEAD (sets allowAudioPlaybackCapture=
+    false, OS-enforced; only rooted or ReVanced-patched-APK workarounds — not shippable).
+    YouTube app = capturable and works via RootlessJamesDSP-style AudioPlaybackCapture +
+    DUMP-permission mute trick (Shizuku/adb setup, consent dialog EVERY session on
+    Android 14+, breaks on lock in 15, lip-sync drift) — enthusiast feature, never a
+    listing promise. Root path (JamesDSP Magisk) covers everything incl. Spotify.
+  • iPHONE ❌ ARCHITECTURALLY IMPOSSIBLE (sandbox; no API; why no system EQ app exists
+    on iOS). In-app 432 playback only.
+  • macOS ✅ FEASIBLE for the Mac port: CoreAudio process taps (macOS 14.4+,
+    AudioHardwareCreateProcessTap + CATapMuted + aggregate device) = sanctioned
+    driverless system-wide DSP; one TCC prompt. Direct distribution (notarized) is the
+    safe route; Mac App Store possible-but-unproven. ~3-5 wks engine work. Don't fork
+    BlackHole (GPLv3) — use Apple's null-driver sample if a legacy fallback is needed.
 - ⭐ APP RENAMED "Sounds Good" -> "Sounds Great" (2026-06-20): to avoid Play Store
   confusion with an existing "Sounds Good" earbuds app. ALL visible names changed
   (app ×2, website, store copy + 4-lang listings, images, splash/wordmark via live
