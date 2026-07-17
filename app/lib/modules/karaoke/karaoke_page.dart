@@ -776,54 +776,66 @@ class _KaraokePageState extends State<KaraokePage> {
   }
 
   Widget _tuneEqPanel() {
+    // The expanded content is taller than most phone screens, and the player
+    // column doesn't scroll — so the panel gets a bounded height with its OWN
+    // scroll. Everything stays reachable and the transport stays on screen.
+    final maxH = MediaQuery.sizeOf(context).height * 0.42;
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
         tilePadding: const EdgeInsets.symmetric(horizontal: 16),
         leading: const Icon(Icons.tune, size: 20, color: _accent),
         title: Text(tr('Tune & EQ'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        childrenPadding: EdgeInsets.zero,
         children: [
-          Align(alignment: Alignment.centerLeft, child: Text(tr('Hertz tuning'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
-          Wrap(spacing: 8, children: [
-            for (final t in const [[432, 'Corrected'], [440, 'Standard']])
-              ChoiceChip(label: Text('${t[0]} · ${tr(t[1] as String)}'), selected: _tuning == t[0],
-                  onSelected: (_) => _setTuning(t[0] as int)),
-          ]),
-          const SizedBox(height: 6),
-          Align(alignment: Alignment.centerLeft, child: Text(tr('EQ presets'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
-          Wrap(spacing: 8, runSpacing: 4, children: [
-            for (final p in kBuiltInEqPresets)
-              ChoiceChip(label: Text(p.name), selected: _eqMatches(p.gains), onSelected: (_) => _applyEq(p.gains)),
-          ]),
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (var i = 0; i < 6; i++)
-              Expanded(child: Column(children: [
-                SizedBox(height: 90, child: RotatedBox(quarterTurns: 3, child: Slider(value: _eq[i], min: -12, max: 12,
-                    onChanged: (v) { setState(() => _eq[i] = v); _engine?.setEqBand(i, v); }))),
-                Text(_eqLabels[i], style: const TextStyle(fontSize: 10, color: Colors.white54)),
-              ])),
-          ]),
-          const SizedBox(height: 6),
-          Align(alignment: Alignment.centerLeft, child: Text(tr('Headspace · room'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
-          const SizedBox(height: 2),
-          Align(alignment: Alignment.centerLeft, child: Text(tr('Adds a sense of room to make it sound fuller.'), style: const TextStyle(fontSize: 10, color: Colors.white38))),
-          const SizedBox(height: 4),
-          Wrap(spacing: 8, runSpacing: 4, children: [
-            for (final r in _rooms)
-              ChoiceChip(label: Text(tr(r.$1)), selected: (_space - r.$2).abs() < 0.01,
-                  onSelected: (_) => _setRoom(r.$2)),
-          ]),
-          const SizedBox(height: 8),
-          SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
-              onPressed: _saveForSong, icon: const Icon(Icons.save_outlined, size: 18),
-              label: Text(tr('Save tuning & EQ for this song')))),
-          if (_activeList != null) ...[
-            const SizedBox(height: 6),
-            SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                onPressed: () => _saveSoundToList(_activeList!), icon: const Icon(Icons.queue_music, size: 18),
-                label: Text(tr('Save sound to this set list')))),
-          ],
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxH),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Column(children: [
+                Align(alignment: Alignment.centerLeft, child: Text(tr('Hertz tuning'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
+                Wrap(spacing: 8, children: [
+                  for (final t in const [[432, 'Corrected'], [440, 'Standard']])
+                    ChoiceChip(label: Text('${t[0]} · ${tr(t[1] as String)}'), selected: _tuning == t[0],
+                        onSelected: (_) => _setTuning(t[0] as int)),
+                ]),
+                const SizedBox(height: 6),
+                Align(alignment: Alignment.centerLeft, child: Text(tr('EQ presets'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final p in kBuiltInEqPresets)
+                    ChoiceChip(label: Text(p.name), selected: _eqMatches(p.gains), onSelected: (_) => _applyEq(p.gains)),
+                ]),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  for (var i = 0; i < 6; i++)
+                    Expanded(child: Column(children: [
+                      SizedBox(height: 90, child: RotatedBox(quarterTurns: 3, child: Slider(value: _eq[i], min: -12, max: 12,
+                          onChanged: (v) { setState(() => _eq[i] = v); _engine?.setEqBand(i, v); }))),
+                      Text(_eqLabels[i], style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                    ])),
+                ]),
+                const SizedBox(height: 6),
+                Align(alignment: Alignment.centerLeft, child: Text(tr('Headspace · room'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
+                const SizedBox(height: 2),
+                Align(alignment: Alignment.centerLeft, child: Text(tr('Adds a sense of room to make it sound fuller.'), style: const TextStyle(fontSize: 10, color: Colors.white38))),
+                const SizedBox(height: 4),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  for (final r in _rooms)
+                    ChoiceChip(label: Text(tr(r.$1)), selected: (_space - r.$2).abs() < 0.01,
+                        onSelected: (_) => _setRoom(r.$2)),
+                ]),
+                const SizedBox(height: 8),
+                SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
+                    onPressed: _saveForSong, icon: const Icon(Icons.save_outlined, size: 18),
+                    label: Text(tr('Save tuning & EQ for this song')))),
+                if (_activeList != null) ...[
+                  const SizedBox(height: 6),
+                  SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                      onPressed: () => _saveSoundToList(_activeList!), icon: const Icon(Icons.queue_music, size: 18),
+                      label: Text(tr('Save sound to this set list')))),
+                ],
+              ]),
+            ),
+          ),
         ],
       ),
     );
