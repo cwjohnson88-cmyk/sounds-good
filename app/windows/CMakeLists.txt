@@ -67,6 +67,15 @@ list(APPEND PLUGIN_BUNDLED_LIBRARIES "$<TARGET_FILE:sg_audio_core_ffi>")
 # Steam Audio runtime (real HRTF) — bundle phonon.dll next to the exe.
 list(APPEND PLUGIN_BUNDLED_LIBRARIES
      "${CMAKE_CURRENT_SOURCE_DIR}/../../native/audio_core/third_party/steamaudio/lib/windows-x64/phonon.dll")
+# System 432 plugin (system-wide retune via Equalizer APO) — bundled next to
+# the exe; the System 432 page copies it into Equalizer APO's config folder.
+# Build first with: native/system432/build_and_test.ps1
+set(SG432_DLL "${CMAKE_CURRENT_SOURCE_DIR}/../../native/system432/build/sg432_vst.dll")
+if(EXISTS "${SG432_DLL}")
+  list(APPEND PLUGIN_BUNDLED_LIBRARIES "${SG432_DLL}")
+else()
+  message(WARNING "sg432_vst.dll not built — System 432 page will report it missing. Run native/system432/build_and_test.ps1.")
+endif()
 
 
 # === Installation ===

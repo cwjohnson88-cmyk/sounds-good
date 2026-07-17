@@ -14,6 +14,7 @@ import 'modules/chakra/chakra_page.dart';
 import 'modules/drift/drift_page.dart';
 import 'modules/composer/composer_page.dart';
 import 'modules/karaoke/karaoke_page.dart';
+import 'modules/system432/system432_page.dart';
 
 /// App shell with a navigation drawer. Pages live in an IndexedStack so each
 /// module's audio engine and state persist as you switch. The drawer scales to
@@ -103,7 +104,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   // Order here must match the destination order in the drawer.
-  static const _titles = [
+  // System 432 is desktop-only and appended LAST so the persisted page index
+  // means the same thing on every platform.
+  static final _titles = [
     'Frequency Tuner',
     'My Music',
     'Solfeggio Tones',
@@ -112,16 +115,18 @@ class _HomePageState extends State<HomePage> {
     'Meditation Composer',
     'Pocket Karaoke',
     'How to use',
+    if (Entitlements.isDesktop) 'System 432',
   ];
-  final _pages = const [
-    PlaygroundPage(),
-    MusicPage(),
-    SolfeggioPage(),
-    ChakraPage(),
-    DriftPage(),
-    ComposerPage(),
-    KaraokePage(),
-    GuidePage(),
+  final _pages = [
+    const PlaygroundPage(),
+    const MusicPage(),
+    const SolfeggioPage(),
+    const ChakraPage(),
+    const DriftPage(),
+    const ComposerPage(),
+    const KaraokePage(),
+    const GuidePage(),
+    if (Entitlements.isDesktop) const System432Page(),
   ];
 
   @override
@@ -184,6 +189,10 @@ class _HomePageState extends State<HomePage> {
           NavigationDrawerDestination(icon: const Icon(Icons.lyrics_outlined), label: Text(tr('Pocket Karaoke'))),
           _Section('Help'),
           NavigationDrawerDestination(icon: const Icon(Icons.help_outline), label: Text(tr('How to use'))),
+          if (Entitlements.isDesktop) ...[
+            _Section('This computer'),
+            NavigationDrawerDestination(icon: const Icon(Icons.public), label: Text(tr('System 432'))),
+          ],
           // About & safety — moved here from the top-right corner. Not a page, so
           // it's a plain tile that opens the disclaimer dialog.
           Padding(
