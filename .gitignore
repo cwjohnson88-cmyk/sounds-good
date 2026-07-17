@@ -70,3 +70,4 @@ desktop.ini
 **/__pycache__/
 *.pyc
 l10n_missing.json
+tools/l10n_*_done.json
