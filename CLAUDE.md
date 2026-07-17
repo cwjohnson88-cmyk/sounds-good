@@ -157,9 +157,18 @@ Tagline: "Enhanced frequency tuning experience."
     (0.12s → +0.15..0.55 Hz); 0.06s is off-pitch (+1.3..2 Hz). Don't shrink the block.
     ⚠️ This machine can't exec a freshly-linked exe inside the same cmd session (AV/
     sandbox) — build script runs the test as a separate process. NOT yet live-tested in
-    EAPO on the user's PC (needs EAPO install + reboot; README.md has steps). NEXT:
-    in-app "System 432" page (detect EAPO via its registry ConfigPath, toggle = edit
-    config.txt line, warn about app's own 432 double-shift).
+    EAPO on the user's PC (needs EAPO install + reboot; README.md has steps).
+    ✅ IN-APP PAGE DONE (2026-07-10): lib/modules/system432/ — desktop-only nav entry
+    ("This computer" section, appended LAST so page indices stay platform-stable).
+    Service finds EAPO via HKLM\SOFTWARE\EqualizerAPO ConfigPath (reg query; Program
+    Files fallback), copies the bundled dll into <config>\sg432\, toggles the
+    `VSTPlugin: Library` line in config.txt (EAPO hot-reloads → instant). Page = guided
+    install card (download link, tick devices, reboot, "Check again") + master switch +
+    double-shift warning. windows/CMakeLists.txt bundles native/system432/build/
+    sg432_vst.dll next to the exe (⚠️ run native/system432/build_and_test.ps1 BEFORE
+    flutter build windows or the bundle warns + page reports the engine missing).
+    l10n 568/lang. REMAINING: user must install EAPO once (+reboot) then flip the switch
+    — end-to-end EAPO hosting our VST still needs that live test.
   • ANDROID ⚠️ EXPERIMENTAL AT BEST: Spotify = DEAD (sets allowAudioPlaybackCapture=
     false, OS-enforced; only rooted or ReVanced-patched-APK workarounds — not shippable).
     YouTube app = capturable and works via RootlessJamesDSP-style AudioPlaybackCapture +
