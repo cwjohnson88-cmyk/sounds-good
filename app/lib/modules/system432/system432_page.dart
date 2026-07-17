@@ -1,11 +1,24 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../brand.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/brand_footer.dart';
+import '../tune/eq_preset.dart' show kBuiltInEqPresets;
 import 'system432_service.dart';
 
 const Color _accent = kBrandPurple;
+const _eqLabels = ['60', '200', '600', '2k', '6k', '12k'];
+
+/// Same named rooms as Pocket Karaoke — mapped to the plugin's space amount.
+const List<(String, double)> _rooms = [
+  ('Dry', 0.0),
+  ('Studio', 0.22),
+  ('Room', 0.45),
+  ('Hall', 0.7),
+  ('Cathedral', 1.0),
+];
 
 /// System 432 (Windows desktop): retune EVERYTHING the computer plays —
 /// Spotify, YouTube, browsers, games — to 432 Hz, at the audio-driver level,
@@ -23,19 +36,49 @@ class _System432PageState extends State<System432Page> {
   bool _on = false;
   bool _busy = false;
 
+  // Sound shaping (persisted; written to the plugin's live-settings file).
+  static const _kEq = 'sys432_eq_v1';
+  static const _kSpace = 'sys432_space_v1';
+  final List<double> _eq = List.filled(6, 0);
+  double _space = 0;
+  Timer? _writeDebounce;
+
   @override
   void initState() {
     super.initState();
     LocaleController.instance.addListener(_onLocale);
-    _refresh();
+    _loadShaping().then((_) => _refresh());
   }
 
   void _onLocale() { if (mounted) setState(() {}); }
 
   @override
   void dispose() {
+    _writeDebounce?.cancel();
     LocaleController.instance.removeListener(_onLocale);
     super.dispose();
+  }
+
+  Future<void> _loadShaping() async {
+    final p = await SharedPreferences.getInstance();
+    final eq = p.getStringList(_kEq);
+    if (eq != null) {
+      for (var i = 0; i < 6 && i < eq.length; i++) { _eq[i] = double.tryParse(eq[i]) ?? 0; }
+    }
+    _space = p.getDouble(_kSpace) ?? 0;
+    if (mounted) setState(() {});
+  }
+
+  /// Debounced: persists the shaping and pushes it to the plugin's live file.
+  void _shapingChanged() {
+    setState(() {});
+    _writeDebounce?.cancel();
+    _writeDebounce = Timer(const Duration(milliseconds: 200), () async {
+      final p = await SharedPreferences.getInstance();
+      await p.setStringList(_kEq, [for (final v in _eq) v.toStringAsFixed(2)]);
+      await p.setDouble(_kSpace, _space);
+      if (_installed) await _svc.writeSettings(_eq, _space);
+    });
   }
 
   Future<void> _refresh() async {
@@ -43,6 +86,7 @@ class _System432PageState extends State<System432Page> {
     _svc.refresh();
     final inst = await _svc.installed;
     final on = inst && await _svc.enabled;
+    if (inst) await _svc.writeSettings(_eq, _space); // keep plugin in sync with UI
     if (mounted) setState(() { _installed = inst; _on = on; _checking = false; });
   }
 
@@ -53,6 +97,7 @@ class _System432PageState extends State<System432Page> {
     final err = v ? await _svc.enable() : await _svc.disable();
     if (!mounted) return;
     setState(() { _busy = false; if (err == null) _on = v; });
+    if (err == null && v) await _svc.writeSettings(_eq, _space); // seed live settings
     switch (err) {
       case null:
         _snack(v ? tr('System 432 is ON — everything your computer plays is now retuned.')
@@ -121,6 +166,50 @@ class _System432PageState extends State<System432Page> {
         activeThumbColor: _accent,
         onChanged: (!_installed || _busy) ? null : _toggle,
       )),
+      const SizedBox(height: 8),
+
+      // Sound shaping — full EQ + room, applied to the whole computer, live.
+      Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.equalizer, size: 20, color: _accent),
+          const SizedBox(width: 8),
+          Text(tr('Sound shaping'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        ]),
+        const SizedBox(height: 2),
+        Text(tr('Shapes everything the computer plays. Changes apply live.'),
+            style: const TextStyle(fontSize: 12, color: Colors.white54)),
+        const SizedBox(height: 10),
+        Text(tr('EQ presets'), style: const TextStyle(fontSize: 11, color: Colors.white54)),
+        const SizedBox(height: 4),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final p in kBuiltInEqPresets)
+            ChoiceChip(label: Text(p.name), selected: _eqMatches(p.gains),
+                onSelected: !_installed ? null : (_) {
+                  for (var i = 0; i < 6; i++) { _eq[i] = p.gains[i]; }
+                  _shapingChanged();
+                }),
+        ]),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (var i = 0; i < 6; i++)
+            Expanded(child: Column(children: [
+              SizedBox(height: 90, child: RotatedBox(quarterTurns: 3, child: Slider(
+                  value: _eq[i], min: -12, max: 12,
+                  onChanged: !_installed ? null : (v) { _eq[i] = v; _shapingChanged(); }))),
+              Text(_eqLabels[i], style: const TextStyle(fontSize: 10, color: Colors.white54)),
+            ])),
+        ]),
+        const SizedBox(height: 6),
+        Text(tr('Headspace · room'), style: const TextStyle(fontSize: 11, color: Colors.white54)),
+        const SizedBox(height: 2),
+        Text(tr('Adds a sense of room to make it sound fuller.'),
+            style: const TextStyle(fontSize: 10, color: Colors.white38)),
+        const SizedBox(height: 4),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final r in _rooms)
+            ChoiceChip(label: Text(tr(r.$1)), selected: (_space - r.$2).abs() < 0.01,
+                onSelected: !_installed ? null : (_) { _space = r.$2; _shapingChanged(); }),
+        ]),
+      ]))),
       const SizedBox(height: 14),
 
       // Notes
@@ -139,5 +228,10 @@ class _System432PageState extends State<System432Page> {
       const Divider(),
       const BrandFooter(),
     ]);
+  }
+
+  bool _eqMatches(List<double> g) {
+    for (var i = 0; i < 6; i++) { if (_eq[i].round() != g[i].round()) return false; }
+    return true;
   }
 }

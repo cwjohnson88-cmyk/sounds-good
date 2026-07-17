@@ -119,6 +119,42 @@ static bool runAtRate(PluginMain entry, double sr, double* outLatencyMs) {
     return ok;
 }
 
+// Write the plugin's settings file (it lives next to the dll = our cwd).
+static void writeSettings(const float* eq, float space) {
+    FILE* f = nullptr;
+    if (fopen_s(&f, "sg432_settings.txt", "w") != 0 || !f) { printf("FAIL: cannot write settings\n"); exit(1); }
+    for (int i = 0; i < 6; ++i) fprintf(f, "eq%d=%.2f\n", i, eq[i]);
+    fprintf(f, "space=%.3f\n", space);
+    fclose(f);
+}
+
+// RMS of channel 0 over [t0,t1), given a plugin instance fed with `freq` sine.
+static double steadyRms(AEffect* fx, double sr, double freq, double secs,
+                        std::vector<float>* keepOut = nullptr) {
+    const int total = static_cast<int>(sr * secs);
+    std::vector<float> inL(total), inR(total), outL(total, 0), outR(total, 0);
+    for (int i = 0; i < total; ++i)
+        inL[i] = inR[i] = 0.5f * static_cast<float>(sin(2.0 * 3.14159265358979 * freq * i / sr));
+    const int chunk = 512;
+    for (int off = 0; off < total; off += chunk) {
+        int n = (total - off < chunk) ? (total - off) : chunk;
+        float* ins[2] = { inL.data() + off, inR.data() + off };
+        float* outs[2] = { outL.data() + off, outR.data() + off };
+        fx->processReplacing(fx, ins, outs, n);
+    }
+    double rms = 0; int cnt = 0;
+    for (int i = static_cast<int>(2 * sr); i < static_cast<int>(secs * sr) - 1; ++i) { rms += outL[i] * outL[i]; ++cnt; }
+    if (keepOut) *keepOut = outL;
+    return sqrt(rms / cnt);
+}
+
+static AEffect* makeFx(PluginMain entry, double sr) {
+    AEffect* fx = entry(hostCallback);
+    fx->dispatcher(fx, 10, 0, 0, nullptr, static_cast<float>(sr));
+    fx->dispatcher(fx, 12, 0, 1, nullptr, 0);
+    return fx;
+}
+
 int main() {
     HMODULE lib = LoadLibraryA("sg432_vst.dll");
     if (!lib) { printf("FAIL: cannot load sg432_vst.dll\n"); return 1; }
@@ -126,9 +162,77 @@ int main() {
     if (!entry) { printf("FAIL: VSTPluginMain not exported\n"); return 1; }
 
     bool ok = true; double lat48 = 0, lat44 = 0;
+    const float flat[6] = {0, 0, 0, 0, 0, 0};
     printf("SG 432 System Tuner verification\n");
+
+    // --- Pitch + latency (flat settings) ---
+    writeSettings(flat, 0.0f);
     ok &= runAtRate(entry, 48000.0, &lat48);
     ok &= runAtRate(entry, 44100.0, &lat44);
+
+    // --- EQ: +12 dB on the 2k band should boost a 2 kHz tone ~3.98x ---
+    const double sr = 48000.0;
+    AEffect* fxFlat = makeFx(entry, sr);
+    double rmsFlat = steadyRms(fxFlat, sr, 2000.0, 5.0);
+    fxFlat->dispatcher(fxFlat, 1, 0, 0, nullptr, 0);
+
+    float boosted[6] = {0, 0, 0, 12.0f, 0, 0}; // band 3 = 2k
+    writeSettings(boosted, 0.0f);
+    AEffect* fxEq = makeFx(entry, sr);          // reads settings at construction
+    double rmsEq = steadyRms(fxEq, sr, 2000.0, 5.0);
+    double ratio = rmsEq / rmsFlat;
+    printf("  [EQ] 2 kHz rms flat %.4f -> +12dB@2k %.4f (ratio %.2fx, theory 3.98x)\n", rmsFlat, rmsEq, ratio);
+    if (ratio < 2.8 || ratio > 5.2) { printf("FAIL: EQ band gain not applied\n"); ok = false; }
+
+    // --- Space: with room ON, sound must ring on after the input stops ---
+    // Also exercises the LIVE hot-reload path: same instance, settings file
+    // rewritten while it runs.
+    writeSettings(flat, 0.0f);
+    Sleep(1500);                                // let fxEq's watcher pick up flat/0
+    std::vector<float> tail0;
+    {   // burst 2s + silence 2s, flat/no-space
+        const int total = static_cast<int>(sr * 4);
+        std::vector<float> inL(total, 0), inR(total, 0), outL(total, 0), outR(total, 0);
+        for (int i = 0; i < static_cast<int>(sr * 2); ++i)
+            inL[i] = inR[i] = 0.5f * static_cast<float>(sin(2.0 * 3.14159265358979 * 440.0 * i / sr));
+        for (int off = 0; off < total; off += 512) {
+            int n = (total - off < 512) ? (total - off) : 512;
+            float* ins[2] = { inL.data() + off, inR.data() + off };
+            float* outs[2] = { outL.data() + off, outR.data() + off };
+            fxEq->processReplacing(fxEq, ins, outs, n);
+        }
+        tail0 = outL;
+    }
+    writeSettings(flat, 1.0f);
+    Sleep(1500);                                // watcher poll
+    std::vector<float> tail1;
+    {
+        const int total = static_cast<int>(sr * 4);
+        std::vector<float> inL(total, 0), inR(total, 0), outL(total, 0), outR(total, 0);
+        for (int i = 0; i < static_cast<int>(sr * 2); ++i)
+            inL[i] = inR[i] = 0.5f * static_cast<float>(sin(2.0 * 3.14159265358979 * 440.0 * i / sr));
+        for (int off = 0; off < total; off += 512) {
+            int n = (total - off < 512) ? (total - off) : 512;
+            float* ins[2] = { inL.data() + off, inR.data() + off };
+            float* outs[2] = { outL.data() + off, outR.data() + off };
+            fxEq->processReplacing(fxEq, ins, outs, n);
+        }
+        tail1 = outL;
+    }
+    auto windowRms = [&](const std::vector<float>& x, double t0, double t1) {
+        double s = 0; int c = 0;
+        for (int i = static_cast<int>(t0 * sr); i < static_cast<int>(t1 * sr); ++i) { s += x[i] * x[i]; ++c; }
+        return sqrt(s / c);
+    };
+    // Input stops at 2.0s; plugin latency ~0.09s → direct sound gone by ~2.3s.
+    double dry = windowRms(tail0, 2.4, 3.2), wet = windowRms(tail1, 2.4, 3.2);
+    printf("  [Space] post-input tail rms: off %.5f | on %.5f\n", dry, wet);
+    if (!(wet > 0.004 && wet > dry * 5.0)) { printf("FAIL: room tail missing (hot-reload or reverb broken)\n"); ok = false; }
+    fxEq->dispatcher(fxEq, 1, 0, 0, nullptr, 0);
+
+    // Leave the file flat/off for any later manual runs.
+    writeSettings(flat, 0.0f);
+
     printf(ok ? "ALL PASS\n" : "FAILED\n");
     return ok ? 0 : 1;
 }

@@ -635,6 +635,8 @@ const Map<String, String> _es = {
   'The switch takes effect instantly — no restart needed once set up.': 'El interruptor surte efecto al instante — sin reiniciar una vez configurado.',
   'Videos may show a barely-noticeable lip-sync offset (about a tenth of a second).': 'Los videos pueden mostrar un desfase de labios apenas perceptible (como una décima de segundo).',
   'While System 432 is ON, keep this app\'s own Hertz tuning on 440 · Standard — otherwise music played inside the app gets shifted twice.': 'Mientras Sistema 432 esté ACTIVADO, deja la afinación de hercios de esta app en 440 · Estándar — si no, la música dentro de la app se desplaza dos veces.',
+  'Sound shaping': 'Moldear el sonido',
+  'Shapes everything the computer plays. Changes apply live.': 'Moldea todo lo que reproduce la computadora. Los cambios se aplican en vivo.',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1224,6 +1226,8 @@ const Map<String, String> _ru = {
   'The switch takes effect instantly — no restart needed once set up.': 'Переключатель срабатывает мгновенно — после настройки перезагрузка не нужна.',
   'Videos may show a barely-noticeable lip-sync offset (about a tenth of a second).': 'В видео возможно едва заметное рассинхронизирование губ (около десятой доли секунды).',
   'While System 432 is ON, keep this app\'s own Hertz tuning on 440 · Standard — otherwise music played inside the app gets shifted twice.': 'Пока Система 432 ВКЛЮЧЕНА, держите настройку герц самого приложения на 440 · Стандарт — иначе музыка внутри приложения сдвинется дважды.',
+  'Sound shaping': 'Формирование звука',
+  'Shapes everything the computer plays. Changes apply live.': 'Формирует всё, что играет компьютер. Изменения применяются сразу.',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1813,4 +1817,6 @@ const Map<String, String> _th = {
   'The switch takes effect instantly — no restart needed once set up.': 'สวิตช์มีผลทันที — หลังตั้งค่าแล้วไม่ต้องรีสตาร์ท',
   'Videos may show a barely-noticeable lip-sync offset (about a tenth of a second).': 'วิดีโออาจมีภาพกับเสียงเหลื่อมกันเล็กน้อยแทบไม่สังเกต (ราวหนึ่งในสิบวินาที)',
   'While System 432 is ON, keep this app\'s own Hertz tuning on 440 · Standard — otherwise music played inside the app gets shifted twice.': 'ขณะระบบ 432 เปิดอยู่ ให้ตั้งการจูนเฮิรตซ์ของแอปนี้ไว้ที่ 440 · มาตรฐาน — ไม่เช่นนั้นเพลงในแอปจะถูกเลื่อนสองครั้ง',
+  'Sound shaping': 'ปรับแต่งเสียง',
+  'Shapes everything the computer plays. Changes apply live.': 'ปรับแต่งทุกอย่างที่คอมพิวเตอร์เล่น การเปลี่ยนแปลงมีผลทันที',
 };

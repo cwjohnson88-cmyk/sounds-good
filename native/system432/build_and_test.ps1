@@ -12,11 +12,14 @@ New-Item -ItemType Directory -Force $build | Out-Null
 
 $inc1 = Join-Path $here "..\audio_core\third_party\signalsmith-stretch"
 $inc2 = Join-Path $here "..\audio_core\third_party"
+$inc3 = Join-Path $here "..\audio_core\include"
+$eqCpp = Join-Path $here "..\audio_core\src\Eq.cpp"
+$rvCpp = Join-Path $here "..\audio_core\src\Reverb.cpp"
 
 $cmds = @(
   ('call "' + $vcvars + '"'),
   ('cd /d "' + $build + '"'),
-  ('cl /nologo /std:c++17 /O2 /EHsc /LD "' + (Join-Path $here 'sg432_vst.cpp') + '" /I "' + $inc1 + '" /I "' + $inc2 + '" /Fe:sg432_vst.dll || exit /b 1'),
+  ('cl /nologo /std:c++17 /O2 /EHsc /LD "' + (Join-Path $here 'sg432_vst.cpp') + '" "' + $eqCpp + '" "' + $rvCpp + '" /I "' + $inc1 + '" /I "' + $inc2 + '" /I "' + $inc3 + '" /Fe:sg432_vst.dll || exit /b 1'),
   ('cl /nologo /std:c++17 /O2 /EHsc "' + (Join-Path $here 'test_host.cpp') + '" /Fe:sg432_test.exe || exit /b 1')
 )
 $tmp = Join-Path $env:TEMP "sg432_build.cmd"

@@ -111,4 +111,25 @@ class System432Service {
 
   /// Forget the cached config dir (used by the "Check again" button).
   void refresh() => _configDirCache = null;
+
+  /// Writes the live-settings file the plugin watches (sg432_settings.txt next
+  /// to the dll copy). The plugin hot-reloads it within ~0.5 s — EQ and room
+  /// changes apply to the whole computer with no audio interruption.
+  Future<String?> writeSettings(List<double> eqDb, double space) async {
+    final dir = await configDir();
+    if (dir == null) return 'no-eapo';
+    try {
+      final d = Directory('$dir\\sg432');
+      if (!await d.exists()) await d.create(recursive: true);
+      final buf = StringBuffer();
+      for (var i = 0; i < 6; i++) {
+        buf.writeln('eq$i=${(i < eqDb.length ? eqDb[i] : 0.0).toStringAsFixed(2)}');
+      }
+      buf.writeln('space=${space.toStringAsFixed(3)}');
+      await File('${d.path}\\sg432_settings.txt').writeAsString(buf.toString());
+      return null;
+    } catch (_) {
+      return 'write-failed';
+    }
+  }
 }
