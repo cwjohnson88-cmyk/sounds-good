@@ -195,6 +195,27 @@ Tagline: "Enhanced frequency tuning experience."
     driverless system-wide DSP; one TCC prompt. Direct distribution (notarized) is the
     safe route; Mac App Store possible-but-unproven. ~3-5 wks engine work. Don't fork
     BlackHole (GPLv3) — use Apple's null-driver sample if a legacy fallback is needed.
+- 👂 SOUND AMPLIFIER (2026-07-17): live mic→earbuds boost, FREE tier, phone-first (works
+  on desktop too). ⚠️ COMPLIANCE-CRITICAL NAMING: the user calls this the "hearing aid"
+  feature — NEVER use "hearing aid"/hearing-loss/medical wording anywhere user- or
+  store-visible (regulated medical device ⇒ rejection risk). Framing = Google's own
+  "Sound Amplifier": boosts the sounds around you (quiet talks, lectures, TV at low
+  volume); discreet-benefit line = "with ordinary earbuds in, you just look like you're
+  listening to music". NATIVE: HearEngine (include/sg + src, in shared core + Android
+  CMake): full-duplex miniaudio device (mono mic → stereo out, 20ms×4 — live monitor,
+  lower buffering than music engines), chain = ~100Hz rumble HP → optional noise gate →
+  boost 0..11 (3dB/step ≤ +33dB, smoothed) × L/R balance → 6-band ParametricEq →
+  SoftLimiter 0.9 ALWAYS ON (ear safety). capi sg_hear_* (+process_offline for tests).
+  tests/hear_test.cpp in the suite: boost 7.68x/theory 7.94, balance R=0, limiter capped
+  0.900, EQ 3.94x/3.98. APP: sg_hear_ffi.dart + modules/hear/hear_page.dart — Start/Stop
+  (AudioBus + mic permission), BOOST slider UNCAPPED on free tier (deliberate), Clarity
+  presets (Natural/Clear voice/Bright = speech-band EQ), noise-reduction toggle, L/R
+  balance (per-ear differs — key feature), earbuds-required warning (speaker feedback
+  howl), BT-delay honesty note. Settings persisted (hear_*_v1). Nav: "Listen" section,
+  page index 8 (System 432 → 9; restore clamp handles it). l10n 589/lang. ⚠️ LIVE mic
+  path can't be verified via adb — user must test on phone (v6 APK built; A42 was
+  offline at install time — install pending reconnect). BT latency is inherent (~0.1-0.3s);
+  wired earbuds recommended in-UI.
 - ⭐ APP RENAMED "Sounds Good" -> "Sounds Great" (2026-06-20): to avoid Play Store
   confusion with an existing "Sounds Good" earbuds app. ALL visible names changed
   (app ×2, website, store copy + 4-lang listings, images, splash/wordmark via live
