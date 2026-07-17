@@ -169,6 +169,19 @@ Tagline: "Enhanced frequency tuning experience."
     flutter build windows or the bundle warns + page reports the engine missing).
     l10n 568/lang. REMAINING: user must install EAPO once (+reboot) then flip the switch
     — end-to-end EAPO hosting our VST still needs that live test.
+    ✅ FULL EQ + ROOM ADDED (2026-07-17): plugin chain now = stretch → sg::ParametricEq →
+    Space (FilePlayer's exact recipe: mid/side w=1+amt*0.5 + Freeverb wet=amt*0.55, room
+    0.7/damp 0.5; Eq.cpp+Reverb.cpp compiled into the dll, NOMINMAX needed vs windows.h).
+    LIVE SETTINGS: plugin watches sg432_settings.txt NEXT TO THE DLL (500ms poll thread →
+    atomics; space smoothed per block) — the page's "Sound shaping" card (EQ preset chips +
+    6 sliders + Dry/Studio/Room/Hall/Cathedral) debounce-writes that file → whole-computer
+    EQ/room changes apply live with NO plugin reload/dropout. VERIFIED offline: pitch
+    unchanged, EQ +12dB@2k = 3.97x (theory 3.98x), reverb tail 0→0.011 RMS incl. the
+    hot-reload path. Settings also persisted in prefs (sys432_eq_v1/sys432_space_v1) and
+    re-synced to the file on refresh/enable. l10n 570/lang. A42 also got a CLEAN
+    uninstall+reinstall (v5, build-number 5) after the stale-old-APK saga — old install
+    fully removed, fresh install verified by versionCode+timestamp; user data (karaoke
+    imports) reset by the wipe, KaraokePack.zip still in phone Downloads.
   • ANDROID ⚠️ EXPERIMENTAL AT BEST: Spotify = DEAD (sets allowAudioPlaybackCapture=
     false, OS-enforced; only rooted or ReVanced-patched-APK workarounds — not shippable).
     YouTube app = capturable and works via RootlessJamesDSP-style AudioPlaybackCapture +
