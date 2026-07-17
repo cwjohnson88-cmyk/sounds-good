@@ -180,6 +180,21 @@ SG_EXPORT int       sg_scene_export_mp3(sg_scene* s, const char* path, double se
 SG_EXPORT int       sg_drift_export_mp3(sg_drift* d, const char* path, double seconds, int bitrate_kbps);
 SG_EXPORT int       sg_voice_export_mp3(sg_voice* v, const char* path, double seconds, int bitrate_kbps);
 
+// ---- Sound Amplifier (live mic -> earbuds boost; HearEngine) ----
+typedef struct sg_hear sg_hear;
+SG_EXPORT sg_hear* sg_hear_create(double sample_rate);
+SG_EXPORT void     sg_hear_destroy(sg_hear* h);
+SG_EXPORT int      sg_hear_start(sg_hear* h);              // 1 if the duplex device opened
+SG_EXPORT void     sg_hear_stop(sg_hear* h);
+SG_EXPORT int      sg_hear_is_running(sg_hear* h);
+SG_EXPORT void     sg_hear_set_boost(sg_hear* h, int level);      // 0..11 (3 dB/step)
+SG_EXPORT void     sg_hear_set_balance(sg_hear* h, float balance); // -1..+1
+SG_EXPORT void     sg_hear_set_eq(sg_hear* h, int band, float db);
+SG_EXPORT void     sg_hear_set_gate(sg_hear* h, int on);
+// Offline chain render for tests: mono in -> stereo out.
+SG_EXPORT void     sg_hear_process_offline(sg_hear* h, const float* mono_in,
+                                           float* out_l, float* out_r, int frames);
+
 #ifdef __cplusplus
 }
 #endif

@@ -3,6 +3,7 @@
 #include "sg/FilePlayer.h"
 #include "sg/DriftEngine.h"
 #include "sg/VoiceEngine.h"
+#include "sg/HearEngine.h"
 #include "sg/SceneEngine.h"
 #include "sg/Mp3Export.h"
 #include <mutex>
@@ -218,6 +219,22 @@ int sg_voice_export_mp3(sg_voice* v, const char* path, double seconds, int bitra
     const long long total = static_cast<long long>(seconds * v->v.sampleRate());
     return writeMp3(path, static_cast<int>(v->v.sampleRate()), bitrate, total,
                     [&](float* L, float* R, int n){ v->v.renderBlock(L, R, n); }) ? 1 : 0;
+}
+
+// ---- Sound Amplifier ----
+struct sg_hear { HearEngine h; explicit sg_hear(double sr) : h(sr) {} };
+
+sg_hear* sg_hear_create(double sr) { if (sr <= 0.0) sr = kDefaultSampleRate; return new sg_hear(sr); }
+void     sg_hear_destroy(sg_hear* h) { delete h; }
+int      sg_hear_start(sg_hear* h) { return (h && h->h.start()) ? 1 : 0; }
+void     sg_hear_stop(sg_hear* h) { if (h) h->h.stop(); }
+int      sg_hear_is_running(sg_hear* h) { return (h && h->h.isRunning()) ? 1 : 0; }
+void     sg_hear_set_boost(sg_hear* h, int level) { if (h) h->h.setBoost(level); }
+void     sg_hear_set_balance(sg_hear* h, float b) { if (h) h->h.setBalance(b); }
+void     sg_hear_set_eq(sg_hear* h, int band, float db) { if (h) h->h.setEqBand(band, db); }
+void     sg_hear_set_gate(sg_hear* h, int on) { if (h) h->h.setGate(on != 0); }
+void     sg_hear_process_offline(sg_hear* h, const float* in, float* L, float* R, int frames) {
+    if (h && in && L && R && frames > 0) h->h.processBlock(in, L, R, frames);
 }
 
 } // extern "C"

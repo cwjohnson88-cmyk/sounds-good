@@ -45,6 +45,7 @@ add_library(sg_audio_core_ffi SHARED
     "${CORE}/src/FilePlayer.cpp"
     "${CORE}/src/DriftEngine.cpp"
     "${CORE}/src/VoiceEngine.cpp"
+    "${CORE}/src/HearEngine.cpp"
     "${CORE}/src/SceneEngine.cpp"
     "${CORE}/src/HrtfSpatializer.cpp"
     "${CORE}/src/Mp3Export.cpp"

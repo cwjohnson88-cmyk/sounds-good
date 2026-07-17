@@ -14,6 +14,7 @@ import 'modules/chakra/chakra_page.dart';
 import 'modules/drift/drift_page.dart';
 import 'modules/composer/composer_page.dart';
 import 'modules/karaoke/karaoke_page.dart';
+import 'modules/hear/hear_page.dart';
 import 'modules/system432/system432_page.dart';
 
 /// App shell with a navigation drawer. Pages live in an IndexedStack so each
@@ -115,6 +116,7 @@ class _HomePageState extends State<HomePage> {
     'Meditation Composer',
     'Pocket Karaoke',
     'How to use',
+    'Sound Amplifier',
     if (Entitlements.isDesktop) 'System 432',
   ];
   final _pages = [
@@ -126,6 +128,7 @@ class _HomePageState extends State<HomePage> {
     const ComposerPage(),
     const KaraokePage(),
     const GuidePage(),
+    const HearPage(),
     if (Entitlements.isDesktop) const System432Page(),
   ];
 
@@ -189,6 +192,8 @@ class _HomePageState extends State<HomePage> {
           NavigationDrawerDestination(icon: const Icon(Icons.lyrics_outlined), label: Text(tr('Pocket Karaoke'))),
           _Section('Help'),
           NavigationDrawerDestination(icon: const Icon(Icons.help_outline), label: Text(tr('How to use'))),
+          _Section('Listen'),
+          NavigationDrawerDestination(icon: const Icon(Icons.hearing), label: Text(tr('Sound Amplifier'))),
           if (Entitlements.isDesktop) ...[
             _Section('This computer'),
             NavigationDrawerDestination(icon: const Icon(Icons.public), label: Text(tr('System 432'))),

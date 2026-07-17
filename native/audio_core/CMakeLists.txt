@@ -50,6 +50,7 @@ add_library(sg_audio_core_ffi SHARED
     src/FilePlayer.cpp
     src/DriftEngine.cpp
     src/VoiceEngine.cpp
+    src/HearEngine.cpp
     src/SceneEngine.cpp
     src/HrtfSpatializer.cpp
     src/Mp3Export.cpp
@@ -105,6 +106,9 @@ add_custom_command(TARGET voice_test PRE_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:voice_test>/out)
 
 # Scene/composer test: layer mixing + offline render.
+add_executable(hear_test tests/hear_test.cpp)
+target_link_libraries(hear_test PRIVATE sg_audio_core_ffi)
+
 add_executable(scene_test tests/scene_test.cpp)
 target_link_libraries(scene_test PRIVATE sg_audio_core_ffi)
 add_custom_command(TARGET scene_test PRE_BUILD
