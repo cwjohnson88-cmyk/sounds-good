@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'polish.dart';
 import '../l10n/l10n.dart';
 import '../entitlements.dart';
 import '../upgrade.dart';
@@ -42,7 +43,11 @@ class VolumeBar extends StatelessWidget {
           ),
           Slider(
             value: shown.toDouble(), min: 0, max: maxV.toDouble(), divisions: maxV,
-            onChanged: (v) => onChanged(v.round()),
+            onChanged: (v) {
+              final nv = v.round();
+              detentTick(value, nv); // spec #48: haptic tick per detent
+              onChanged(nv);
+            },
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),

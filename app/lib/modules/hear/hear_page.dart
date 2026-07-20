@@ -8,6 +8,7 @@ import '../../audio/audio_bus.dart';
 import '../../brand.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/brand_footer.dart';
+import '../../widgets/polish.dart';
 
 const Color _accent = kBrandPurple;
 
@@ -133,48 +134,55 @@ class _HearPageState extends State<HearPage> {
       const SizedBox(height: 12),
 
       // Earbuds-required warning (feedback!) — must stay prominent.
-      Card(color: const Color(0x33E5484D), child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-        const Icon(Icons.headphones, size: 20),
+      Card(color: const Color(0x24E5484D), child: Padding(padding: const EdgeInsets.all(14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.headphones, size: 22, color: Color(0xFFE5484D)),
         const SizedBox(width: 10),
         Expanded(child: Text(tr('Earbuds or headphones required — through the phone\'s speaker the sound would loop into a squeal. Start low and raise the boost to a comfortable level.'),
-            style: const TextStyle(fontSize: 12, height: 1.35))),
+            style: TextStyle(fontSize: 13, height: 1.45, color: Colors.white.withValues(alpha: 0.8)))),
       ]))),
       const SizedBox(height: 12),
 
-      Center(child: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor: _running ? const Color(0xFFE5484D) : _accent,
-          foregroundColor: _running ? Colors.white : const Color(0xFF0B0D18),
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-        ),
+      PrimaryButton(
+        label: _running ? tr('Stop listening') : tr('Start listening'),
+        icon: _running ? Icons.hearing_disabled : Icons.hearing,
+        height: 56,
+        background: _running ? const Color(0xFFE5484D) : _accent,
+        foreground: _running ? Colors.white : const Color(0xFF0B0D18),
         onPressed: _toggle,
-        icon: Icon(_running ? Icons.hearing_disabled : Icons.hearing),
-        label: Text(_running ? tr('Stop listening') : tr('Start listening'),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-      )),
+      ),
       const SizedBox(height: 16),
 
       // Boost 0..11 (free — no cap; this page is a free feature).
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(tr('BOOST'), style: const TextStyle(fontSize: 11, color: Colors.white54, letterSpacing: 1.2)),
-        Slider(value: _boost.toDouble(), min: 0, max: 11, divisions: 11,
-            onChanged: (v) { setState(() => _boost = v.round()); _engine?.boost = _boost; _savePrefs(); }),
+        MicroLabel(tr('BOOST'), top: 0),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10)),
+          child: Slider(value: _boost.toDouble(), min: 0, max: 11, divisions: 11,
+              onChanged: (v) {
+                final nv = v.round();
+                detentTick(_boost, nv); // spec #48
+                setState(() => _boost = nv); _engine?.boost = _boost; _savePrefs();
+              }),
+        ),
+        const SizedBox(height: 12),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           for (var i = 0; i <= 11; i++)
-            Text('$i', style: TextStyle(fontSize: 10,
+            Text('$i', style: TextStyle(
+                fontSize: i == _boost ? 14 : 11,
                 color: i == _boost ? _accent : Colors.white38,
-                fontWeight: i == _boost ? FontWeight.bold : FontWeight.normal)),
+                fontWeight: i == _boost ? FontWeight.w700 : FontWeight.normal)),
         ]),
       ]))),
       const SizedBox(height: 8),
 
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(tr('Clarity'), style: const TextStyle(fontSize: 11, color: Colors.white54)),
-        const SizedBox(height: 4),
-        Wrap(spacing: 8, runSpacing: 4, children: [
+        MicroLabel(tr('Clarity'), top: 0),
+        SelectGrid(columns: 3, cellHeight: 38, children: [
           for (var i = 0; i < _clarity.length; i++)
-            ChoiceChip(label: Text(tr(_clarity[i].$1)), selected: _claritySel == i,
-                onSelected: (_) {
+            SelectCell(label: tr(_clarity[i].$1), selected: _claritySel == i,
+                onTap: () {
                   setState(() => _claritySel = i);
                   final g = _clarity[i].$2;
                   for (var b = 0; b < 6; b++) { _engine?.setEqBand(b, g[b]); }
@@ -188,12 +196,17 @@ class _HearPageState extends State<HearPage> {
             value: _gate, activeThumbColor: _accent,
             onChanged: (v) { setState(() => _gate = v); _engine?.gate = v; _savePrefs(); }),
         const SizedBox(height: 4),
-        Text(tr('Left · Right balance'), style: const TextStyle(fontSize: 11, color: Colors.white54)),
+        SliderHeader(
+          label: tr('Left · Right balance'),
+          value: _balance.abs() <= 0.02
+              ? tr('Center')
+              : '${_balance < 0 ? 'L' : 'R'} ${(_balance.abs() * 100).round()}%',
+        ),
         Row(children: [
-          const Text('L', style: TextStyle(fontSize: 12, color: Colors.white54)),
+          const Text('L', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white54)),
           Expanded(child: Slider(value: _balance, min: -1, max: 1,
               onChanged: (v) { setState(() => _balance = v); _engine?.balance = v; _savePrefs(); })),
-          const Text('R', style: TextStyle(fontSize: 12, color: Colors.white54)),
+          const Text('R', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white54)),
         ]),
         if (_balance.abs() > 0.02)
           Center(child: TextButton(

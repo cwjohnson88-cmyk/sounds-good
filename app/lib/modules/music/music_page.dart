@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../widgets/volume_bar.dart';
 import '../../widgets/brand_footer.dart';
+import '../../widgets/polish.dart';
 import 'media_store.dart';
 import '../../audio/sg_music_ffi.dart';
 import '../../audio/audio_bus.dart';
@@ -900,8 +901,8 @@ class _MusicPageState extends State<MusicPage> {
       padding: const EdgeInsets.all(20),
       children: [
         if (showList) ...[
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+          // Spec #12: right-edge fade signals the chip row scrolls.
+          EdgeFadeScroller(
             child: Row(children: [
               for (final m in const [(4, 'Playlists'), (1, 'Albums'), (2, 'Artists'), (3, 'Genres'), (0, 'Songs')])
                 Padding(padding: const EdgeInsets.only(right: 8),
@@ -917,11 +918,17 @@ class _MusicPageState extends State<MusicPage> {
           // so a fresh install — which opens on Playlists — always shows a way to
           // add music. Android = scan the device; desktop = import files/folder.
           if (MediaStoreService.supported) ...[
-            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            // Spec #13: tonal so the first-run action reads as actionable.
+            SizedBox(width: double.infinity, height: 44, child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: kTonalContainer,
+                  foregroundColor: kTonalLabel,
+                  textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                ),
                 onPressed: _scanning ? null : () => _scanDevice(),
                 icon: _scanning
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.library_music_outlined, size: 18),
+                    : const Icon(Icons.library_music, size: 20),
                 label: Text(tr('Scan device for music')))),
             const SizedBox(height: 12),
           ] else ...[
@@ -972,66 +979,84 @@ class _MusicPageState extends State<MusicPage> {
     final artist = has ? cur!.artist?.trim() : null;
     // Large cover sized to the screen, capped so it stays a tidy square.
     final coverSide = (MediaQuery.of(context).size.width * 0.62).clamp(170.0, 300.0).toDouble();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Divider(height: 24),
-        if (has) ...[
-          // Big now-playing cover: see the song + its art at a glance.
-          Center(child: _artThumb(cur!, coverSide, radius: 14)),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-              if (artist != null && artist.isNotEmpty)
-                Text(artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: Colors.white54)),
-            ])),
-            if (_shuffle) const Icon(Icons.shuffle, size: 16, color: _accent),
-          ]),
-        ] else
-          Text(name, style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white54)),
-        const SizedBox(height: 4),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          IconButton(icon: const Icon(Icons.skip_previous), tooltip: tr('Previous'),
-              onPressed: has ? _prev : null),
-          IconButton.filled(
-            tooltip: tr('Play'),
-            onPressed: (!_playing && (has || _library.isNotEmpty)) ? _play : null,
-            icon: const Icon(Icons.play_arrow),
-            style: IconButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF0B0D18)),
-          ),
-          IconButton(icon: const Icon(Icons.pause), tooltip: tr('Pause'),
-              onPressed: _playing ? _pause : null),
-          IconButton(icon: const Icon(Icons.stop), tooltip: tr('Stop'),
-              onPressed: has ? _stopReset : null),
-          IconButton(icon: const Icon(Icons.skip_next), tooltip: tr('Next'),
-              onPressed: has ? _next : null),
-          IconButton(
-            icon: Icon(_loop == 1 ? Icons.repeat_one : Icons.repeat,
-                color: _loop == 0 ? Colors.white38 : _accent),
-            tooltip: _loop == 0 ? tr('Loop: off') : (_loop == 2 ? tr('Loop: album') : tr('Loop: song')),
-            onPressed: () { setState(() => _loop = (_loop + 1) % 3); _preloadUpcoming(); }, // off -> song -> album
-          ),
-        ]),
-        // Only this row repaints on the 300ms tick (ValueListenableBuilder),
-        // so the rest of the page stays responsive.
-        ValueListenableBuilder<double>(
-          valueListenable: _posN,
-          builder: (context, pos, _) => Row(children: [
-            Text(_fmt(pos)),
-            Expanded(child: Slider(
-              value: _duration > 0 ? pos.clamp(0.0, _duration).toDouble() : 0.0,
-              max: _duration > 0 ? _duration : 1.0,
-              onChangeStart: has ? (_) => _seeking = true : null,
-              onChanged: has ? (v) => _posN.value = v : null,
-              onChangeEnd: has ? (v) { _engine?.seek(v); _seeking = false; } : null,
-            )),
-            Text(_fmt(_duration)),
-          ]),
+    // Spec #16: the whole now-playing area grouped into one card.
+    return Card(
+      margin: const EdgeInsets.only(top: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (has) ...[
+              // Big now-playing cover: see the song + its art at a glance.
+              Center(child: _artThumb(cur!, coverSide, radius: 14)),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                  if (artist != null && artist.isNotEmpty)
+                    Text(artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, color: Colors.white54)),
+                ])),
+                if (_shuffle) const Icon(Icons.shuffle, size: 16, color: _accent),
+              ]),
+            ] else
+              Text(name,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white70)),
+            const SizedBox(height: 4),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              IconButton(icon: const Icon(Icons.skip_previous, size: 24), tooltip: tr('Previous'),
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  onPressed: has ? _prev : null, disabledColor: Colors.white38),
+              // Play control in a 52dp circle (spec #16) with press scale (#46).
+              PressScale(
+                child: SizedBox(width: 52, height: 52, child: IconButton.filled(
+                  tooltip: tr('Play'),
+                  onPressed: (!_playing && (has || _library.isNotEmpty)) ? _play : null,
+                  icon: const Icon(Icons.play_arrow),
+                  style: IconButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: const Color(0xFF0B0D18),
+                      disabledBackgroundColor: Colors.white.withValues(alpha: 0.08),
+                      disabledForegroundColor: Colors.white38),
+                )),
+              ),
+              IconButton(icon: const Icon(Icons.pause, size: 24), tooltip: tr('Pause'),
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  onPressed: _playing ? _pause : null, disabledColor: Colors.white38),
+              IconButton(icon: const Icon(Icons.stop, size: 24), tooltip: tr('Stop'),
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  onPressed: has ? _stopReset : null, disabledColor: Colors.white38),
+              IconButton(icon: const Icon(Icons.skip_next, size: 24), tooltip: tr('Next'),
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  onPressed: has ? _next : null, disabledColor: Colors.white38),
+              IconButton(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                icon: Icon(_loop == 1 ? Icons.repeat_one : Icons.repeat, size: 24,
+                    color: _loop == 0 ? Colors.white38 : _accent),
+                tooltip: _loop == 0 ? tr('Loop: off') : (_loop == 2 ? tr('Loop: album') : tr('Loop: song')),
+                onPressed: () { setState(() => _loop = (_loop + 1) % 3); _preloadUpcoming(); }, // off -> song -> album
+              ),
+            ]),
+            // Only this row repaints on the 300ms tick (ValueListenableBuilder),
+            // so the rest of the page stays responsive.
+            ValueListenableBuilder<double>(
+              valueListenable: _posN,
+              builder: (context, pos, _) => Row(children: [
+                Text(_fmt(pos), style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                Expanded(child: Slider(
+                  value: _duration > 0 ? pos.clamp(0.0, _duration).toDouble() : 0.0,
+                  max: _duration > 0 ? _duration : 1.0,
+                  onChangeStart: has ? (_) => _seeking = true : null,
+                  onChanged: has ? (v) => _posN.value = v : null,
+                  onChangeEnd: has ? (v) { _engine?.seek(v); _seeking = false; } : null,
+                )),
+                Text(_fmt(_duration), style: const TextStyle(fontSize: 11, color: Colors.white54)),
+              ]),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -1371,18 +1396,36 @@ class _MusicPageState extends State<MusicPage> {
   }
 
   List<Widget> _playlistsView() => [
+        // Spec #14: 48dp field (radius 12) tightly paired with a 48dp Create.
         Row(children: [
-          Expanded(child: TextField(controller: _newPlController,
-              decoration: InputDecoration(hintText: tr('New playlist…'), isDense: true, border: const OutlineInputBorder()),
-              onSubmitted: _createPlaylist)),
-          const SizedBox(width: 8),
-          FilledButton.tonal(onPressed: () => _createPlaylist(_newPlController.text), child: Text(tr('Create'))),
+          Expanded(child: SizedBox(height: 48, child: TextField(controller: _newPlController,
+              decoration: InputDecoration(
+                hintText: tr('New playlist…'),
+                hintStyle: const TextStyle(color: Colors.white38),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onSubmitted: _createPlaylist))),
+          const SizedBox(width: 12),
+          PrimaryButton(label: tr('Create'), height: 48, fullWidth: false,
+              onPressed: () => _createPlaylist(_newPlController.text)),
         ]),
         const SizedBox(height: 8),
         if (_playlists.isEmpty)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 20),
-              child: Text(tr('No playlists yet. Create one, then add tracks from the Library tab.'),
-                  textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54)))
+          // Spec #15 + copy C1: full empty-state block.
+          Padding(padding: const EdgeInsets.symmetric(vertical: 22),
+              child: Column(children: [
+                const Icon(Icons.queue_music, size: 40, color: Colors.white38),
+                const SizedBox(height: 8),
+                Text(tr('No playlists yet'),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white70)),
+                const SizedBox(height: 4),
+                ConstrainedBox(constraints: const BoxConstraints(maxWidth: 240),
+                    child: Text(tr('Create one, then add tracks from the Songs tab.'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 12, color: Colors.white54))),
+              ]))
         else
           for (final pl in _playlists)
             Card(child: ExpansionTile(
@@ -1436,6 +1479,8 @@ class _MusicPageState extends State<MusicPage> {
 
   Widget _effectsPanel() => Card(
         child: ExpansionTile(
+          leading: const Icon(Icons.tune, size: 22, color: _accent),
+          trailing: const Icon(Icons.expand_more, color: Colors.white54),
           title: Text(tr('Track · tune & effects')),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [

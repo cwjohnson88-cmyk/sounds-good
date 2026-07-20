@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../brand.dart';
 import '../../l10n/l10n.dart';
-import '../../widgets/brand_footer.dart';
+import '../../widgets/polish.dart';
 import '../tune/eq_preset.dart' show kBuiltInEqPresets;
 import 'system432_service.dart';
 
@@ -116,14 +116,67 @@ class _System432PageState extends State<System432Page> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    // Spec #44: the master switch is the page's hero control, in its own card.
+    final heroSwitch = Card(child: SwitchListTile(
+      secondary: Icon(Icons.public, color: _on ? _accent : Colors.white38),
+      title: Text(tr('System 432'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(_on
+            ? tr('ON — your whole computer plays at 432 Hz.')
+            : tr('Off — sound plays as normal.'),
+            style: const TextStyle(fontSize: 12, color: Colors.white54)),
+      ),
+      value: _on,
+      activeThumbColor: _accent,
+      onChanged: (!_installed || _busy) ? null : _toggle,
+    ));
+
+    final intro = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(tr('Retune your whole computer'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
       const SizedBox(height: 6),
       Text(
         tr('Everything this computer plays — Spotify, YouTube, browsers, games — gets retuned from the 440 Hz standard to 432 Hz, before it reaches your speakers. Powered by Equalizer APO, a free audio tool, running our precision tuning engine.'),
         style: const TextStyle(color: Colors.white70, height: 1.4),
       ),
-      const SizedBox(height: 16),
+    ]);
+
+    // Spec #43: content column capped at 560; two columns at >=960.
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= 960;
+      final children = _cards();
+      if (!wide) {
+        return Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            intro, const SizedBox(height: 16), heroSwitch, const SizedBox(height: 8),
+            for (final c in children) Padding(padding: const EdgeInsets.only(bottom: 8), child: c),
+          ]),
+        ));
+      }
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1144),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [intro, const SizedBox(height: 16), heroSwitch])),
+            const SizedBox(height: 8),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Column(children: [children[0], const SizedBox(height: 8), children[2]])),
+              const SizedBox(width: 24),
+              Expanded(child: children[1]),
+            ]),
+          ]),
+        )),
+      );
+    });
+  }
+
+  /// The page's cards in order: [0] install/setup, [1] sound shaping, [2] notes.
+  List<Widget> _cards() {
+    return [
 
       // Step 1 — Equalizer APO
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -153,21 +206,6 @@ class _System432PageState extends State<System432Page> {
           ]),
         ],
       ]))),
-      const SizedBox(height: 8),
-
-      // Step 2 — the switch
-      Card(child: SwitchListTile(
-        secondary: Icon(Icons.public, color: _on ? _accent : Colors.white38),
-        title: Text(tr('System 432'), style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(_on
-            ? tr('ON — your whole computer plays at 432 Hz.')
-            : tr('Off — sound plays as normal.')),
-        value: _on,
-        activeThumbColor: _accent,
-        onChanged: (!_installed || _busy) ? null : _toggle,
-      )),
-      const SizedBox(height: 8),
-
       // Sound shaping — full EQ + room, applied to the whole computer, live.
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -179,12 +217,11 @@ class _System432PageState extends State<System432Page> {
         Text(tr('Shapes everything the computer plays. Changes apply live.'),
             style: const TextStyle(fontSize: 12, color: Colors.white54)),
         const SizedBox(height: 10),
-        Text(tr('EQ presets'), style: const TextStyle(fontSize: 11, color: Colors.white54)),
-        const SizedBox(height: 4),
-        Wrap(spacing: 8, runSpacing: 4, children: [
+        MicroLabel(tr('EQ presets'), top: 10),
+        SelectGrid(columns: 4, cellHeight: 38, children: [
           for (final p in kBuiltInEqPresets)
-            ChoiceChip(label: Text(p.name), selected: _eqMatches(p.gains),
-                onSelected: !_installed ? null : (_) {
+            SelectCell(label: p.name, selected: _eqMatches(p.gains),
+                onTap: !_installed ? () {} : () {
                   for (var i = 0; i < 6; i++) { _eq[i] = p.gains[i]; }
                   _shapingChanged();
                 }),
@@ -199,19 +236,16 @@ class _System432PageState extends State<System432Page> {
             ])),
         ]),
         const SizedBox(height: 6),
-        Text(tr('Headspace · room'), style: const TextStyle(fontSize: 11, color: Colors.white54)),
-        const SizedBox(height: 2),
+        MicroLabel(tr('Headspace · room'), top: 10),
         Text(tr('Adds a sense of room to make it sound fuller.'),
             style: const TextStyle(fontSize: 10, color: Colors.white38)),
-        const SizedBox(height: 4),
-        Wrap(spacing: 8, runSpacing: 4, children: [
+        const SizedBox(height: 6),
+        SelectGrid(columns: 5, cellHeight: 38, children: [
           for (final r in _rooms)
-            ChoiceChip(label: Text(tr(r.$1)), selected: (_space - r.$2).abs() < 0.01,
-                onSelected: !_installed ? null : (_) { _space = r.$2; _shapingChanged(); }),
+            SelectCell(label: tr(r.$1), selected: (_space - r.$2).abs() < 0.01,
+                onTap: !_installed ? () {} : () { _space = r.$2; _shapingChanged(); }),
         ]),
       ]))),
-      const SizedBox(height: 14),
-
       // Notes
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(tr('Good to know'), style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -224,9 +258,7 @@ class _System432PageState extends State<System432Page> {
           style: const TextStyle(color: Colors.white70, height: 1.6, fontSize: 13),
         ),
       ]))),
-      const SizedBox(height: 16),
-      const BrandFooter(),
-    ]);
+    ];
   }
 
   bool _eqMatches(List<double> g) {

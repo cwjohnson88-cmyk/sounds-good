@@ -85,13 +85,19 @@ class _SolfeggioPageState extends State<SolfeggioPage> {
       builder: (context, _) => ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Row(children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Text(
                 tr(Entitlements.instance.isFull
                     ? 'Tap tones to layer as many as you like. Tap again to stop.'
                     : 'Tap a tone to play it. Unlock to layer several at once.'),
-                style: const TextStyle(color: Colors.white70))),
-            TextButton.icon(onPressed: _about, icon: const Icon(Icons.info_outline, size: 18), label: Text(tr('About'))),
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14, color: Colors.white70))),
+            TextButton.icon(
+                style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF9D7BFF),
+                    textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                onPressed: _about,
+                icon: const Icon(Icons.info_outline, size: 20), label: Text(tr('About'))),
           ]),
           const SizedBox(height: 8),
           for (var i = 0; i < kSolfeggioTones.length; i++)
@@ -128,6 +134,7 @@ class _SolfeggioRow extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
+          height: 72, // spec #23: uniform card height
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             gradient: LinearGradient(
@@ -139,7 +146,7 @@ class _SolfeggioRow extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 6, height: 56,
+                width: 6, height: 70,
                 decoration: BoxDecoration(
                   color: tint,
                   borderRadius: const BorderRadius.horizontal(left: Radius.circular(13)),
@@ -153,10 +160,10 @@ class _SolfeggioRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(children: [
-                        Text('${tone.hz} Hz', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        Text('${tone.hz} Hz', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                         if (tone.solfege != null) ...[
-                          const SizedBox(width: 6),
-                          Text(tone.solfege!, style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                          const SizedBox(width: 8),
+                          Text(tone.solfege!, style: const TextStyle(fontSize: 11, color: Colors.white38)),
                         ],
                       ]),
                       const SizedBox(height: 2),
@@ -170,7 +177,8 @@ class _SolfeggioRow extends StatelessWidget {
                 child: Icon(Icons.graphic_eq, size: 18, color: toneAccent),
               ),
               IconButton(
-                visualDensity: VisualDensity.compact, iconSize: 18, color: Colors.white38,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                iconSize: 18, color: Colors.white38,
                 icon: const Icon(Icons.info_outline), onPressed: onInfo,
               ),
             ],

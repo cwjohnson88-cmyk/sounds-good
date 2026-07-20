@@ -9,6 +9,7 @@ import '../../export/export_flow.dart';
 import '../../entitlements.dart';
 import '../../upgrade.dart';
 import '../../l10n/l10n.dart';
+import '../../widgets/polish.dart';
 import '../../widgets/volume_bar.dart';
 import '../../widgets/brand_footer.dart';
 
@@ -225,45 +226,39 @@ class _DriftPageState extends State<DriftPage> {
         Text(tr('Designed to help you wind down and drift off.'), style: const TextStyle(color: Colors.white70)),
         const SizedBox(height: 16),
 
-        _Label(tr('Soundscape')),
-        LayoutBuilder(builder: (context, c) {
-          const cols = 3, gap = 8.0;
-          final w = (c.maxWidth - gap * (cols - 1)) / cols;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
+        // Spec #26/#27: one SOUNDSCAPE card — uniform 3-col grid with the
+        // "None" dashed cell as the 6th tile, level row inside the card.
+        Card(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            MicroLabel(tr('Soundscape'), top: 0),
+            SelectGrid(columns: 3, cellHeight: 92, children: [
               for (final s in _scapes)
-                SizedBox(
-                  width: w,
-                  child: _ScapeCard(
-                    def: s,
-                    selected: !_scapeNone && _scape == s.scape,
-                    locked: s.scape == Scape.drone && !isFull,
-                    onTap: () {
-                      if (s.scape == Scape.drone && !isFull) { showUpgradeSheet(context); return; }
-                      setState(() { _scape = s.scape; _scapeNone = false; }); _engine?.scape = s.scape;
-                    },
-                  ),
+                SelectTile(
+                  label: tr(s.label),
+                  icon: s.icon,
+                  selected: !_scapeNone && _scape == s.scape,
+                  onTap: () {
+                    if (s.scape == Scape.drone && !isFull) { showUpgradeSheet(context); return; }
+                    setState(() { _scape = s.scape; _scapeNone = false; }); _engine?.scape = s.scape;
+                  },
                 ),
+              SelectTile(
+                label: tr('None — just my track'),
+                icon: Icons.block,
+                dashed: true,
+                selected: _scapeNone,
+                onTap: () { setState(() => _scapeNone = true); _engine?.setScapeNone(); },
+              ),
+            ]),
+            if (!_scapeNone) ...[
+              const SizedBox(height: 16),
+              SliderHeader(label: tr('Level'), value: '${(_scapeLevel * 100).round()}%'),
+              Slider(value: _scapeLevel, min: 0, max: 1,
+                  onChanged: (v) { setState(() => _scapeLevel = v); _engine?.scapeLevel = v; }),
             ],
-          );
-        }),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ChoiceChip(
-            label: Text(tr('None — just my track')),
-            selected: _scapeNone,
-            onSelected: (_) { setState(() => _scapeNone = true); _engine?.setScapeNone(); },
-          ),
-        ),
-        // Independent soundscape volume (separate from the tones + overall volume).
-        if (!_scapeNone) ...[
-          _Label(tr('Soundscape level')),
-          Slider(value: _scapeLevel, min: 0, max: 1,
-              onChanged: (v) { setState(() => _scapeLevel = v); _engine?.scapeLevel = v; }),
-        ],
+          ]),
+        )),
         const SizedBox(height: 16),
 
         // Drop in your own track
@@ -287,29 +282,26 @@ class _DriftPageState extends State<DriftPage> {
         ],
         const SizedBox(height: 16),
 
-        SizedBox(
-          height: 56,
-          child: FilledButton.icon(
-            onPressed: _playing ? _stop : _start,
-            icon: Icon(_playing ? Icons.stop_rounded : Icons.play_arrow_rounded),
-            label: Text(_playing ? tr('Stop') : tr('Begin')),
-            style: FilledButton.styleFrom(
-              backgroundColor: _playing ? Colors.redAccent.shade200 : _accent,
-              foregroundColor: const Color(0xFF0B0D18),
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-          ),
+        PrimaryButton(
+          label: _playing ? tr('Stop') : tr('Begin'),
+          icon: _playing ? Icons.stop_rounded : Icons.play_arrow_rounded,
+          background: _playing ? const Color(0xFFE5484D) : _accent,
+          foreground: _playing ? Colors.white : const Color(0xFF0B0D18),
+          onPressed: _playing ? _stop : _start,
         ),
         const SizedBox(height: 16),
 
-        // Binaural beat bed (full unlock)
+        // Spec #29: bed + tone toggles grouped in one card.
+        Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4), child: Column(children: [
         Gated(
           locked: !isFull,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(tr('Binaural beat bed (headphones)')),
-              subtitle: Text(tr('A binaural beat layered under the soundscape.')),
+              title: Text(tr('Binaural beat bed (headphones)'),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              subtitle: Text(tr('A binaural beat layered under the soundscape.'),
+                  style: const TextStyle(fontSize: 12, color: Colors.white54)),
               value: _bed,
               activeThumbColor: _accent,
               onChanged: (v) { setState(() => _bed = v); _pushBed(); },
@@ -330,14 +322,17 @@ class _DriftPageState extends State<DriftPage> {
           ]),
         ),
 
+        Container(height: 1, color: Colors.white.withValues(alpha: 0.08)),
         // Solfeggio / Chakra tone layer (full unlock)
         Gated(
           locked: !isFull,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(tr('Tone layer')),
-              subtitle: Text(tr('Lay a Solfeggio or Chakra tone over the track.')),
+              title: Text(tr('Tone layer'),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              subtitle: Text(tr('Lay a Solfeggio or Chakra tone over the track.'),
+                  style: const TextStyle(fontSize: 12, color: Colors.white54)),
               value: _toneOn,
               activeThumbColor: _accent,
               onChanged: (v) { setState(() => _toneOn = v); _pushTone(); },
@@ -364,6 +359,7 @@ class _DriftPageState extends State<DriftPage> {
             ],
           ]),
         ),
+        ]))),
 
         // Space — room reverb + width over the whole mix (full unlock).
         Gated(
@@ -427,35 +423,6 @@ class _DriftPageState extends State<DriftPage> {
   }
 }
 
-class _ScapeCard extends StatelessWidget {
-  const _ScapeCard({required this.def, required this.selected, required this.onTap, this.locked = false});
-  final _ScapeDef def;
-  final bool selected;
-  final bool locked;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          color: selected ? _accent.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.04),
-          border: Border.all(color: selected ? _accent : Colors.white.withValues(alpha: 0.10), width: selected ? 2 : 1),
-        ),
-        child: Column(
-          children: [
-            Icon(locked ? Icons.lock : def.icon, color: locked ? _accent : (selected ? _accent : Colors.white70)),
-            const SizedBox(height: 6),
-            Text(tr(def.label), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _Label extends StatelessWidget {
   const _Label(this.text);

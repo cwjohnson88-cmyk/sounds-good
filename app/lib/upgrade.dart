@@ -137,7 +137,7 @@ class Gated extends StatelessWidget {
     if (!locked) return child;
     return Stack(
       children: [
-        IgnorePointer(child: Opacity(opacity: 0.4, child: child)),
+        IgnorePointer(child: Opacity(opacity: 0.38, child: child)), // spec #41
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -156,17 +156,18 @@ class Gated extends StatelessWidget {
   }
 }
 
+// Spec #41: 24dp chip, radius 12, purple-16% container, C9B6FF icon + label.
 Widget _lockChip() => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: kBrandPurple.withValues(alpha: 0.20),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: kBrandPurple.withValues(alpha: 0.5)),
+        color: kBrandPurple.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.lock, size: 14, color: kBrandPurple),
+        const Icon(Icons.lock, size: 14, color: Color(0xFFC9B6FF)),
         const SizedBox(width: 5),
-        Text(tr('Unlock'), style: const TextStyle(fontSize: 12, color: kBrandPurple, fontWeight: FontWeight.w600)),
+        Text(tr('Full version'), style: const TextStyle(fontSize: 11, color: Color(0xFFC9B6FF), fontWeight: FontWeight.w600)),
       ]),
     );
 
@@ -179,26 +180,44 @@ class LockedModule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Spec #42: unified locked-preview layout — lock glyph, "<Page> is part of
+    // the full version" title line, capability blurb, primary unlock CTA and a
+    // "See what's included" text link (both open the upgrade sheet).
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: kBrandPurple),
+            const Icon(Icons.lock, size: 48, color: Colors.white38),
             const SizedBox(height: 16),
-            Text(tr(title), textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text('${tr(title)} — ${tr('part of the full version')}',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: 0.95))),
             const SizedBox(height: 8),
-            Text(tr(blurb), textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: Colors.white70, height: 1.4)),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260),
+              child: Text(tr(blurb), textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: Colors.white70, height: 1.45)),
+            ),
             const SizedBox(height: 20),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                  backgroundColor: kBrandPurple, foregroundColor: const Color(0xFF0B0D18)),
+            SizedBox(
+              height: 52,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    backgroundColor: kBrandPurple, foregroundColor: const Color(0xFF0B0D18),
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                onPressed: () => showUpgradeSheet(context),
+                icon: const Icon(Icons.lock_open, size: 22),
+                label: Text(tr('Unlock everything')),
+              ),
+            ),
+            TextButton(
               onPressed: () => showUpgradeSheet(context),
-              icon: const Icon(Icons.lock_open),
-              label: Text(tr('Unlock — $kFullPrice')),
+              child: Text(tr("See what's included"),
+                  style: const TextStyle(fontSize: 13, color: Color(0xFFC9B6FF))),
             ),
           ],
         ),

@@ -13,6 +13,7 @@ import '../../brand.dart';
 import '../../entitlements.dart';
 import '../../upgrade.dart';
 import '../../l10n/l10n.dart';
+import '../../widgets/polish.dart';
 import '../../export/export_flow.dart';
 import '../tune/eq_preset.dart' show kBuiltInEqPresets;
 import '../voice/voice_take.dart' show saveVoiceWav;
@@ -594,14 +595,24 @@ class _KaraokePageState extends State<KaraokePage> {
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: Wrap(spacing: 8, runSpacing: 4, children: [
-          FilledButton.tonalIcon(onPressed: _importing ? null : _importFiles,
-              icon: const Icon(Icons.upload_file, size: 18), label: Text(tr('Import songs'))),
-          OutlinedButton.icon(onPressed: _importing ? null : _importZip,
-              icon: const Icon(Icons.folder_zip_outlined, size: 18), label: Text(tr('Import .zip'))),
-          if (Entitlements.isDesktop)
-            OutlinedButton.icon(onPressed: _importing ? null : _importFolder,
-                icon: const Icon(Icons.folder_open, size: 18), label: Text(tr('Import folder'))),
+        // Spec #19: equal-width import pair (44dp, 12dp gap).
+        child: Column(children: [
+          Row(children: [
+            Expanded(child: SizedBox(height: 44, child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(backgroundColor: kTonalContainer, foregroundColor: kTonalLabel),
+                onPressed: _importing ? null : _importFiles,
+                icon: const Icon(Icons.upload_file, size: 18), label: Text(tr('Import songs'))))),
+            const SizedBox(width: 12),
+            Expanded(child: SizedBox(height: 44, child: OutlinedButton.icon(
+                onPressed: _importing ? null : _importZip,
+                icon: const Icon(Icons.folder_zip_outlined, size: 18), label: Text(tr('Import .zip'))))),
+          ]),
+          if (Entitlements.isDesktop) ...[
+            const SizedBox(height: 8),
+            SizedBox(width: double.infinity, height: 44, child: OutlinedButton.icon(
+                onPressed: _importing ? null : _importFolder,
+                icon: const Icon(Icons.folder_open, size: 18), label: Text(tr('Import folder')))),
+          ],
         ]),
       ),
       Expanded(
@@ -609,29 +620,34 @@ class _KaraokePageState extends State<KaraokePage> {
             ? Center(child: Padding(padding: const EdgeInsets.all(28),
                 child: Text(tr('Import a folder, some files, or a .zip of karaoke songs (.cdg + .mp3). They get paired and stored, so tapping a song just loads and plays.'),
                     textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, height: 1.4))))
-            : ListView.builder(
+            // Spec #18: 56dp tiles, purple leading icon, hairline dividers.
+            : ListView.separated(
                 itemCount: _library.length,
+                separatorBuilder: (sc, si) => Container(height: 1, color: Colors.white.withValues(alpha: 0.08)),
                 itemBuilder: (c, i) {
                   final s = _library[i];
-                  return ListTile(
-                    leading: Icon(s.hasCdg ? Icons.queue_music : Icons.lyrics_outlined, color: _accent),
-                    title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  return SizedBox(height: 56, child: ListTile(
+                    leading: Icon(s.hasCdg ? Icons.queue_music : Icons.lyrics_outlined, size: 22, color: _accent),
+                    title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, color: Colors.white)),
                     subtitle: s.tuning != null || s.eq != null
                         ? Text(tr('Saved tuning & EQ'), style: const TextStyle(fontSize: 11, color: Colors.white38))
                         : null,
                     onTap: () => _openSong(s),
                     trailing: PopupMenuButton<String>(
                       icon: const Icon(Icons.more_vert, size: 20, color: Colors.white38),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                       onSelected: (v) async {
                         if (v == 'add') { await _addSongToList(s); }
                         else if (v == 'del') { await _store.remove(s, _library); if (mounted) setState(() {}); }
                       },
-                      itemBuilder: (_) => [
+                      itemBuilder: (m) => [
                         PopupMenuItem(value: 'add', child: Row(children: [const Icon(Icons.playlist_add, size: 18), const SizedBox(width: 10), Text(tr('Add to set list'))])),
                         PopupMenuItem(value: 'del', child: Row(children: [const Icon(Icons.delete_outline, size: 18), const SizedBox(width: 10), Text(tr('Remove from library'))])),
                       ],
                     ),
-                  );
+                  ));
                 },
               ),
       ),
@@ -747,16 +763,23 @@ class _KaraokePageState extends State<KaraokePage> {
   }
 
   Widget _stage() {
+    // Spec #20 + copy C3: placeholder so the pre-playback void reads intentional.
+    Widget placeholder(String caption) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.mic, size: 48, color: Colors.white24),
+          const SizedBox(height: 10),
+          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 230),
+              child: Text(caption, textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: Colors.white54))),
+        ]));
     if (_hasCdg) {
       return Container(color: Colors.black, alignment: Alignment.center,
-          child: _cdgImage == null ? const SizedBox.shrink()
+          child: _cdgImage == null
+              ? placeholder(tr('Lyrics will appear here — press Sing to start.'))
               : AspectRatio(aspectRatio: CdgRenderer.w / CdgRenderer.h,
                   child: RawImage(image: _cdgImage, fit: BoxFit.contain, filterQuality: FilterQuality.none)));
     }
     if (_lyrics.isNotEmpty) return _lyricsView();
-    return Center(child: Padding(padding: const EdgeInsets.all(24),
-        child: Text(tr('No lyrics for this song — the music will still play.'),
-            textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54))));
+    return placeholder(tr('No lyrics for this song — the music will still play.'));
   }
 
   Widget _lyricsView() {
@@ -793,31 +816,41 @@ class _KaraokePageState extends State<KaraokePage> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Column(children: [
-                Align(alignment: Alignment.centerLeft, child: Text(tr('Hertz tuning'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
-                Wrap(spacing: 8, children: [
-                  for (final t in const [[432, 'Corrected'], [440, 'Standard']])
-                    ChoiceChip(label: Text('${t[0]} · ${tr(t[1] as String)}'), selected: _tuning == t[0],
-                        onSelected: (_) => _setTuning(t[0] as int)),
+                // Spec #22: structured panel — micro-labels, 4-col preset grid,
+                // sliders in their own sub-card.
+                MicroLabel(tr('Hertz tuning'), top: 0),
+                Row(children: [
+                  for (final t in const [[432, 'Corrected'], [440, 'Standard']]) ...[
+                    if (t[0] == 440) const SizedBox(width: 8),
+                    Expanded(child: SizedBox(height: 38, child: SelectCell(
+                        label: '${t[0]} · ${tr(t[1] as String)}',
+                        selected: _tuning == t[0],
+                        onTap: () => _setTuning(t[0] as int)))),
+                  ],
                 ]),
-                const SizedBox(height: 6),
-                Align(alignment: Alignment.centerLeft, child: Text(tr('EQ presets'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
-                Wrap(spacing: 8, runSpacing: 4, children: [
+                MicroLabel(tr('EQ presets'), top: 16),
+                SelectGrid(columns: 4, cellHeight: 38, children: [
                   for (final p in kBuiltInEqPresets)
-                    ChoiceChip(label: Text(p.name), selected: _eqMatches(p.gains), onSelected: (_) => _applyEq(p.gains)),
+                    SelectCell(label: p.name, selected: _eqMatches(p.gains), onTap: () => _applyEq(p.gains)),
                 ]),
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  for (var i = 0; i < 6; i++)
-                    Expanded(child: Column(children: [
-                      SizedBox(height: 90, child: RotatedBox(quarterTurns: 3, child: Slider(value: _eq[i], min: -12, max: 12,
-                          onChanged: (v) { setState(() => _eq[i] = v); _engine?.setEqBand(i, v); }))),
-                      Text(_eqLabels[i], style: const TextStyle(fontSize: 10, color: Colors.white54)),
-                    ])),
-                ]),
-                const SizedBox(height: 6),
-                Align(alignment: Alignment.centerLeft, child: Text(tr('Headspace · room'), style: const TextStyle(fontSize: 11, color: Colors.white54))),
-                const SizedBox(height: 2),
+                Card(
+                  margin: const EdgeInsets.only(top: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      for (var i = 0; i < 6; i++)
+                        Expanded(child: Column(children: [
+                          SizedBox(height: 90, child: RotatedBox(quarterTurns: 3, child: Slider(value: _eq[i], min: -12, max: 12,
+                              onChanged: (v) { setState(() => _eq[i] = v); _engine?.setEqBand(i, v); }))),
+                          const SizedBox(height: 8),
+                          Text(_eqLabels[i], style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                        ])),
+                    ]),
+                  ),
+                ),
+                MicroLabel(tr('Headspace · room'), top: 16),
                 Align(alignment: Alignment.centerLeft, child: Text(tr('Adds a sense of room to make it sound fuller.'), style: const TextStyle(fontSize: 10, color: Colors.white38))),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 4, children: [
                   for (final r in _rooms)
                     ChoiceChip(label: Text(tr(r.$1)), selected: (_space - r.$2).abs() < 0.01,
@@ -856,19 +889,25 @@ class _KaraokePageState extends State<KaraokePage> {
               onChangeEnd: dur <= 0 ? null : _seek)),
           Text(_fmt(dur), style: const TextStyle(fontSize: 11, color: Colors.white54)),
         ]),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF0B0D18)),
+        // Spec #21: standardized Sing (52dp primary) + disciplined Record.
+        Row(children: [
+          Expanded(child: PrimaryButton(
+            label: _playing ? tr('Pause') : tr('Sing'),
+            icon: _playing ? Icons.pause : Icons.play_arrow,
             onPressed: _togglePlay,
-            icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-            label: Text(_playing ? tr('Pause') : tr('Sing')),
-          ),
-          const SizedBox(width: 10),
-          OutlinedButton.icon(
+          )),
+          const SizedBox(width: 12),
+          Expanded(child: SizedBox(height: 52, child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: Color(0x99E5484D)),
+              foregroundColor: const Color(0xFFE5484D),
+              shape: const StadiumBorder(),
+              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
             onPressed: _startRecording,
-            icon: const Icon(Icons.fiber_manual_record, size: 18, color: Color(0xFFE5484D)),
+            icon: const Icon(Icons.fiber_manual_record, size: 12),
             label: Text(tr('Record')),
-          ),
+          ))),
         ]),
       ]),
     );

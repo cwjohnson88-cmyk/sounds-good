@@ -266,20 +266,32 @@ class _Disclaimer extends StatelessWidget {
       );
 }
 
-class _StepsCard extends StatelessWidget {
+class _StepsCard extends StatefulWidget {
   const _StepsCard({required this.icon, required this.title, required this.steps,
       this.initiallyExpanded = false});
   final IconData icon;
   final String title;
   final List<String> steps;
   final bool initiallyExpanded;
+  @override
+  State<_StepsCard> createState() => _StepsCardState();
+}
+
+class _StepsCardState extends State<_StepsCard> {
+  late bool _open = widget.initiallyExpanded;
+
+  IconData get icon => widget.icon;
+  String get title => widget.title;
+  List<String> get steps => widget.steps;
 
   @override
   Widget build(BuildContext context) {
     return Card(
+      margin: const EdgeInsets.only(bottom: 12),
       child: ExpansionTile(
-        initiallyExpanded: initiallyExpanded,
-        leading: Icon(icon, color: _accent),
+        initiallyExpanded: widget.initiallyExpanded,
+        onExpansionChanged: (v) => setState(() => _open = v),
+        leading: Icon(icon, size: 22, color: _open ? _accent : Colors.white54),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
         childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
         children: [
@@ -288,11 +300,11 @@ class _StepsCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Container(
-                  width: 22, height: 22, alignment: Alignment.center,
-                  margin: const EdgeInsets.only(right: 10, top: 1),
-                  decoration: const BoxDecoration(color: Color(0x339D7BFF), shape: BoxShape.circle),
+                  width: 24, height: 24, alignment: Alignment.center,
+                  margin: const EdgeInsets.only(right: 12),
+                  decoration: const BoxDecoration(color: Color(0x299D7BFF), shape: BoxShape.circle),
                   child: Text('${i + 1}',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _accent)),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFC9B6FF))),
                 ),
                 Expanded(child: Text(steps[i], style: const TextStyle(fontSize: 13, height: 1.4))),
               ]),
@@ -303,18 +315,30 @@ class _StepsCard extends StatelessWidget {
   }
 }
 
-class _GuideCard extends StatelessWidget {
+class _GuideCard extends StatefulWidget {
   const _GuideCard({required this.icon, required this.title, required this.points});
   final IconData icon;
   final String title;
   final List<String> points;
+  @override
+  State<_GuideCard> createState() => _GuideCardState();
+}
+
+class _GuideCardState extends State<_GuideCard> {
+  bool _open = false;
+
+  IconData get icon => widget.icon;
+  String get title => widget.title;
+  List<String> get points => widget.points;
 
   @override
   Widget build(BuildContext context) {
     return Card(
+      margin: const EdgeInsets.only(bottom: 12),
       child: ExpansionTile(
+        onExpansionChanged: (v) => setState(() => _open = v),
         initiallyExpanded: true,
-        leading: Icon(icon, color: _accent),
+        leading: Icon(icon, size: 22, color: _open ? _accent : Colors.white54),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
         childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
         children: [

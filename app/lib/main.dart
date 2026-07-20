@@ -95,6 +95,13 @@ class SoundsGoodApp extends StatelessWidget {
             brightness: Brightness.dark,
           ),
           useMaterial3: true,
+          // Design polish #5: unified card container — radius 16, surface tint
+          // nudged toward the blue-black brand base (approved flagged change).
+          cardTheme: CardThemeData(
+            color: const Color(0xFF1A1D2A),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            elevation: 0,
+          ),
         ),
         home: const _Root(),
       ),

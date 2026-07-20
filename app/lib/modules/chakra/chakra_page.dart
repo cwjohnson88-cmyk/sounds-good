@@ -148,9 +148,9 @@ class _ChakraCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(children: [
-                        Text(tr(tone.chakra), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        Text(tr(tone.chakra), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                         const SizedBox(width: 6),
-                        Text(tone.sanskrit, style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                        Text(tone.sanskrit, style: const TextStyle(fontSize: 11, color: Colors.white38)),
                       ]),
                       const SizedBox(height: 2),
                       Text('${tone.hz} Hz · ${tr(tone.label)}', style: const TextStyle(fontSize: 13, color: Colors.white70)),

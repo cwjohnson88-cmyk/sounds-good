@@ -10,6 +10,7 @@ import '../voice/voice_take.dart' show saveVoiceWav;
 import '../../entitlements.dart';
 import '../../upgrade.dart';
 import '../../l10n/l10n.dart';
+import '../../widgets/polish.dart';
 import '../../export/export_flow.dart';
 import '../../util/num_format.dart';
 import '../../widgets/volume_bar.dart';
@@ -836,6 +837,35 @@ class _ComposerPageState extends State<ComposerPage> {
     });
   }
 
+  // Spec #30: outlined palette button (18dp icon, 13sp tonal label).
+  Widget _paletteBtn(IconData icon, String label, VoidCallback onTap) => OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          side: const BorderSide(color: kWhite16),
+          foregroundColor: kTonalLabel,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+        ),
+        onPressed: onTap,
+        icon: Icon(icon, size: 18),
+        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      );
+
+  // Spec #31: 40dp scene toolbar text button.
+  Widget _sceneBtn(IconData icon, String label, VoidCallback? onTap) => SizedBox(
+        height: 40,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: kTonalLabel,
+            disabledForegroundColor: Colors.white38,
+            textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
+          onPressed: onTap,
+          icon: Icon(icon, size: 18),
+          label: Text(label),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     if (!isFull) {
@@ -857,70 +887,82 @@ class _ComposerPageState extends State<ComposerPage> {
         Text(tr('Layer instruments, tones, ambience, and your own audio into a meditation track.'),
             style: TextStyle(color: Colors.white70)),
         const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: _openInstrumentsSheet,
-            icon: const Icon(Icons.piano, size: 20),
-            label: Text(tr('Instruments  ▾')),
-            style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF0B0D18)),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          OutlinedButton.icon(onPressed: _addToneSheet, icon: const Icon(Icons.music_note, size: 18), label: Text(tr('Tone'))),
-          OutlinedButton.icon(onPressed: _addBinauralSheet, icon: const Icon(Icons.graphic_eq, size: 18), label: Text(tr('Binaural'))),
-          OutlinedButton.icon(onPressed: _addAmbienceSheet, icon: const Icon(Icons.waves, size: 18), label: Text(tr('Ambience'))),
-          OutlinedButton.icon(onPressed: _addFile, icon: const Icon(Icons.audiotrack, size: 18), label: Text(tr('Audio file'))),
-          OutlinedButton.icon(onPressed: _recordVoiceSheet, icon: const Icon(Icons.mic_none, size: 18), label: Text(tr('Voice'))),
-        ]),
-        const SizedBox(height: 8),
-        Row(children: [
-          TextButton.icon(
-            onPressed: _newMeditation,
-            icon: const Icon(Icons.note_add_outlined, size: 18),
-            label: Text(tr('New')),
-          ),
-          const SizedBox(width: 2),
-          TextButton.icon(
-            onPressed: _layers.isEmpty ? null : _saveScene,
-            icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-            label: Text(tr('Save')),
-          ),
-          const SizedBox(width: 2),
-          TextButton.icon(
-            onPressed: _openScenesSheet,
-            icon: const Icon(Icons.folder_open_outlined, size: 18),
-            label: Text(_scenes.isEmpty ? tr('Load') : '${tr('Load')} (${_scenes.length})'),
-          ),
-        ]),
-        const SizedBox(height: 8),
-
-        // Track length — set this first; the timeline below spans this length so
-        // you can place each sound at an exact time.
-        Text(tr('TRACK LENGTH'),
-            style: const TextStyle(fontSize: 11, letterSpacing: 1.2, color: Colors.white54, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          for (final m in const [1, 2, 5, 10, 20, 30, 60])
-            ChoiceChip(
-              label: Text('$m ${tr('min')}'),
-              selected: _trackLen.round() == m * 60,
-              onSelected: (_) => setState(() => _trackLen = (m * 60).toDouble()),
+        // Spec #30: source palette grouped into an ADD A LAYER card.
+        Card(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            MicroLabel(tr('Add a layer'), top: 0),
+            SizedBox(
+              width: double.infinity, height: 48,
+              child: FilledButton.icon(
+                onPressed: _openInstrumentsSheet,
+                icon: const Icon(Icons.piano, size: 20),
+                label: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(tr('Instruments')),
+                  const Icon(Icons.arrow_drop_down, size: 20),
+                ]),
+                style: FilledButton.styleFrom(
+                    backgroundColor: _accent, foregroundColor: const Color(0xFF0B0D18),
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              ),
             ),
-          // Type in an exact time.
-          ActionChip(
-            avatar: const Icon(Icons.schedule, size: 18),
-            label: Text(_isPresetLen ? tr('Custom…') : _fmtT(_trackLen)),
-            onPressed: _editTrackLength,
+            const SizedBox(height: 8),
+            SelectGrid(columns: 2, cellHeight: 42, children: [
+              _paletteBtn(Icons.music_note, tr('Tone'), _addToneSheet),
+              _paletteBtn(Icons.graphic_eq, tr('Binaural'), _addBinauralSheet),
+              _paletteBtn(Icons.waves, tr('Ambience'), _addAmbienceSheet),
+              _paletteBtn(Icons.audio_file, tr('Audio file'), _addFile),
+            ]),
+            const SizedBox(height: 8),
+            SizedBox(width: double.infinity, height: 42,
+                child: _paletteBtn(Icons.mic, tr('Voice'), _recordVoiceSheet)),
+          ]),
+        )),
+        // Spec #31: right-aligned scene toolbar.
+        Row(children: [
+          MicroLabel(tr('Scene'), top: 12),
+          const Spacer(),
+          _sceneBtn(Icons.note_add, tr('New'), _newMeditation),
+          _sceneBtn(Icons.save, tr('Save'), _layers.isEmpty ? null : _saveScene),
+          _sceneBtn(Icons.folder_open,
+              _scenes.isEmpty ? tr('Load') : '${tr('Load')} (${_scenes.length})', _openScenesSheet),
+        ]),
+
+        // Spec #32: track length as a uniform 4-col grid.
+        MicroLabel(tr('Track length'), top: 12),
+        SelectGrid(columns: 4, cellHeight: 38, children: [
+          for (final m in const [1, 2, 5, 10, 20, 30, 60])
+            SelectCell(
+              label: '$m ${tr('min')}',
+              selected: _trackLen.round() == m * 60,
+              onTap: () => setState(() => _trackLen = (m * 60).toDouble()),
+            ),
+          SelectCell(
+            label: _isPresetLen ? tr('Custom') : _fmtT(_trackLen),
+            icon: Icons.schedule,
+            selected: !_isPresetLen,
+            onTap: _editTrackLength,
           ),
         ]),
         const SizedBox(height: 12),
 
         if (_layers.isEmpty)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text(tr('No layers yet. Add tones, ambience, or audio above, then press Play.'),
-                  textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54)))
+          // Spec #33 + copy C2: drop-zone-style empty state.
+          CustomPaint(
+            painter: const DashedRectPainter(radius: 16),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(22),
+              child: Column(children: [
+                const Icon(Icons.layers, size: 32, color: Colors.white38),
+                const SizedBox(height: 8),
+                Text(tr('No layers yet. Add tones, ambience, or audio above, then press Play track.'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13, color: Colors.white54)),
+              ]),
+            ),
+          )
         else ...[
           // 3D stage — visible as soon as there's a placeable (non-binaural) layer.
           if (_layers.any((l) => l.canSpatialize)) ...[
@@ -984,19 +1026,18 @@ class _ComposerPageState extends State<ComposerPage> {
             onChangeEnd: (v) { _engine?.seekSec(v); _scrubbing = false; },
           ),
         ],
-        SizedBox(
-          height: 52,
-          child: FilledButton.icon(
-            onPressed: _layers.isEmpty ? null : _togglePlay,
-            icon: Icon(_playing ? Icons.stop_rounded : Icons.play_arrow_rounded),
-            label: Text(_playing ? tr('Stop') : tr('Play track')),
-            style: FilledButton.styleFrom(
-              backgroundColor: _playing ? Colors.redAccent.shade200 : _accent,
-              foregroundColor: const Color(0xFF0B0D18),
-              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-          ),
+        PrimaryButton(
+          label: _playing ? tr('Stop') : tr('Play track'),
+          icon: _playing ? Icons.stop_rounded : Icons.play_arrow_rounded,
+          background: _playing ? const Color(0xFFE5484D) : _accent,
+          foreground: _playing ? Colors.white : const Color(0xFF0B0D18),
+          onPressed: _layers.isEmpty ? null : _togglePlay,
         ),
+        if (_layers.isEmpty) ...[
+          const SizedBox(height: 6),
+          Center(child: Text(tr('Add a layer to enable playback.'),
+              style: const TextStyle(fontSize: 11, color: Colors.white38))),
+        ],
         const SizedBox(height: 8),
         VolumeBar(value: _volume, onChanged: (v) { setState(() => _volume = v); _engine?.volumeLevel = v; }),
 

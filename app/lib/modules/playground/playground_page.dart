@@ -8,6 +8,7 @@ import '../../upgrade.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/volume_bar.dart';
 import '../../widgets/brand_footer.dart';
+import '../../widgets/polish.dart';
 import 'preset.dart';
 import 'preset_store.dart';
 
@@ -207,6 +208,16 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
     await _store.save(_userPresets);
   }
 
+  // Spec #10: one channel-level row — leading L/R, slider, live value.
+  Widget _channelRow(String side, double vol, ValueChanged<double> onChanged) => Row(children: [
+        SizedBox(width: 14, child: Text(side,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white54))),
+        Expanded(child: Slider(value: (vol * 100).clamp(0, 100).toDouble(), min: 0, max: 100,
+            onChanged: (v) => onChanged(v / 100))),
+        SizedBox(width: 28, child: Text((vol * 100).toStringAsFixed(0), textAlign: TextAlign.end,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _accent))),
+      ]);
+
   @override
   Widget build(BuildContext context) {
     if (_loadError != null) {
@@ -225,7 +236,7 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
     return ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          // Live readouts from the native engine.
+          // Live readouts — the beat is the hero number (spec #8).
           Card(
             child: Padding(
               padding: const EdgeInsets.all(18),
@@ -233,43 +244,44 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       _Readout(tr('Left'), '${fmtHz(leftF)} Hz'),
                       _Readout(tr('Center beat'), '${fmtHz(_beat)} Hz', accent: true),
                       _Readout(tr('Right'), '${fmtHz(rightF)} Hz'),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Text(tr(bandFor(_beat)), style: Theme.of(context).textTheme.titleMedium),
+                  Container(
+                    margin: const EdgeInsets.only(top: 12, bottom: 10),
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.08),
+                  ),
+                  Text(tr(bandFor(_beat)),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 13, color: Colors.white70)),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 16),
-          SizedBox(
-            height: 56,
-            child: FilledButton.icon(
-              onPressed: _togglePlay,
-              icon: Icon(_playing ? Icons.stop_rounded : Icons.play_arrow_rounded),
-              label: Text(_playing ? tr('Stop') : tr('Play')),
-              style: FilledButton.styleFrom(
-                backgroundColor: _playing ? Colors.redAccent.shade200 : _accent,
-                foregroundColor: const Color(0xFF0B0D18),
-                textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-              ),
-            ),
+          PrimaryButton(
+            label: _playing ? tr('Stop') : tr('Play'),
+            icon: _playing ? Icons.stop_rounded : Icons.play_arrow_rounded,
+            background: _playing ? const Color(0xFFE5484D) : _accent,
+            foreground: _playing ? Colors.white : const Color(0xFF0B0D18),
+            onPressed: _togglePlay,
           ),
-          const SizedBox(height: 16),
 
-          _SectionLabel(tr('Starting points')),
-          Wrap(
-            spacing: 8, runSpacing: 8,
+          MicroLabel(tr('Starting points')),
+          SelectGrid(
+            columns: 2,
+            cellHeight: 40,
             children: [
               for (final p in kCuratedPresets)
-                ChoiceChip(
-                  label: Text(tr(p.name)),
+                SelectCell(
+                  label: tr(p.name),
                   selected: _activeBand == 'c:${p.name}',
-                  onSelected: (_) => _loadPreset(p, 'c:${p.name}', band: true),
+                  onTap: () => _loadPreset(p, 'c:${p.name}', band: true),
                 ),
             ],
           ),
@@ -289,10 +301,19 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
                 step: 0.1, // fine 0.1 Hz steps
                 onChanged: (v) { _beat = v; _apply(band: true); },
               ),
-              _Slider(label: tr('Left level'), value: _volL * 100, min: 0, max: 100, suffix: '',
-                  onChanged: (v) { _volL = v / 100; _apply(); }),
-              _Slider(label: tr('Right level'), value: _volR * 100, min: 0, max: 100, suffix: '',
-                  onChanged: (v) { _volR = v / 100; _apply(); }),
+              // Channel levels grouped into one card (spec #10).
+              Card(
+                margin: const EdgeInsets.only(top: 12),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    MicroLabel(tr('Channel levels'), top: 0),
+                    _channelRow('L', _volL, (v) { _volL = v; _apply(); }),
+                    const SizedBox(height: 16),
+                    _channelRow('R', _volR, (v) { _volR = v; _apply(); }),
+                  ]),
+                ),
+              ),
             ]),
           ),
           VolumeBar(value: _volume, onChanged: (v) { _volume = v; _apply(); }),
@@ -316,7 +337,7 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
                     onChanged: (v) { _spaceAmount = v / 100; _apply(); }),
 
               const SizedBox(height: 16),
-              _SectionLabel(tr('Save current as a preset')),
+              MicroLabel(tr('Save current as a preset'), top: 16),
               Row(
                 children: [
                   Expanded(
@@ -366,18 +387,6 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text.toUpperCase(),
-            style: const TextStyle(
-                fontSize: 11, letterSpacing: 1.5, color: Colors.white54, fontWeight: FontWeight.w600)),
-      );
-}
-
 class _Readout extends StatelessWidget {
   const _Readout(this.label, this.value, {this.accent = false});
   final String label;
@@ -385,13 +394,17 @@ class _Readout extends StatelessWidget {
   final bool accent;
   @override
   Widget build(BuildContext context) {
+    // Spec #8: caps labels 11sp white54; L/R 22sp w700 white; beat 28sp purple.
     return Column(
       children: [
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.white54)),
+        Text(label.toUpperCase(),
+            style: const TextStyle(
+                fontSize: 11, letterSpacing: 1.2, color: Colors.white54,
+                fontWeight: FontWeight.w500)),
         const SizedBox(height: 4),
         Text(value,
             style: TextStyle(
-                fontSize: 20, fontWeight: FontWeight.bold,
+                fontSize: accent ? 28 : 22, fontWeight: FontWeight.w700,
                 color: accent ? _accent : Colors.white)),
       ],
     );
@@ -413,15 +426,18 @@ class _Slider extends StatelessWidget {
   final ValueChanged<double> onChanged;
   @override
   Widget build(BuildContext context) {
-    final label2 = '$label: ${suffix == 'Hz' ? fmtHz(value) : value.toStringAsFixed(0)} $suffix';
+    // Spec #3: label left, live value right in purple, slider beneath.
+    final valueText =
+        '${suffix == 'Hz' ? fmtHz(value) : value.toStringAsFixed(0)}${suffix.isEmpty ? '' : ' $suffix'}';
     final slider = Slider(value: value.clamp(min, max).toDouble(), min: min, max: max, onChanged: onChanged);
+    final header = Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: SliderHeader(label: label, value: valueText),
+    );
     if (step == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(padding: const EdgeInsets.only(top: 8), child: Text(label2)),
-          slider,
-        ],
+        children: [header, slider],
       );
     }
     void bump(double dir) {
@@ -429,16 +445,20 @@ class _Slider extends StatelessWidget {
       final snapped = (value / s).round() * s;     // align to the step grid…
       onChanged((snapped + dir * s).clamp(min, max).toDouble()); // …then ± one step
     }
+    // Spec #11: 44dp nudge targets, remove_circle / add_circle 22dp white70.
+    Widget nudge(IconData icon, String tip, VoidCallback onTap) => IconButton(
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        iconSize: 22,
+        color: Colors.white70,
+        icon: Icon(icon), tooltip: tip, onPressed: onTap);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(padding: const EdgeInsets.only(top: 8), child: Text(label2)),
+        header,
         Row(children: [
-          IconButton(visualDensity: VisualDensity.compact, iconSize: 24,
-              icon: const Icon(Icons.remove_circle_outline), tooltip: '−$step', onPressed: () => bump(-1)),
+          nudge(Icons.remove_circle, '−$step', () => bump(-1)),
           Expanded(child: slider),
-          IconButton(visualDensity: VisualDensity.compact, iconSize: 24,
-              icon: const Icon(Icons.add_circle_outline), tooltip: '+$step', onPressed: () => bump(1)),
+          nudge(Icons.add_circle, '+$step', () => bump(1)),
         ]),
       ],
     );
