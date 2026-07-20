@@ -216,6 +216,23 @@ Tagline: "Enhanced frequency tuning experience."
   path can't be verified via adb — user must test on phone (v6 APK built; A42 was
   offline at install time — install pending reconnect). BT latency is inherent (~0.1-0.3s);
   wired earbuds recommended in-UI.
+- 🎨 DESIGN POLISH ROUND 1 IMPLEMENTED (2026-07-20): the design team returned a
+  48-change spec (Downloads "Polish Spec and Mockups Review.zip" -> handoff/SPEC.md +
+  7 annotated mockups) following the Design Brief's delivery contract; ALL 48 changes
+  implemented 1:1 + the copy table (C1 Songs-tab fix as title+caption, C2 "Play track",
+  C3 karaoke empty-stage, C4 composer disabled-play caption). NEW lib/widgets/polish.dart
+  = the shared spec components (MicroLabel, PrimaryButton 52dp stadium, SliderHeader
+  label/value rows, SelectGrid/SelectCell uniform chip grids, SelectTile icon tiles,
+  EdgeFadeScroller, DashedRectPainter, PressScale, detentTick haptics, kTonalContainer/
+  kTonalLabel C9B6FF pair, kWhite16). Card theme: radius 16 + #1A1D2A tint (approved
+  flagged change). Every page restyled (see commit 40cf043 for the per-page list).
+  DEVIATIONS noted to design: #42 title uses a separately-translated "part of the full
+  version" fragment (ru/th word order); #21 record-dot pulse not implemented; #45/47
+  satisfied by stock M3 behavior. l10n now 602/lang. VERIFIED on the A42 (v11 creator
+  build) with QA screenshots matching mockups 01/02/04/05/06; QA return package =
+  Downloads/SoundsGreat-Polish-QA.zip (screenshots + answers to the spec's open
+  questions + deviations, cited by change number). Windows built + deployed both paths,
+  launch-verified. REMINDER for round 2: reference design changes BY NUMBER.
 - ⭐ APP RENAMED "Sounds Good" -> "Sounds Great" (2026-06-20): to avoid Play Store
   confusion with an existing "Sounds Good" earbuds app. ALL visible names changed
   (app ×2, website, store copy + 4-lang listings, images, splash/wordmark via live
