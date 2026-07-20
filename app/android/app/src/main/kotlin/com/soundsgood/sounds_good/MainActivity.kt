@@ -92,7 +92,7 @@ class MainActivity : FlutterActivity() {
                         catch (e: Exception) { runOnUiThread { result.error("cache_failed", e.message, null) } }
                     }
                 }
-                "albumArt" -> io.execute {
+                "albumArt" -> ioArt.execute {
                     val r = try { albumArt(call.argument<String>("albumId"), call.argument<String>("uri")) } catch (e: Exception) { null }
                     runOnUiThread { result.success(r) }
                 }
@@ -193,6 +193,10 @@ class MainActivity : FlutterActivity() {
     // Dedicated single worker for the actively-tapped track's copy so it isn't
     // queued behind background prefetch/album-art work on the shared pool.
     private val ioPlay = java.util.concurrent.Executors.newSingleThreadExecutor()
+    // Dedicated workers for album-art extraction: thumbnails used to share `io`
+    // with multi-MB audio cache copies, so a long list's art crawled in behind
+    // prefetch work. Art requests are small/bursty — give them their own lane.
+    private val ioArt = java.util.concurrent.Executors.newFixedThreadPool(2)
 
     // Folder-name segments that are containers, not the artist folder. The artist
     // folder is the first segment AFTER the last of these (e.g. Music/Band/Album -> Band).

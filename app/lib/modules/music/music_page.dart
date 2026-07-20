@@ -247,6 +247,7 @@ class _MusicPageState extends State<MusicPage> {
     Entitlements.instance.removeListener(_onEnt);
     LocaleController.instance.removeListener(_onEnt);
     _ticker?.cancel();
+    _artBatch?.cancel();
     _scrollController.dispose();
     _newPlController.dispose();
     _eqNameController.dispose();
@@ -1094,11 +1095,17 @@ class _MusicPageState extends State<MusicPage> {
           decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(radius)),
           child: Icon(fallbackIcon, color: Colors.white24, size: size * 0.42),
         );
+    // Decode at DISPLAY resolution, not the file's (album art is often 1000px+
+    // for a 46px thumb): far faster first paint, and the decoded entries are
+    // small enough to stay in the image cache — scroll-back is instant instead
+    // of re-decoding.
+    final px = (size * MediaQuery.devicePixelRatioOf(context)).round();
     // Imported (desktop) tracks carry their own extracted cover-art file.
     if (t.artPath != null) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: Image.file(File(t.artPath!), width: size, height: size, fit: BoxFit.cover,
+            cacheWidth: px,
             gaplessPlayback: true, errorBuilder: (c, e, s) => fallback()),
       );
     }
@@ -1109,12 +1116,24 @@ class _MusicPageState extends State<MusicPage> {
       return ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: Image.file(File(p), width: size, height: size, fit: BoxFit.cover,
+            cacheWidth: px,
             gaplessPlayback: true, errorBuilder: (c, e, s) => fallback()),
       );
     }
-    // Not resolved yet — fetch once, then rebuild so the art appears.
-    MediaStoreService.resolveArt(t).then((_) { if (mounted) setState(() {}); });
+    // Not resolved yet — fetch once, then rebuild so the art appears. Arrivals
+    // are BATCHED into one rebuild per window: with a long list, one-setState-
+    // per-thumbnail meant dozens of full-page rebuilds while scrolling.
+    MediaStoreService.resolveArt(t).then((_) => _artArrived());
     return fallback();
+  }
+
+  Timer? _artBatch;
+  void _artArrived() {
+    if (!mounted || _artBatch != null) return;
+    _artBatch = Timer(const Duration(milliseconds: 80), () {
+      _artBatch = null;
+      if (mounted) setState(() {});
+    });
   }
 
   // One song row, played within [queue] at [index]. Shows cover art + title/artist.
