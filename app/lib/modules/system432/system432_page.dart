@@ -225,7 +225,6 @@ class _System432PageState extends State<System432Page> {
         ),
       ]))),
       const SizedBox(height: 16),
-      const Divider(),
       const BrandFooter(),
     ]);
   }

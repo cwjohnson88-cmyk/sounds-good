@@ -213,7 +213,6 @@ class _HearPageState extends State<HearPage> {
         ),
       ]))),
       const SizedBox(height: 16),
-      const Divider(),
       const BrandFooter(),
     ]);
   }

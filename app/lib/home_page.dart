@@ -327,7 +327,9 @@ class _TrialStatusTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Entitlements.instance,
+      // Merge: entitlement flips AND language changes both refresh instantly
+      // (this tile is const-constructed, so a parent setState can't reach it).
+      listenable: Listenable.merge([Entitlements.instance, LocaleController.instance]),
       builder: (context, _) {
         final ent = Entitlements.instance;
         if (ent.isFull && !ent.inTrial) return const SizedBox.shrink(); // purchased / desktop
