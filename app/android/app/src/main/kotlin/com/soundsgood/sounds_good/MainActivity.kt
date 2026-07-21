@@ -188,15 +188,27 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) { /* don't crash if the OS refuses (e.g. background limits) */ }
     }
 
+    // AUDIO-SAFE thread factory: every background worker runs at
+    // THREAD_PRIORITY_BACKGROUND so file copies + art extraction can NEVER
+    // compete with the real-time audio callback for CPU (that contention =
+    // underruns = audible skips, especially on budget phones). The C++ decode
+    // workers already do this (nice +5/+10); these Kotlin pools must too.
+    private fun bgFactory(name: String) = java.util.concurrent.ThreadFactory { r ->
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            r.run()
+        }, name)
+    }
     // Background worker for MediaStore queries + file copies (keeps the UI thread free).
-    private val io = java.util.concurrent.Executors.newFixedThreadPool(2)
+    private val io = java.util.concurrent.Executors.newFixedThreadPool(2, bgFactory("sg-io"))
     // Dedicated single worker for the actively-tapped track's copy so it isn't
     // queued behind background prefetch/album-art work on the shared pool.
-    private val ioPlay = java.util.concurrent.Executors.newSingleThreadExecutor()
+    // (Also background priority: it's I/O-bound, so this costs no tap latency.)
+    private val ioPlay = java.util.concurrent.Executors.newSingleThreadExecutor(bgFactory("sg-io-play"))
     // Dedicated workers for album-art extraction: thumbnails used to share `io`
     // with multi-MB audio cache copies, so a long list's art crawled in behind
     // prefetch work. Art requests are small/bursty — give them their own lane.
-    private val ioArt = java.util.concurrent.Executors.newFixedThreadPool(2)
+    private val ioArt = java.util.concurrent.Executors.newFixedThreadPool(2, bgFactory("sg-io-art"))
 
     // Folder-name segments that are containers, not the artist folder. The artist
     // folder is the first segment AFTER the last of these (e.g. Music/Band/Album -> Band).

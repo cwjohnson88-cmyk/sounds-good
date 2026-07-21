@@ -538,10 +538,12 @@ bool FilePlayer::start() {
     cfg.performanceProfile       = ma_performance_profile_conservative;
     // Music has no realtime interaction, so trade a little latency for a deeper
     // buffer — extra headroom rides out the odd CPU spike (e.g. a background
-    // preload render) without the audio dropping out mid-song. Kept moderate
-    // (~180 ms) so the first sound after pressing play isn't noticeably delayed.
+    // preload render) without the audio dropping out mid-song. Deepened 6→8
+    // periods (~240 ms) after skip reports on a budget phone (Redmi 14C):
+    // period SIZE stays 30 ms so callback cadence and start latency are
+    // unchanged; the extra periods are pure underrun cushion.
     cfg.periodSizeInMilliseconds = 30;
-    cfg.periods = 6;
+    cfg.periods = 8;
     // Put output on Android's MEDIA stream so the phone's volume buttons control
     // it (and it ducks/pauses correctly). Ignored on desktop.
     cfg.aaudio.usage     = ma_aaudio_usage_media;
