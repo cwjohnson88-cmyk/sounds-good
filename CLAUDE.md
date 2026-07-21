@@ -216,6 +216,18 @@ Tagline: "Enhanced frequency tuning experience."
   path can't be verified via adb — user must test on phone (v6 APK built; A42 was
   offline at install time — install pending reconnect). BT latency is inherent (~0.1-0.3s);
   wired earbuds recommended in-UI.
+- 🛡️ AUDIO HARDENING vs SKIPS (2026-07-21, v12): user heard skips + "degradation" on
+  the Redmi 14C (budget CPU) after v10/v11. VERIFIED FIRST: git log shows ZERO
+  FilePlayer/DSP commits since the known-good build and the full native suite (incl.
+  click_test + numpy cross-check) passes — signal chain bit-identical, so "degradation"
+  = the stutter events, not the DSP. ROOT CAUSE: MainActivity's Kotlin worker pools
+  (io×2 + ioPlay + ioArt×2 — ioArt added in the v10 thumbnail speed-up) ran at DEFAULT
+  thread priority and competed with the realtime audio callback. FIX: all pools now use
+  a THREAD_PRIORITY_BACKGROUND ThreadFactory (bgFactory in MainActivity — mirror of the
+  C++ decode workers' nice+5/+10), + FilePlayer device buffer deepened 6→8 periods
+  (~240ms; period size unchanged so start latency same). ⚠️ LESSON: any new Android-side
+  executor MUST use bgFactory — default-priority background threads = underruns on weak
+  phones. v12 installed on BOTH phones; user listening test pending.
 - 🎨 DESIGN POLISH ROUND 1 IMPLEMENTED (2026-07-20): the design team returned a
   48-change spec (Downloads "Polish Spec and Mockups Review.zip" -> handoff/SPEC.md +
   7 annotated mockups) following the Design Brief's delivery contract; ALL 48 changes
