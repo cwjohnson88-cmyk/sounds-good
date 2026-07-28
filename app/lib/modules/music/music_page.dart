@@ -918,79 +918,133 @@ class _MusicPageState extends State<MusicPage> {
     // Collapse the long browse list into a tidy now-playing view once something
     // is playing; a "Browse library" button brings the list back.
     final showList = _showList || !has;
-    return ListView(
-      controller: _scrollController,
-      padding: const EdgeInsets.all(20),
-      children: [
-        if (showList) ...[
-          // Spec #12: right-edge fade signals the chip row scrolls.
-          EdgeFadeScroller(
-            child: Row(children: [
-              for (final m in const [(4, 'Playlists'), (1, 'Albums'), (2, 'Artists'), (3, 'Genres'), (0, 'Songs')])
-                Padding(padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(tr(m.$2)),
-                    selected: _view == m.$1,
-                    onSelected: (_) { setState(() { _view = m.$1; _groupSel = null; _albumSel = null; }); _scrollTop(); },
-                  )),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          // Make populating the library reachable from EVERY tab (not just Songs),
-          // so a fresh install — which opens on Playlists — always shows a way to
-          // add music. Android = scan the device; desktop = import files/folder.
-          if (MediaStoreService.supported) ...[
-            // Spec #13: tonal so the first-run action reads as actionable.
-            SizedBox(width: double.infinity, height: 44, child: FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: kTonalContainer,
-                  foregroundColor: kTonalLabel,
-                  textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                ),
-                onPressed: _scanning ? null : () => _scanDevice(),
-                icon: _scanning
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.library_music, size: 20),
-                label: Text(tr('Scan device for music')))),
-            const SizedBox(height: 12),
-          ] else ...[
-            Row(children: [
-              Expanded(child: OutlinedButton.icon(
-                  onPressed: _import,
-                  icon: const Icon(Icons.note_add_outlined, size: 18),
-                  label: Text(tr('Import files')))),
-              const SizedBox(width: 8),
-              Expanded(child: OutlinedButton.icon(
-                  onPressed: _importFolder,
-                  icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-                  label: Text(tr('Import folder')))),
-            ]),
-            const SizedBox(height: 12),
-          ],
-          if (_view == 0) ..._libraryView()
-          else if (_view == 4) ..._playlistsView()
-          else ..._groupedView(_view),
-        ] else
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () { setState(() => _showList = true); _scrollTop(); },
-              icon: const Icon(Icons.library_music_outlined, size: 18),
-              label: Text(tr('Browse library')),
+    // Drilled into an artist / album / genre: the browse OWNS the whole screen
+    // (chips, transport, effects all hidden — only that band's stuff is
+    // visible) and the playing track shrinks to a mini-player bar pinned at
+    // the bottom. Back arrow (or tapping the bar) leaves the drill.
+    final drilled = showList && _groupSel != null &&
+        (_view == 1 || _view == 2 || _view == 3);
+
+    return Column(children: [
+      Expanded(child: ListView(
+        controller: _scrollController,
+        padding: const EdgeInsets.all(20),
+        children: [
+          if (showList) ...[
+            if (!drilled) ...[
+              // Spec #12: right-edge fade signals the chip row scrolls.
+              EdgeFadeScroller(
+                child: Row(children: [
+                  for (final m in const [(4, 'Playlists'), (1, 'Albums'), (2, 'Artists'), (3, 'Genres'), (0, 'Songs')])
+                    Padding(padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(tr(m.$2)),
+                        selected: _view == m.$1,
+                        onSelected: (_) { setState(() { _view = m.$1; _groupSel = null; _albumSel = null; }); _scrollTop(); },
+                      )),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              // Make populating the library reachable from EVERY tab (not just Songs),
+              // so a fresh install — which opens on Playlists — always shows a way to
+              // add music. Android = scan the device; desktop = import files/folder.
+              if (MediaStoreService.supported) ...[
+                // Spec #13: tonal so the first-run action reads as actionable.
+                SizedBox(width: double.infinity, height: 44, child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: kTonalContainer,
+                      foregroundColor: kTonalLabel,
+                      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                    ),
+                    onPressed: _scanning ? null : () => _scanDevice(),
+                    icon: _scanning
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.library_music, size: 20),
+                    label: Text(tr('Scan device for music')))),
+                const SizedBox(height: 12),
+              ] else ...[
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(
+                      onPressed: _import,
+                      icon: const Icon(Icons.note_add_outlined, size: 18),
+                      label: Text(tr('Import files')))),
+                  const SizedBox(width: 8),
+                  Expanded(child: OutlinedButton.icon(
+                      onPressed: _importFolder,
+                      icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                      label: Text(tr('Import folder')))),
+                ]),
+                const SizedBox(height: 12),
+              ],
+            ],
+            if (_view == 0) ..._libraryView()
+            else if (_view == 4) ..._playlistsView()
+            else ..._groupedView(_view),
+          ] else
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () { setState(() => _showList = true); _scrollTop(); },
+                icon: const Icon(Icons.library_music_outlined, size: 18),
+                label: Text(tr('Browse library')),
+              ),
             ),
+
+          if (!drilled) ...[
+            // ---- transport + effects (hidden while drilled into a band) ----
+            _transport(),
+            const SizedBox(height: 8),
+            // EQ presets + volume (capped) are free; the rest of the panel is locked
+            // for the free tier (see the Gated wrappers inside _effectsPanel).
+            _effectsPanel(),
+            const SizedBox(height: 12),
+            const BrandFooter(),
+          ],
+        ],
+      )),
+      if (drilled && has) _miniBar(),
+    ]);
+  }
+
+  /// Mini-player pinned under a drill-down: thumb + title + play/pause. The
+  /// music keeps playing while you browse; tapping the bar jumps back to the
+  /// full now-playing view (big art + controls).
+  Widget _miniBar() {
+    final cur = _queue[_current];
+    return Material(
+      color: const Color(0xFF1A1D2A),
+      child: InkWell(
+        onTap: () => setState(() { _groupSel = null; _albumSel = null; _showList = false; }),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+            child: Row(children: [
+              _artThumb(cur, 40, radius: 8),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(cur.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                if ((cur.artist ?? '').trim().isNotEmpty)
+                  Text(cur.artist!.trim(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: Colors.white54)),
+              ])),
+              IconButton(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                icon: Icon(_playing ? Icons.pause : Icons.play_arrow, size: 26, color: _accent),
+                tooltip: _playing ? tr('Pause') : tr('Play'),
+                onPressed: _playing ? _pause : _play,
+              ),
+              IconButton(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                icon: const Icon(Icons.skip_next, size: 24),
+                tooltip: tr('Next'),
+                onPressed: _next,
+              ),
+            ]),
           ),
-
-        // ---- always-visible transport ----
-        _transport(),
-
-        const SizedBox(height: 8),
-        // EQ presets + volume (capped) are free; the rest of the panel is locked
-        // for the free tier (see the Gated wrappers inside _effectsPanel).
-        _effectsPanel(),
-
-        const SizedBox(height: 12),
-        const BrandFooter(),
-      ],
+        ),
+      ),
     );
   }
 
@@ -1302,11 +1356,16 @@ class _MusicPageState extends State<MusicPage> {
       m.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
   // A back arrow + title header (back also returns the list to the top).
-  Widget _drillHeader(String title, VoidCallback onBack) => Row(children: [
-        IconButton(icon: const Icon(Icons.arrow_back), onPressed: () { onBack(); _scrollTop(); }),
-        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600))),
-      ]);
+  Widget _drillHeader(String title, VoidCallback onBack) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(children: [
+          IconButton(icon: const Icon(Icons.arrow_back),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              onPressed: () { onBack(); _scrollTop(); }),
+          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+        ]),
+      );
 
   // Play-all / shuffle / add-all toolbar for a set of tracks.
   Widget _trackToolbar(List<MusicTrack> tracks) => Row(children: [
