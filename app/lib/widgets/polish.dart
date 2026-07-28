@@ -128,12 +128,11 @@ class SelectCell extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
           ),
           alignment: Alignment.center,
+          // No check icon: it made labels jump sideways on selection. The
+          // fill + border + label color carry the selected state.
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (selected) ...[
-              const Icon(Icons.check, size: 15, color: kBrandPurple),
-              const SizedBox(width: 5),
-            ] else if (icon != null) ...[
-              Icon(icon, size: 15, color: Colors.white54),
+            if (icon != null) ...[
+              Icon(icon, size: 15, color: selected ? kBrandPurple : Colors.white54),
               const SizedBox(width: 5),
             ],
             Flexible(

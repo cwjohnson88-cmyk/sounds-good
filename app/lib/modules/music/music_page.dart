@@ -81,7 +81,7 @@ class _MusicPageState extends State<MusicPage> {
   final ValueNotifier<double> _posN = ValueNotifier(0.0);
   bool _seeking = false;
   bool _shuffle = false;
-  int _loop = 0; // 0 = off, 1 = loop this song, 2 = loop the album/queue
+  int _loop = 0; // 0=off, 1=song, 2=album/queue, 3=EVERYTHING (whole band collection)
   int _preloadedIndex = -1; // queue index currently pre-rendered for gapless advance
   bool _showList = true; // collapse to the now-playing card once a track starts
   int _playGen = 0;      // bumps each play request; an older async play aborts (no restart)
@@ -293,7 +293,7 @@ class _MusicPageState extends State<MusicPage> {
       if (_loop == 1) { e.seek(0); _posN.value = 0; return; }   // loop this song
       final next = _current < _queue.length - 1
           ? _current + 1
-          : (_loop == 2 ? 0 : -1);                              // album loop wraps; off stops
+          : (_loop >= 2 ? 0 : -1);                              // album/collection loop wraps; off stops
       if (next >= 0) { _playIndex(next); } else { _stop(); }
       return;
     }
@@ -310,7 +310,7 @@ class _MusicPageState extends State<MusicPage> {
     if (_queue.isEmpty || _current < 0) return -1;
     if (_loop == 1) return -1;                          // loop song: replay, no preload
     if (_current < _queue.length - 1) return _current + 1;
-    return _loop == 2 ? 0 : -1;                          // album loop wraps; off stops
+    return _loop >= 2 ? 0 : -1;                          // album/collection loop wraps; off stops
   }
 
   // Pre-render the upcoming track (decode + 432 etc.) so it swaps in instantly.
@@ -794,6 +794,28 @@ class _MusicPageState extends State<MusicPage> {
     ));
   }
 
+  // Loop-everything support: swap the queue for the current band's complete
+  // collection (all albums, album/track order) keeping the playing track. If
+  // the track has no artist grouping, the whole library becomes the queue.
+  void _expandQueueToCollection() {
+    if (_current < 0 || _current >= _queue.length) return;
+    final cur = _queue[_current];
+    final key = _artistGroupKey(cur);
+    var col = [for (final t in _library) if (_artistGroupKey(t) == key) t];
+    if (col.length <= 1) col = List.of(_library);
+    if (col.isEmpty) return;
+    col.sort((a, b) {
+      final al = _albumKey(a).compareTo(_albumKey(b));
+      if (al != 0) return al;
+      return (a.trackNo ?? 1 << 20).compareTo(b.trackNo ?? 1 << 20);
+    });
+    final idx = col.indexWhere((t) => t.id == cur.id);
+    if (idx < 0) return;
+    _queue = col;
+    _current = idx;
+    _saveNowPlaying();
+  }
+
   // Jump the browse list back to the top (e.g. after opening a new album).
   // Done twice — once after the rebuild and once more after album art settles —
   // so the page reliably lands at the top instead of mid-list.
@@ -1032,10 +1054,22 @@ class _MusicPageState extends State<MusicPage> {
                   onPressed: has ? _next : null, disabledColor: Colors.white38),
               IconButton(
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                icon: Icon(_loop == 1 ? Icons.repeat_one : Icons.repeat, size: 24,
-                    color: _loop == 0 ? Colors.white38 : _accent),
-                tooltip: _loop == 0 ? tr('Loop: off') : (_loop == 2 ? tr('Loop: album') : tr('Loop: song')),
-                onPressed: () { setState(() => _loop = (_loop + 1) % 3); _preloadUpcoming(); }, // off -> song -> album
+                icon: Icon(
+                    _loop == 1 ? Icons.repeat_one : (_loop == 3 ? Icons.all_inclusive : Icons.repeat),
+                    size: 24, color: _loop == 0 ? Colors.white38 : _accent),
+                tooltip: _loop == 0
+                    ? tr('Loop: off')
+                    : (_loop == 1 ? tr('Loop: song') : (_loop == 2 ? tr('Loop: album') : tr('Loop: everything'))),
+                // off -> song -> album -> EVERYTHING. Picking "everything"
+                // expands the queue to the current band's FULL collection
+                // (every album, in album/track order), which then loops.
+                onPressed: () {
+                  setState(() {
+                    _loop = (_loop + 1) % 4;
+                    if (_loop == 3) _expandQueueToCollection();
+                  });
+                  _preloadUpcoming();
+                },
               ),
             ]),
             // Only this row repaints on the 300ms tick (ValueListenableBuilder),
@@ -1456,23 +1490,52 @@ class _MusicPageState extends State<MusicPage> {
                   label: Text(pl.mix == null ? tr('Save settings to this playlist') : '${tr('Setting')}: ${pl.mix!.name}'),
                   onPressed: () => _setPlaylistMix(pl),
                 )),
-                for (final t in _tracksOf(pl))
-                  GestureDetector(
-                    onSecondaryTap: () => _trackActions(t), // desktop right-click
-                    child: ListTile(
-                      dense: true,
-                      onLongPress: () => _trackActions(t), // phone long-press
-                      leading: Icon(_isCurrent(t) && _playing ? Icons.graphic_eq : Icons.music_note,
-                          color: Colors.white54, size: 20),
-                      title: Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      onTap: () { final tracks = _tracksOf(pl); _playQueue(tracks, tracks.indexWhere((x) => x.id == t.id), mix: pl.mix); },
-                      // Trailing icon = remove from THIS playlist (the menu's
-                      // "Remove from app" is the different, app-wide removal).
-                      trailing: IconButton(icon: const Icon(Icons.remove_circle_outline),
-                          tooltip: tr('Remove from playlist'),
-                          onPressed: () => _removeFromPlaylist(pl, t.id)),
-                    ),
-                  ),
+                // Drag the handle to rearrange; order persists.
+                ReorderableListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  itemCount: _tracksOf(pl).length,
+                  // (adjusted-index callback: newIndex is already the final slot)
+                  onReorderItem: (from, to) async {
+                    final visible = [for (final t in _tracksOf(pl)) t.id];
+                    final moved = visible.removeAt(from);
+                    visible.insert(to, moved);
+                    // trackIds may contain stale ids not in the library; keep
+                    // them (harmless) after the visible, now-reordered ids.
+                    final visibleSet = visible.toSet();
+                    pl.trackIds
+                      ..removeWhere(visibleSet.contains)
+                      ..insertAll(0, visible);
+                    await _plStore.save(_playlists);
+                    setState(() {});
+                  },
+                  itemBuilder: (context, i) {
+                    final t = _tracksOf(pl)[i];
+                    return GestureDetector(
+                      key: ValueKey('pl-${pl.id}-${t.id}'),
+                      onSecondaryTap: () => _trackActions(t), // desktop right-click
+                      child: ListTile(
+                        dense: true,
+                        onLongPress: () => _trackActions(t), // phone long-press
+                        leading: Icon(_isCurrent(t) && _playing ? Icons.graphic_eq : Icons.music_note,
+                            color: Colors.white54, size: 20),
+                        title: Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        onTap: () { final tracks = _tracksOf(pl); _playQueue(tracks, tracks.indexWhere((x) => x.id == t.id), mix: pl.mix); },
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(icon: const Icon(Icons.remove_circle_outline),
+                              tooltip: tr('Remove from playlist'),
+                              onPressed: () => _removeFromPlaylist(pl, t.id)),
+                          ReorderableDragStartListener(index: i,
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                                child: Icon(Icons.drag_handle, size: 20, color: Colors.white38),
+                              )),
+                        ]),
+                      ),
+                    );
+                  },
+                ),
               ],
             )),
       ];

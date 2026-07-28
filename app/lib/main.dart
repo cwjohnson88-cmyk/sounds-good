@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 import 'entitlements.dart';
@@ -34,6 +35,11 @@ Future<void> _logCrash(String where, Object error, StackTrace? stack) async {
 void main() {
   runZonedGuarded(() {
     WidgetsFlutterBinding.ensureInitialized();
+    // Fixed upright: the app never rotates, even when the phone does (user
+    // call). Fire-and-forget — it applies before the first frame regardless.
+    if (Platform.isAndroid || Platform.isIOS) {
+      SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    }
 
     // Load the unlock flag + language (fire-and-forget; UI refreshes on notify).
     Entitlements.instance.load();
@@ -102,6 +108,9 @@ class SoundsGoodApp extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             elevation: 0,
           ),
+          // No chip checkmarks: the appearing check shifted labels around on
+          // selection, which read as sloppy. Selection = fill + color only.
+          chipTheme: const ChipThemeData(showCheckmark: false),
         ),
         home: const _Root(),
       ),

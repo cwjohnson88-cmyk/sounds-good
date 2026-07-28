@@ -669,6 +669,7 @@ const Map<String, String> _es = {
   'Scene': 'Escena',
   'See what\'s included': 'Ver qué incluye',
   'part of the full version': 'parte de la versión completa',
+  'Loop: everything': 'Repetir: todo',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1292,6 +1293,7 @@ const Map<String, String> _ru = {
   'Scene': 'Сцена',
   'See what\'s included': 'Посмотреть, что входит',
   'part of the full version': 'часть полной версии',
+  'Loop: everything': 'Повтор: всё',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1915,4 +1917,5 @@ const Map<String, String> _th = {
   'Scene': 'ฉาก',
   'See what\'s included': 'ดูว่ามีอะไรบ้าง',
   'part of the full version': 'ส่วนหนึ่งของเวอร์ชันเต็ม',
+  'Loop: everything': 'วนซ้ำ: ทั้งหมด',
 };

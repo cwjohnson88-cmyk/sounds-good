@@ -720,18 +720,40 @@ class _KaraokePageState extends State<KaraokePage> {
             ? Center(child: Padding(padding: const EdgeInsets.all(24),
                 child: Text(tr('No songs yet. Add songs from the Songs tab (⋮ → Add to set list).'),
                     textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54))))
-            : ListView.builder(
+            // Drag the handle to rearrange the set list; order persists.
+            : ReorderableListView.builder(
+                buildDefaultDragHandles: false,
                 itemCount: songs.length,
+                // (adjusted-index callback: newIndex is already the final slot)
+                onReorderItem: (from, to) async {
+                  final visible = [for (final x in songs) x.id];
+                  final moved = visible.removeAt(from);
+                  visible.insert(to, moved);
+                  final visibleSet = visible.toSet();
+                  l.songIds
+                    ..removeWhere(visibleSet.contains)
+                    ..insertAll(0, visible);
+                  await _store.savePlaylists(_playlists);
+                  if (mounted) setState(() {});
+                },
                 itemBuilder: (c, i) {
                   final s = songs[i];
                   return ListTile(
+                    key: ValueKey('sl-${l.id}-${s.id}'),
                     leading: Text('${i + 1}', style: const TextStyle(color: Colors.white38)),
                     title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                     onTap: () => _playList(l, from: i),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.remove_circle_outline, size: 20, color: Colors.white38),
-                      onPressed: () => _removeFromList(l, s.id),
-                    ),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(
+                        icon: const Icon(Icons.remove_circle_outline, size: 20, color: Colors.white38),
+                        onPressed: () => _removeFromList(l, s.id),
+                      ),
+                      ReorderableDragStartListener(index: i,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                            child: Icon(Icons.drag_handle, size: 20, color: Colors.white38),
+                          )),
+                    ]),
                   );
                 },
               ),

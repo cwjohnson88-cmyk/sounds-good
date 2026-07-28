@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'audio/sg_music_ffi.dart';
 import 'brand.dart';
 import 'disclaimer.dart';
 import 'entitlements.dart';
@@ -42,8 +43,13 @@ class _HomePageState extends State<HomePage> {
     // recreated (losing in-memory state) while music keeps playing in the
     // background, so without this it would always reopen on the first page.
     SharedPreferences.getInstance().then((p) {
-      final i = p.getInt(_kLastPage);
-      if (i != null && i >= 0 && i < _pages.length && mounted) setState(() => _index = i);
+      // If music is playing (the engine is a process-wide singleton that
+      // survives the activity), reopen ON the player — band art + controls —
+      // regardless of which page was open last.
+      int? i = p.getInt(_kLastPage);
+      try { if (SgMusicEngine().isPlaying) i = 1; } catch (_) {}
+      final idx = i;
+      if (idx != null && idx >= 0 && idx < _pages.length && mounted) setState(() => _index = idx);
     });
   }
 
