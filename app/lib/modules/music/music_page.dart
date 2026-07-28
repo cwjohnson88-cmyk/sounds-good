@@ -1457,7 +1457,17 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
             subtitle: Text(_artistSubtitle(artists[name]!),
                 style: const TextStyle(fontSize: 12, color: Colors.white54)),
             trailing: const Icon(Icons.chevron_right, color: Colors.white38),
-            onTap: () { setState(() { _groupSel = name; _albumSel = null; }); _scrollTop(); _prefetchList(artists[name]!); },
+            onTap: () {
+              // One-album artists skip the pointless single-row album level and
+              // open straight into the songs; multi-album artists show albums.
+              final albumKeys = artists[name]!.map(_albumKey).toSet();
+              setState(() {
+                _groupSel = name;
+                _albumSel = albumKeys.length == 1 ? albumKeys.first : null;
+              });
+              _scrollTop();
+              _prefetchList(artists[name]!);
+            },
           ),
       ];
     }
@@ -1475,8 +1485,11 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       ];
     }
 
-    // Level 2 — songs of the chosen album.
-    return _songSection(_albumSel!, _byTrackNo(albums[_albumSel]!), () => setState(() => _albumSel = null));
+    // Level 2 — songs of the chosen album. Back from a one-album artist
+    // returns to the ARTIST LIST (the album level was skipped on the way in).
+    final soleAlbum = albums.length == 1;
+    return _songSection(_albumSel!, _byTrackNo(albums[_albumSel]!),
+        () => setState(() { _albumSel = null; if (soleAlbum) _groupSel = null; }));
   }
 
   // Pick which track to pull the artist's thumbnail from: prefer one whose cover
