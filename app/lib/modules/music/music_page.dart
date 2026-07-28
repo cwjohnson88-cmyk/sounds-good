@@ -54,7 +54,7 @@ class MusicPage extends StatefulWidget {
   State<MusicPage> createState() => _MusicPageState();
 }
 
-class _MusicPageState extends State<MusicPage> {
+class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   SgMusicEngine? _engine;
   String? _loadError;
   final _store = MusicLibraryStore();
@@ -147,6 +147,7 @@ class _MusicPageState extends State<MusicPage> {
     _ticker = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
     Entitlements.instance.addListener(_onEnt);
     LocaleController.instance.addListener(_onEnt);
+    WidgetsBinding.instance.addObserver(this);
     // Lock-screen / notification media controls route transport presses back here.
     MediaNotification.ensureInit();
     MediaNotification.onAction = (a) {
@@ -243,8 +244,18 @@ class _MusicPageState extends State<MusicPage> {
 
   void _onEnt() { if (mounted) setState(() {}); }
 
+  // Reopening the app while music plays always returns to the cover art +
+  // controls — any list or artist drill the page was left on is dropped.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _playing && mounted) {
+      setState(() { _groupSel = null; _albumSel = null; _showList = false; });
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     Entitlements.instance.removeListener(_onEnt);
     LocaleController.instance.removeListener(_onEnt);
     _ticker?.cancel();
@@ -932,37 +943,34 @@ class _MusicPageState extends State<MusicPage> {
         children: [
           if (showList) ...[
             if (!drilled) ...[
-              // Spec #12: right-edge fade signals the chip row scrolls.
-              EdgeFadeScroller(
-                child: Row(children: [
-                  for (final m in const [(4, 'Playlists'), (1, 'Albums'), (2, 'Artists'), (3, 'Genres'), (0, 'Songs')])
-                    Padding(padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(tr(m.$2)),
-                        selected: _view == m.$1,
-                        onSelected: (_) { setState(() { _view = m.$1; _groupSel = null; _albumSel = null; }); _scrollTop(); },
-                      )),
-                ]),
-              ),
-              const SizedBox(height: 12),
-              // Make populating the library reachable from EVERY tab (not just Songs),
-              // so a fresh install — which opens on Playlists — always shows a way to
-              // add music. Android = scan the device; desktop = import files/folder.
-              if (MediaStoreService.supported) ...[
-                // Spec #13: tonal so the first-run action reads as actionable.
-                SizedBox(width: double.infinity, height: 44, child: FilledButton.tonalIcon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: kTonalContainer,
-                      foregroundColor: kTonalLabel,
-                      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                    ),
-                    onPressed: _scanning ? null : () => _scanDevice(),
+              // Chips row + a COMPACT scan icon tucked at the end (the old
+              // full-width scan bar cluttered the top of every tab — scanning
+              // is a rare action once the library exists; the Songs tab's
+              // empty state still shows the big CTA on a fresh install).
+              Row(children: [
+                Expanded(child: EdgeFadeScroller(
+                  child: Row(children: [
+                    for (final m in const [(4, 'Playlists'), (1, 'Albums'), (2, 'Artists'), (3, 'Genres'), (0, 'Songs')])
+                      Padding(padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(tr(m.$2)),
+                          selected: _view == m.$1,
+                          onSelected: (_) { setState(() { _view = m.$1; _groupSel = null; _albumSel = null; }); _scrollTop(); },
+                        )),
+                  ]),
+                )),
+                if (MediaStoreService.supported)
+                  IconButton(
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    tooltip: tr('Scan device for music'),
                     icon: _scanning
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.library_music, size: 20),
-                    label: Text(tr('Scan device for music')))),
-                const SizedBox(height: 12),
-              ] else ...[
+                        : const Icon(Icons.library_music, size: 20, color: Colors.white54),
+                    onPressed: _scanning ? null : () => _scanDevice(),
+                  ),
+              ]),
+              const SizedBox(height: 12),
+              if (!MediaStoreService.supported) ...[
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
                       onPressed: _import,

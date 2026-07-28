@@ -27,7 +27,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   static const _kLastPage = 'home_last_page_v1';
   int _index = 0;
 
@@ -39,6 +39,7 @@ class _HomePageState extends State<HomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _firstRunFlow());
     // Rebuild the shell (drawer + app bar) immediately when the language changes.
     LocaleController.instance.addListener(_onLocale);
+    WidgetsBinding.instance.addObserver(this);
     // Return to the page you were last on. On Android the activity can be
     // recreated (losing in-memory state) while music keeps playing in the
     // background, so without this it would always reopen on the first page.
@@ -106,8 +107,26 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     LocaleController.instance.removeListener(_onLocale);
     super.dispose();
+  }
+
+  // Coming back to the app after a real absence (screen off / other apps —
+  // not a quick in-app picker round-trip) while music plays: land on the
+  // player, whatever page was open before.
+  DateTime? _pausedAt;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _pausedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final away = _pausedAt == null ? Duration.zero : DateTime.now().difference(_pausedAt!);
+      _pausedAt = null;
+      if (away.inSeconds >= 45) {
+        try { if (SgMusicEngine().isPlaying && mounted) _goTo(1); } catch (_) {}
+      }
+    }
   }
 
   // Order here must match the destination order in the drawer.
