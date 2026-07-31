@@ -216,6 +216,32 @@ Tagline: "Enhanced frequency tuning experience."
   path can't be verified via adb — user must test on phone (v6 APK built; A42 was
   offline at install time — install pending reconnect). BT latency is inherent (~0.1-0.3s);
   wired earbuds recommended in-UI.
+- 🔍 PRE-PUBLISH AUDIT (2026-07-28, v17): 3 parallel code audits (audio lifecycle /
+  UI+gating / store readiness) + deterministic suites. 14 CONFIRMED defects fixed —
+  see commit e23592d for the full list. THREE THAT MATTER MOST, and the lessons:
+  1. billing.dart init() returned BEFORE subscribing to purchaseStream when the store
+     was unreachable at launch → a later purchase never unlocked AND Play auto-refunded
+     it after 3 days. ⚠️ ALWAYS subscribe to purchaseStream unconditionally.
+  2. ⚠️⚠️ THE NATIVE ENGINES NEVER CLEAR isPlaying AT A NATURAL END — FilePlayer.cpp
+     sets playing_=false ONLY in pause(); a finished track just renders silence with
+     the device running (SceneEngine identical). Karaoke's end-detection was built on
+     `if (!playing)`, so set lists played ONE song and record-along never auto-
+     finalized. ANY new end-of-track logic MUST detect by POSITION (pos >= dur - 0.25)
+     the way music_page always has.
+  3. ⚠️⚠️ sg_music is a PROCESS-WIDE SINGLETON (capi.cpp g_music) and BOTH My Music and
+     Pocket Karaoke construct SgMusicEngine() — same native player. Karaoke's _openSong
+     now claims the AudioBus + silenceNow() + clearPreload() first (it was hijacking
+     live music mid-stream, and My Music's stale gapless preload could swap an
+     unrelated song in under the karaoke track); karaoke's dispose must NOT pause the
+     shared engine. Any future page touching SgMusicEngine needs the same discipline.
+  Also fixed: pubspec versionCode 3→4 (store collision), first-run disclaimer/language
+  picker were back-dismissible (compliance gate recorded as accepted), MediaService HIDE
+  foreground-service crash risk, trial clock-rollback, pause-during-cache-copy resuming,
+  restore-by-index → restore-by-track-id, Drift export silenced by an armed sleep fade,
+  Composer export orbit corruption, drawer-context swallowing purchase errors, static
+  MediaNotification callbacks retained, CD+G image leak. OPEN PRODUCT DECISION: "Space"
+  is gated on Playground/My Music but FREE on Solfeggio/Chakra (tone_player.dart) while
+  the upgrade sheet sells it — user must decide gate-or-free.
 - 🛡️ AUDIO HARDENING vs SKIPS (2026-07-21, v12): user heard skips + "degradation" on
   the Redmi 14C (budget CPU) after v10/v11. VERIFIED FIRST: git log shows ZERO
   FilePlayer/DSP commits since the known-good build and the full native suite (incl.
