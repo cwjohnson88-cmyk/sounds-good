@@ -221,11 +221,16 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     if (e == null || _current >= 0) return; // already attached this session
     final p = await SharedPreferences.getInstance();
     final ids = p.getStringList(_kQueueIds);
-    final cur = p.getInt(_kCurrent) ?? -1;
+    var cur = p.getInt(_kCurrent) ?? -1;
     if (ids == null || ids.isEmpty || cur < 0 || cur >= ids.length) return;
     final byId = {for (final t in _library) t.id: t};
+    // Re-derive the index BY ID: ids missing from the library get filtered out
+    // here, so the saved positional index can point at the wrong song.
+    final curId = (cur >= 0 && cur < ids.length) ? ids[cur] : null;
     final q = [for (final id in ids) if (byId[id] != null) byId[id]!];
-    if (q.isEmpty || cur >= q.length) return;
+    if (q.isEmpty) return;
+    final remapped = curId == null ? -1 : q.indexWhere((t) => t.id == curId);
+    cur = remapped >= 0 ? remapped : (cur < q.length ? cur : 0);
     final playing = e.isPlaying; // true only if audio survived in the background
     final dur = e.duration;
     if (dur <= 0) return; // nothing actually loaded in the engine
@@ -256,6 +261,11 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // Static callbacks hold this State alive; clear them so a notification
+    // button can't drive a defunct page.
+    MediaNotification.onAction = null;
+    MediaNotification.onSeek = null;
+    _posN.dispose();
     Entitlements.instance.removeListener(_onEnt);
     LocaleController.instance.removeListener(_onEnt);
     _ticker?.cancel();
@@ -379,6 +389,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   }
 
   void _pause() {
+    ++_playGen; // cancel any in-flight play so it can't resume after this
     if (_engine == null || !_playing) return;
     _engine!.pause();
     AudioBus.instance.release(_busStop);
@@ -387,6 +398,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   }
 
   void _stopReset() {
+    ++_playGen; // cancel any in-flight play so it can't resume after this
     final e = _engine;
     if (e == null) return;
     e.pause();
@@ -473,10 +485,26 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       // A newer tap superseded this one while we were copying — abort so we don't
       // clobber the new track and "start over".
       if (gen != _playGen) return;
-      if (path == null || !mounted) return;
+      if (path == null || !mounted) {
+        // Copy failed: don't leave the UI + notification stuck showing a track
+        // as "playing" while the engine is silent.
+        if (mounted && gen == _playGen) {
+          setState(() => _playing = false);
+          _syncMedia();
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(tr("Couldn't read that file."))));
+        }
+        return;
+      }
       _cachePaths[t.id] = path;
     }
-    if (path.isEmpty || gen != _playGen) return;
+    if (path.isEmpty || gen != _playGen) {
+      if (path.isEmpty && mounted && gen == _playGen) {
+        setState(() => _playing = false);
+        _syncMedia();
+      }
+      return;
+    }
     _pushFx();
     AudioBus.instance.claim(_busStop); // stop any other page that's playing
     // Decode happens on a native thread; the previous track keeps playing until
@@ -544,7 +572,14 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     else if (_current > 0) { _playIndex(_current - 1); }
     else if (_queue.isNotEmpty) { _playIndex(_queue.length - 1); } // wrap to last
   }
-  void _stop() { _engine?.pause(); AudioBus.instance.release(_busStop); _posN.value = _duration; setState(() => _playing = false); _syncMedia(); }
+  void _stop() {
+    ++_playGen; // cancel any in-flight play so it can't resume after this
+    _engine?.pause();
+    AudioBus.instance.release(_busStop);
+    _posN.value = _duration;
+    setState(() => _playing = false);
+    _syncMedia();
+  }
 
   bool _isCurrent(MusicTrack t) => _current >= 0 && _current < _queue.length && _queue[_current].id == t.id;
 
@@ -824,6 +859,10 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     if (idx < 0) return;
     _queue = col;
     _current = idx;
+    // The preloaded index refers to the OLD queue — drop it, or the engine can
+    // gaplessly advance into a track that isn't _queue[next].
+    _preloadedIndex = -1;
+    _engine?.clearPreload();
     _saveNowPlaying();
   }
 

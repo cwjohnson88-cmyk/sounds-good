@@ -148,7 +148,9 @@ class MainActivity : FlutterActivity() {
                     else io.execute {
                         var disp: String? = null
                         val ok = try {
-                            contentResolver.openOutputStream(Uri.parse(uri))?.use { out ->
+                            val stream = contentResolver.openOutputStream(Uri.parse(uri))
+                                ?: throw IllegalStateException("no output stream for uri")
+                            stream.use { out ->
                                 File(src).inputStream().use { it.copyTo(out) }
                             }
                             disp = safDisplayName(Uri.parse(uri))

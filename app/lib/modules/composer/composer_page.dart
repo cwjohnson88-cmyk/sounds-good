@@ -402,6 +402,12 @@ class _ComposerPageState extends State<ComposerPage> {
   }
 
   Future<void> _export() async {
+    // Stop playback and the 50ms orbit ticker first: during an offline render
+    // the engine self-advances orbit, and the ticker would keep yanking each
+    // layer's azimuth back to the (slower) UI value, corrupting the export.
+    if (_playing) _togglePlay();
+    _orbitTimer?.cancel();
+    _orbitTimer = null;
     final e = _engine;
     if (e == null) return;
     await runExportFlow(context,

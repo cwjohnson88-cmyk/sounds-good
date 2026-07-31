@@ -119,7 +119,8 @@ class _KaraokePageState extends State<KaraokePage> {
     Entitlements.instance.removeListener(_onEnt);
     LocaleController.instance.removeListener(_onEnt);
     AudioBus.instance.release(_busStop);
-    _engine?.dispose();
+    // NOTE: do NOT dispose/pause _engine — it's the shared process-wide music
+    // singleton; pausing it here would silence My Music's background playback.
     _voice?.dispose();
     _scene?.dispose();
     _cdgImage?.dispose();
@@ -186,19 +187,32 @@ class _KaraokePageState extends State<KaraokePage> {
   }
 
   // ---- open a song ----
-  Future<void> _openSong(KaraokeSong s, {KaraokePlaylist? viaList, int listIndex = 0}) async {
+  Future<bool> _openSong(KaraokeSong s, {KaraokePlaylist? viaList, int listIndex = 0}) async {
     final e = _engine;
-    if (e == null) return;
+    if (e == null) return false;
     _ticker?.cancel();
     _sceneTicker?.cancel();
     _scene?.stop();
-    AudioBus.instance.release(_busStop);
-    if (!e.load(s.audioPath)) { _snack(tr('Could not load that song.')); return; }
+    // The native music player is a PROCESS-WIDE SINGLETON shared with My Music.
+    // Take it over cleanly: silence whatever is streaming, drop My Music's
+    // gapless preload (otherwise its next queue track can swap itself in under
+    // our karaoke song), and claim the bus so the other page stops claiming to
+    // be playing.
+    AudioBus.instance.claim(_busStop);
+    e.silenceNow();
+    e.clearPreload();
+    if (!e.load(s.audioPath)) {
+      _snack(tr('Could not load that song.'));
+      AudioBus.instance.release(_busStop);
+      return false;
+    }
     // reset any in-progress performance from the previous song
     _rec = _KRec.off; _take = Float32List(0); _vocalId = -1; _prevPlaying = false;
     _activeList = viaList;
     _listIndex = listIndex;
-    _hasCdg = false; _lyrics = const []; _cdgImage = null; _active = -1;
+    _hasCdg = false; _lyrics = const [];
+    _cdgImage?.dispose(); // was leaked on every song switch
+    _cdgImage = null; _active = -1;
     if (s.cdgPath != null) {
       try { _cdg.load(await File(s.cdgPath!).readAsBytes()); _hasCdg = true; } catch (_) {}
     } else if (s.lrcPath != null) {
@@ -217,6 +231,7 @@ class _KaraokePageState extends State<KaraokePage> {
     e.spatialMovement = _space;
     setState(() { _current = s; _dur = e.duration; _pos = 0; _playing = false; });
     if (_hasCdg) { _cdg.seekTo(0); _renderCdgFrame(); }
+    return true;
   }
 
   // Songs of a set list, resolved to library entries in list order (skips missing).
@@ -229,8 +244,8 @@ class _KaraokePageState extends State<KaraokePage> {
     final songs = _songsOf(l);
     if (songs.isEmpty) { _snack(tr('This set list is empty.')); return; }
     final i = from.clamp(0, songs.length - 1);
-    await _openSong(songs[i], viaList: l, listIndex: i);
-    _togglePlay(); // start singing
+    final ok = await _openSong(songs[i], viaList: l, listIndex: i);
+    if (ok && mounted) _togglePlay(); // start singing (only if it really loaded)
   }
 
   // Advance to the next song in the active set list (called at end of song).
@@ -240,9 +255,9 @@ class _KaraokePageState extends State<KaraokePage> {
     final songs = _songsOf(l);
     final next = _listIndex + 1;
     if (next >= songs.length) return false;
-    await _openSong(songs[next], viaList: l, listIndex: next);
-    _togglePlay();
-    return true;
+    final ok = await _openSong(songs[next], viaList: l, listIndex: next);
+    if (ok && mounted) _togglePlay();
+    return ok;
   }
 
   void _closeSong() {
@@ -292,16 +307,27 @@ class _KaraokePageState extends State<KaraokePage> {
         final active = activeLineIndex(_lyrics, (pos * 1000).round());
         if (active != _active) { _active = active; _scrollTo(active); }
       }
-      if (!playing) {
+      // The native player does NOT clear isPlaying when a track runs out (it
+      // just renders silence), so a natural end MUST be detected by position.
+      final ended = _dur > 0.5 && pos >= _dur - 0.25;
+      if (ended) {
         _ticker?.cancel();
-        // Natural end (user-pause cancels the ticker before it sees this).
-        final ended = _dur > 0 && pos >= _dur - 0.5;
-        if (ended && _activeList != null) {
+        e.pause(); // stop the silent-but-running stream
+        if (_activeList != null) {
           _advanceList().then((advanced) {
-            if (!advanced && mounted) setState(() { _playing = false; _activeList = null; });
+            if (!advanced && mounted) {
+              AudioBus.instance.release(_busStop);
+              setState(() { _playing = false; _activeList = null; });
+            }
           });
           return;
         }
+        AudioBus.instance.release(_busStop);
+        if (mounted) setState(() { _pos = pos; _playing = false; });
+        return;
+      }
+      if (!playing) { // paused from elsewhere (bus steal, etc.)
+        _ticker?.cancel();
         if (mounted) setState(() { _pos = pos; _dur = e.duration; _playing = false; });
         return;
       }
@@ -465,12 +491,20 @@ class _KaraokePageState extends State<KaraokePage> {
         final active = activeLineIndex(_lyrics, (pos * 1000).round());
         if (active != _active) { _active = active; _scrollTo(active); }
       }
+      // SceneEngine likewise never reports "finished" — detect by position.
+      final ended = _dur > 0.5 && pos >= _dur - 0.25;
       if (_rec == _KRec.recording) {
         _recElapsed = _voice?.recordedSeconds ?? pos;
-        if (!playing && _dur > 0 && pos >= _dur - 0.4) { _stopRecording(); return; }
+        if (ended || !playing) { _stopRecording(); return; }
         if (mounted) setState(() {});
       } else { // preview
-        if (!playing) { _sceneTicker?.cancel(); if (mounted) setState(() { _prevPlaying = false; }); return; }
+        if (ended || !playing) {
+          _sceneTicker?.cancel();
+          sc.stop();
+          AudioBus.instance.release(_busStop);
+          if (mounted) setState(() { _prevPlaying = false; _pos = 0; });
+          return;
+        }
         if (mounted) setState(() => _pos = pos);
       }
     });

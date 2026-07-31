@@ -159,6 +159,9 @@ class _DriftPageState extends State<DriftPage> {
   Future<void> _export() async {
     final e = _engine;
     if (e == null) return;
+    // Stop playback + disarm the sleep timer FIRST: an armed beginSleepFade
+    // firing during the offline render would fade the exported file to silence.
+    _stop();
     if (_scapeNone) { e.setScapeNone(); } else { e.scape = _scape; }
     e.scapeLevel = _scapeLevel;
     e.space = _space;

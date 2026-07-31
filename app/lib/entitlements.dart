@@ -48,7 +48,9 @@ class Entitlements extends ChangeNotifier {
 
   // ---- mobile trial ----
   bool get inTrial =>
-      !ownerUnlock && !isDesktop && !_full && _trialStartMs != null && (_now - _trialStartMs!) < _trialMs;
+      !ownerUnlock && !isDesktop && !_full && _trialStartMs != null &&
+      _now >= _trialStartMs! && // clock rolled BACK past the start = not in trial
+      (_now - _trialStartMs!) < _trialMs;
   bool get trialEnded =>
       !ownerUnlock && !isDesktop && !_full && _trialStartMs != null && (_now - _trialStartMs!) >= _trialMs;
   int get trialDaysLeft {

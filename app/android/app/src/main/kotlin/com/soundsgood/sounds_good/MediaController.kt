@@ -182,6 +182,11 @@ class MediaService : Service() {
             "STOP" -> MediaController.dispatch("stop")
         }
         if (intent?.action == "HIDE") {
+            // We were started via startForegroundService(), so the 5-second
+            // startForeground() obligation applies even when hiding — call it
+            // once, then tear down, or the system throws
+            // ForegroundServiceDidNotStartInTimeException.
+            try { startForeground(MediaController.NOTIF_ID, MediaController.buildNotification(this)) } catch (e: Exception) {}
             stopForegroundCompat(true)
             stopSelf()
             return START_NOT_STICKY

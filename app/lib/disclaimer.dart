@@ -21,7 +21,8 @@ const String kReviewerUnlockCode = 'SG-REVIEW-2026';
 
 Future<void> _promptReviewerCode(BuildContext pageContext) async {
   final ctrl = TextEditingController();
-  await showDialog<void>(
+  try {
+    await showDialog<void>(
     context: pageContext,
     builder: (ctx) => AlertDialog(
       title: const Text('Access code'),
@@ -38,16 +39,21 @@ Future<void> _promptReviewerCode(BuildContext pageContext) async {
             final ok = ctrl.text.trim().toUpperCase() == kReviewerUnlockCode;
             if (ok) await Entitlements.instance.setFull(true);
             if (ctx.mounted) Navigator.pop(ctx);
-            if (ok && pageContext.mounted) {
-              ScaffoldMessenger.of(pageContext).showSnackBar(
-                const SnackBar(content: Text('Full version unlocked.')));
+            if (pageContext.mounted) {
+              // A wrong code used to close silently — a reviewer who typos the
+              // documented code would conclude it doesn't work.
+              ScaffoldMessenger.of(pageContext).showSnackBar(SnackBar(
+                  content: Text(ok ? 'Full version unlocked.' : 'That code was not recognized.')));
             }
           },
           child: const Text('Unlock'),
         ),
       ],
     ),
-  );
+    );
+  } finally {
+    ctrl.dispose(); // was leaked on every open
+  }
 }
 
 const String kDisclaimerText =
@@ -79,7 +85,11 @@ Future<void> showDisclaimerDialog(BuildContext context, {bool firstLaunch = fals
   return showDialog<void>(
     context: context,
     barrierDismissible: !firstLaunch,
-    builder: (ctx) => AlertDialog(
+    // First launch is a COMPLIANCE gate: the system back gesture must not
+    // dismiss it (barrierDismissible alone doesn't stop back).
+    builder: (ctx) => PopScope(
+      canPop: !firstLaunch,
+      child: AlertDialog(
       title: Row(children: [
         const Icon(Icons.health_and_safety_outlined, color: _accent),
         const SizedBox(width: 10),
@@ -153,6 +163,6 @@ Future<void> showDisclaimerDialog(BuildContext context, {bool firstLaunch = fals
           child: Text(firstLaunch ? tr('I understand') : tr('Close')),
         ),
       ],
-    ),
+    )),
   );
 }

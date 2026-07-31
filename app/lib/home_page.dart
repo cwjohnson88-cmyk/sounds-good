@@ -294,7 +294,11 @@ Future<void> showLanguagePicker(BuildContext context, {bool firstRun = false}) {
   return showDialog<void>(
     context: context,
     barrierDismissible: !firstRun,
-    builder: (ctx) => AlertDialog(
+    // First run must not be back-dismissed: the disclaimer that follows needs a
+    // chosen language, and the "chosen" flag is set right after this returns.
+    builder: (ctx) => PopScope(
+      canPop: !firstRun,
+      child: AlertDialog(
       title: Row(children: [
         const Icon(Icons.language, color: kBrandPurple),
         const SizedBox(width: 10),
@@ -312,7 +316,7 @@ Future<void> showLanguagePicker(BuildContext context, {bool firstRun = false}) {
             ),
         ],
       ),
-    ),
+    )),
   );
 }
 
@@ -370,7 +374,14 @@ class _TrialStatusTile extends StatelessWidget {
                 ? '$d ${tr(d == 1 ? 'day left' : 'days left')} · ${tr('tap to keep it')}'
                 : tr('One-time · no subscription')),
             shape: const StadiumBorder(),
-            onTap: () { Navigator.pop(context); showUpgradeSheet(context); },
+            // Use the NAVIGATOR's context: this tile's context is unmounted
+            // once the drawer closes, which silently swallowed every
+            // purchase/restore error snackbar from the upgrade sheet.
+            onTap: () {
+              final nav = Navigator.of(context);
+              nav.pop();
+              showUpgradeSheet(nav.context);
+            },
           ),
         );
       },

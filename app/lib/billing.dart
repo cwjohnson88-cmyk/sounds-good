@@ -31,9 +31,12 @@ class BillingService {
 
   Future<void> init() async {
     if (!isSupported) return;
+    // Subscribe BEFORE the availability check: if Play is briefly unreachable
+    // at launch, a later buy()/restore() still delivers results here. Without
+    // this, a purchase made in that state never unlocks and Google refunds it.
+    _sub ??= _iap.purchaseStream.listen(_onPurchases, onError: (_) {});
     _available = await _iap.isAvailable();
     if (!_available) return;
-    _sub = _iap.purchaseStream.listen(_onPurchases, onError: (_) {});
     await _loadProduct();
   }
 
