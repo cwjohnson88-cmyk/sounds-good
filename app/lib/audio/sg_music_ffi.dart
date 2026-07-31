@@ -54,6 +54,7 @@ class SgMusicEngine {
     _pause = _lib.lookupFunction<_VoidC, _VoidD>('sg_music_pause');
     _seek = _lib.lookupFunction<_SetDblC, _SetDblD>('sg_music_seek');
     _isPlaying = _lib.lookupFunction<_GetIntC, _GetIntD>('sg_music_is_playing');
+    _isRendering = _lib.lookupFunction<_GetIntC, _GetIntD>('sg_music_is_rendering');
     _setTuning = _lib.lookupFunction<_SetDblC, _SetDblD>('sg_music_set_tuning');
     _setCents = _lib.lookupFunction<_SetDblC, _SetDblD>('sg_music_set_cents');
     _setEqBand = _lib.lookupFunction<_EqBandC, _EqBandD>('sg_music_set_eq_band');
@@ -73,7 +74,7 @@ class SgMusicEngine {
   late final _LoadVoidD _loadPlayAsync, _preload;
   late final _GetIntD _advancePreloaded, _takeAdvanced;
   late final _GetDblD _duration, _position;
-  late final _GetIntD _play, _isPlaying;
+  late final _GetIntD _play, _isPlaying, _isRendering;
   late final _SetDblD _seek, _setTuning, _setCents;
   late final _EqBandD _setEqBand;
   late final _BedD _setBed;
@@ -120,6 +121,10 @@ class SgMusicEngine {
   bool takeAdvanced() => _takeAdvanced(_handle) == 1;         // did the engine auto-advance?
   void seek(double seconds) => _seek(_handle, seconds);
   bool get isPlaying => _isPlaying(_handle) == 1;
+  /// True while the progressive 432 render is still filling the CURRENT track's
+  /// buffer. Starting another heavy render (the gapless preload) during this
+  /// starves the current one and playback stalls/skips — so callers wait.
+  bool get isRendering => _isRendering(_handle) == 1;
 
   set tuning(double a) => _setTuning(_handle, a);
   set cents(double c) => _setCents(_handle, c);

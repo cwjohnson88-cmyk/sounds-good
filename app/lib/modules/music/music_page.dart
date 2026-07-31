@@ -320,7 +320,13 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     }
     // Pre-render the NEXT track a little into the current one (not at the very
     // start) so its render doesn't compete with this track's own start.
-    if (_preloadedIndex < 0 && _duration > 0 && pos > _duration * 0.25 && pos > 5) {
+    // Don't start the next track's (heavy, FFT) 432 render while the CURRENT
+    // track is still progressively rendering — two renders competing starve the
+    // playing one, which then hits the engine's silence-wait and sounds like the
+    // song skipped ahead. This retries every tick, so the preload starts the
+    // moment the current render finishes.
+    if (_preloadedIndex < 0 && _duration > 0 && pos > _duration * 0.25 && pos > 5 &&
+        !(e.isRendering)) {
       _preloadUpcoming();
     }
     _posN.value = pos; // repaints only the seek bar (ValueListenableBuilder)

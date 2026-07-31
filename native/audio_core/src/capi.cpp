@@ -95,6 +95,7 @@ int    sg_music_play(sg_music* m)                    { return (m && m->fp.start(
 void   sg_music_pause(sg_music* m)                   { if (m) m->fp.pause(); }
 void   sg_music_seek(sg_music* m, double seconds)    { if (m) m->fp.seekSeconds(seconds); }
 int    sg_music_is_playing(sg_music* m)              { return (m && m->fp.isPlaying()) ? 1 : 0; }
+int    sg_music_is_rendering(sg_music* m)            { return (m && m->fp.isRendering()) ? 1 : 0; }
 
 void sg_music_set_tuning(sg_music* m, double a)              { if (m) m->fp.setTuning(a); }
 void sg_music_set_cents(sg_music* m, double c)              { if (m) m->fp.setCents(c); }

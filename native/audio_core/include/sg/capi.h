@@ -73,6 +73,7 @@ SG_EXPORT int    sg_music_play(sg_music* m);                   // 1 if device op
 SG_EXPORT void   sg_music_pause(sg_music* m);
 SG_EXPORT void   sg_music_seek(sg_music* m, double seconds);
 SG_EXPORT int    sg_music_is_playing(sg_music* m);
+SG_EXPORT int    sg_music_is_rendering(sg_music* m); // 1 while the 432 render is still filling
 
 SG_EXPORT void sg_music_set_tuning(sg_music* m, double target_a);
 SG_EXPORT void sg_music_set_cents(sg_music* m, double cents);

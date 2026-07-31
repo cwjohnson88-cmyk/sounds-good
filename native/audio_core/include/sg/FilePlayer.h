@@ -35,6 +35,11 @@ public:
     bool   advanceToPreloaded();        // swap the preloaded next in now (manual skip); false if none ready
     bool   takeAdvanced();              // true once if the render thread auto-advanced into the preload
     bool   isLoaded() const { return loaded_; }
+    // True while a progressive (432) render is still filling the buffer for
+    // the CURRENT track. Callers must not start another heavy render (e.g.
+    // the next-track gapless preload) until this clears, or the two FFT
+    // renders starve each other and playback hits the silence-wait path.
+    bool isRendering() const { return rendering_.load(); }
     double durationSeconds() const;
     double positionSeconds();
 
