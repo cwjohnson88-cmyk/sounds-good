@@ -35,9 +35,20 @@ class TonePlayer extends ChangeNotifier {
   int timerMin = 0; // 0 = off
   Timer? _timer;
 
-  void _pushSpace() => _engine?.reverbAmount = space ? spaceAmount * 2.0 : 0.0;
-  void setSpace(bool v) { space = v; _pushSpace(); notifyListeners(); }
-  void setSpaceAmount(double v) { spaceAmount = v; if (space) _pushSpace(); notifyListeners(); }
+  // Entitlement is re-checked at PUSH time too, so a trial expiring mid-session
+  // (with Space left on) can't keep feeding reverb to a now-free user.
+  void _pushSpace() => _engine?.reverbAmount =
+      (space && Entitlements.instance.isFull) ? spaceAmount * 2.0 : 0.0;
+  // Space (room reverb) is a PAID feature everywhere in the app — the free tier
+  // can't enable it here any more than on the Tuner or in My Music.
+  void setSpace(bool v) {
+    if (v && !Entitlements.instance.isFull) return;
+    space = v; _pushSpace(); notifyListeners();
+  }
+  void setSpaceAmount(double v) {
+    if (!Entitlements.instance.isFull) return;
+    spaceAmount = v; if (space) _pushSpace(); notifyListeners();
+  }
 
   static const int overlayBeatHz = 6;
   static const double _toneLevel = 0.5;
@@ -150,16 +161,22 @@ class ToneControls extends StatelessWidget {
           activeThumbColor: toneAccent,
           onChanged: c.setOverlay,
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(tr('Space · room & width')),
-          subtitle: Text(tr('Opens the sound up with a sense of room.')),
-          value: c.space,
-          activeThumbColor: toneAccent,
-          onChanged: c.setSpace,
+        // Space is paid app-wide: same lock treatment as the Tuner / My Music.
+        Gated(
+          locked: !Entitlements.instance.isFull,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr('Space · room & width')),
+              subtitle: Text(tr('Opens the sound up with a sense of room.')),
+              value: c.space,
+              activeThumbColor: toneAccent,
+              onChanged: c.setSpace,
+            ),
+            if (c.space)
+              Slider(value: c.spaceAmount, min: 0, max: 1, onChanged: c.setSpaceAmount),
+          ]),
         ),
-        if (c.space)
-          Slider(value: c.spaceAmount, min: 0, max: 1, onChanged: c.setSpaceAmount),
         const SizedBox(height: 8),
         _ctlLabel(tr('Auto-stop timer')),
         Wrap(
