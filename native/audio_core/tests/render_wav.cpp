@@ -64,10 +64,10 @@ int main() {
     }
 
     // --- Anti-alias ceiling ----------------------------------------------
-    // The Tuner lets you dial up to 100 kHz, but sampling can only carry up to
-    // Nyquist (sr/2). Above that a naive oscillator would FOLD the tone back
-    // down and play a different frequency than the one requested. Verify the
-    // guard: full level in the audible band, silent above the ceiling.
+    // The Tuner's dial now STOPS at Nyquist (sr/2), because sampling cannot
+    // carry anything above it — a naive oscillator would FOLD the tone back down
+    // and play a different frequency than the one requested. Verify the guard:
+    // full level across the whole dial, silent at/above the ceiling.
     {
         Oscillator o; o.setSampleRate(sr); o.setWaveform(Waveform::Sine);
         auto rms = [&](double hz) {
@@ -78,8 +78,10 @@ int main() {
         check(rms(1000.0)   > 0.6,   "osc: 1 kHz at full level");
         check(rms(0.1)      >= 0.0,  "osc: 0.1 Hz accepted (sub-audible)");
         check(rms(19000.0)  > 0.6,   "osc: 19 kHz at full level");
+        // The taper is narrow now, so nearly the entire dial is live.
+        check(rms(23000.0)  > 0.6,   "osc: 23 kHz still at full level (dial stays usable)");
+        check(rms(24000.0) < 1e-6,   "osc: 24 kHz (Nyquist) muted");
         check(rms(30000.0) < 1e-6,   "osc: 30 kHz muted, NOT aliased down to 18 kHz");
-        check(rms(100000.0) < 1e-6,  "osc: 100 kHz muted (above 24 kHz ceiling)");
         check(std::fabs(o.ceilingHz() - 24000.0) < 1e-9, "osc: ceiling == 24 kHz at 48 kHz");
     }
 

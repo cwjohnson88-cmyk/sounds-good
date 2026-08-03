@@ -681,6 +681,7 @@ const Map<String, String> _es = {
   'Playback tops out at {hz} Hz on this device, and most people hear nothing above about 20,000 Hz.': 'La reproducción llega hasta {hz} Hz en este dispositivo, y la mayoría no oye nada por encima de unos 20,000 Hz.',
   'Set frequency': 'Definir frecuencia',
   'Tone type': 'Tipo de tono',
+  '0.1 to {hz}': '0.1 a {hz}',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1316,6 +1317,7 @@ const Map<String, String> _ru = {
   'Playback tops out at {hz} Hz on this device, and most people hear nothing above about 20,000 Hz.': 'На этом устройстве воспроизведение доходит до {hz} Гц, а большинство людей не слышит ничего выше примерно 20 000 Гц.',
   'Set frequency': 'Задать частоту',
   'Tone type': 'Тип тона',
+  '0.1 to {hz}': 'от 0.1 до {hz}',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1951,4 +1953,5 @@ const Map<String, String> _th = {
   'Playback tops out at {hz} Hz on this device, and most people hear nothing above about 20,000 Hz.': 'อุปกรณ์นี้เล่นได้สูงสุด {hz} Hz และคนส่วนใหญ่ไม่ได้ยินอะไรที่สูงกว่าประมาณ 20,000 Hz',
   'Set frequency': 'ตั้งความถี่',
   'Tone type': 'ประเภทโทนเสียง',
+  '0.1 to {hz}': '0.1 ถึง {hz}',
 };

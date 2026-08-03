@@ -26,10 +26,13 @@ String bandFor(double beat) {
   return 'Gamma range (30 Hz+)';
 }
 
-// Full dial-in range for the carrier. The engine accepts anything in here; what
-// a device can actually REPRODUCE is capped by its sample rate (see below).
+// Dial-in range for the carrier. The TOP is not a product choice — it's the
+// device's Nyquist limit (half the sample rate, so 24,000 Hz at 48 kHz). There's
+// no point offering frequencies the hardware physically cannot reproduce, so the
+// dial simply stops where the sound does. The fallback is only used if the audio
+// engine failed to load.
 const double kMinCarrier = 0.1;
-const double kMaxCarrier = 100000.0;
+const double kMaxCarrierFallback = 24000.0;
 
 /// Plain-language note about what the hardware does at [hz]. Deliberately
 /// honest: the dial goes to 100,000 Hz, but sampling can only carry frequencies
@@ -40,6 +43,9 @@ const double kMaxCarrier = 100000.0;
 /// Returns text already translated. Values are substituted AFTER lookup, since
 /// [tr] keys on the exact English source string (an interpolated one never hits).
 String rangeNoteFor(double hz, double ceilingHz) {
+  // Defensive: the dial now STOPS at the ceiling, so this shouldn't be reachable
+  // from the UI — but a restored preset from an older build could still carry a
+  // higher value, and it must not silently play a different tone.
   if (hz >= ceilingHz) {
     return tr('Above this device’s ceiling of {hz} Hz — silent, so it can never '
             'play a different tone than the one you dialed.')
@@ -96,7 +102,10 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
       if (p == null || !mounted) return;
       setState(() {
         _mode = p.mode;
-        _carrier = p.carrier; _beat = p.beat; _waveform = p.waveform;
+        // A preset saved when the dial ran to 100 kHz could hold a value this
+        // device can't reproduce — pull it back to the ceiling on restore.
+        _carrier = p.carrier.clamp(kMinCarrier, _engine?.ceilingHz ?? kMaxCarrierFallback);
+        _beat = p.beat; _waveform = p.waveform;
         _volL = p.volL; _volR = p.volR; _volume = p.volume;
         _space = p.space; _spaceAmount = p.spaceAmount;
         // Re-highlight the matching starting point, if the restored Hz is one.
@@ -265,7 +274,7 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
     final leftF = (_carrier - _beat / 2).clamp(kMinCarrier, double.infinity);
     final rightF = _carrier + _beat / 2;
     final binaural = _mode == SgMode.binaural;
-    final ceiling = _engine?.ceilingHz ?? 24000.0;
+    final ceiling = _engine?.ceilingHz ?? kMaxCarrierFallback;
     // In binaural mode the ears sit half a beat either side of the carrier, so
     // the RIGHT tone is the one that reaches the ceiling first.
     final topTone = binaural ? rightF : _carrier;
@@ -356,13 +365,14 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
           Gated(
             locked: !isFull,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              // Full-range carrier: 0.1 Hz to 100,000 Hz on a logarithmic track
-              // (a linear one would squeeze everything audible into the first
-              // fraction of travel), plus tap-to-type for an exact value.
+              // Full-range carrier: 0.1 Hz up to whatever this device can
+              // actually reproduce, on a logarithmic track (a linear one would
+              // squeeze everything audible into the first fraction of travel),
+              // plus tap-to-type for an exact value.
               _FreqDial(
                 label: tr(binaural ? 'Carrier frequency' : 'Tone frequency'),
                 value: _carrier,
-                ceilingHz: ceiling,
+                maxHz: ceiling,
                 onChanged: (v) { _carrier = v; _apply(band: true); },
               ),
               // Only the frequency actually being played can breach the ceiling,
@@ -496,34 +506,37 @@ class _Readout extends StatelessWidget {
   }
 }
 
-/// The carrier control: 0.1 Hz to 100,000 Hz, dialable to the decimal.
+/// The carrier control: 0.1 Hz up to [maxHz], dialable to the decimal.
 ///
-/// The track is LOGARITHMIC. On a linear 0.1–100,000 track, everything a person
-/// can hear would live in the first 20% and the musically useful part (100–1000
-/// Hz) in under 1% of the travel — unusable. Log spacing gives every decade the
-/// same width, so 5 Hz is as easy to hit as 5,000 Hz.
+/// [maxHz] is the device's Nyquist limit, not a product decision — the dial
+/// stops exactly where the hardware stops being able to produce a tone.
+///
+/// The track is LOGARITHMIC. On a linear track, everything a person can hear
+/// would live in the first fraction of the travel and the musically useful part
+/// (100–1000 Hz) in a sliver of it — unusable. Log spacing gives every decade
+/// the same width, so 5 Hz is as easy to hit as 5,000 Hz.
 ///
 /// For exactness the value itself is a button: tap it and type the frequency.
 /// The − / + keys step by a decade-appropriate amount (0.01 Hz down low, 1,000
-/// Hz up high) so they stay useful across six orders of magnitude.
+/// Hz up high) so they stay useful across five orders of magnitude.
 class _FreqDial extends StatelessWidget {
   const _FreqDial({
     required this.label,
     required this.value,
-    required this.ceilingHz,
+    required this.maxHz,
     required this.onChanged,
   });
   final String label;
   final double value;
-  final double ceilingHz;
+  final double maxHz;
   final ValueChanged<double> onChanged;
 
-  static const double _minLog = -1.0; //  0.1 Hz -> 10^-1
-  static const double _maxLog = 5.0;  //  100 kHz -> 10^5
+  static const double _minLog = -1.0; // 0.1 Hz -> 10^-1
+  double get _maxLog => math.log(maxHz) / math.ln10;
 
-  static double _toSlider(double hz) =>
-      ((math.log(hz.clamp(kMinCarrier, kMaxCarrier)) / math.ln10) - _minLog) / (_maxLog - _minLog);
-  static double _fromSlider(double t) =>
+  double _toSlider(double hz) =>
+      ((math.log(hz.clamp(kMinCarrier, maxHz)) / math.ln10) - _minLog) / (_maxLog - _minLog);
+  double _fromSlider(double t) =>
       math.pow(10, _minLog + t * (_maxLog - _minLog)).toDouble();
 
   // Round to a sensible precision for the magnitude, so dragging produces clean
@@ -556,7 +569,7 @@ class _FreqDial extends StatelessWidget {
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
           decoration: InputDecoration(
             suffixText: 'Hz',
-            helperText: tr('0.1 to 100,000'),
+            helperText: tr('0.1 to {hz}').replaceFirst('{hz}', fmtHz(maxHz)),
             border: const OutlineInputBorder(),
           ),
           onSubmitted: (t) => Navigator.pop(ctx, double.tryParse(t)),
@@ -571,7 +584,7 @@ class _FreqDial extends StatelessWidget {
       ),
     );
     if (entered != null && entered > 0) {
-      onChanged(entered.clamp(kMinCarrier, kMaxCarrier).toDouble());
+      onChanged(entered.clamp(kMinCarrier, maxHz).toDouble());
     }
   }
 
@@ -585,10 +598,10 @@ class _FreqDial extends StatelessWidget {
           onPressed: () {
             final s = _stepFor(value);
             final snapped = (value / s).round() * s;
-            onChanged(_tidy((snapped + dir * s).clamp(kMinCarrier, kMaxCarrier).toDouble()));
+            onChanged(_tidy((snapped + dir * s).clamp(kMinCarrier, maxHz).toDouble()));
           },
         );
-    final overCeiling = value >= ceilingHz;
+    final overCeiling = value >= maxHz;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -628,23 +641,55 @@ class _FreqDial extends StatelessWidget {
           nudge(Icons.add_circle, 1),
         ]),
         // Decade marks, so the log spacing is readable rather than mysterious.
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 44),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            _Tick('0.1'), _Tick('10'), _Tick('1k'), _Tick('100k'),
-          ]),
+        // Positioned by their real log fraction — the range no longer spans a
+        // whole number of decades, so evenly spacing them would misplace them.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 44),
+          child: _TickRow(
+            fractions: [
+              for (final hz in const [0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0])
+                if (hz <= maxHz) MapEntry(_labelFor(hz), _toSlider(hz)),
+            ],
+          ),
         ),
       ],
     );
   }
 }
 
-class _Tick extends StatelessWidget {
-  const _Tick(this.label);
-  final String label;
+String _labelFor(double hz) {
+  if (hz >= 1000) return '${(hz / 1000).toStringAsFixed(0)}k';
+  return fmtHz(hz);
+}
+
+/// Scale marks laid out at explicit 0..1 positions across the track's width,
+/// each centred on its mark (a plain Row can't do this — the spacing between
+/// decades is even, but the labels themselves are not evenly wide).
+class _TickRow extends StatelessWidget {
+  const _TickRow({required this.fractions});
+  final List<MapEntry<String, double>> fractions;
+
   @override
-  Widget build(BuildContext context) => Text(label,
-      style: const TextStyle(fontSize: 10, color: Colors.white38));
+  Widget build(BuildContext context) {
+    const h = 14.0, boxW = 34.0;
+    return SizedBox(
+      height: h,
+      child: LayoutBuilder(
+        builder: (context, c) => Stack(
+          children: [
+            for (final e in fractions)
+              Positioned(
+                left: (e.value * c.maxWidth) - boxW / 2,
+                width: boxW,
+                child: Text(e.key,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 10, color: Colors.white38)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Slider extends StatelessWidget {

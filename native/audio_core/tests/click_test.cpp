@@ -108,9 +108,9 @@ int main() {
     }
 
     // --- Playground: sweeping the carrier across the full dial ------------
-    // 0.1 Hz -> 100 kHz, including the Nyquist mute. Frequency changes keep the
-    // phase continuous, and the anti-alias guard fades rather than cutting, so
-    // the whole sweep must stay clean.
+    // 0.1 Hz -> 24 kHz (the whole dial, which now ends at Nyquist). Frequency
+    // changes keep the phase continuous, and the anti-alias guard fades rather
+    // than cutting at the top, so the whole sweep must stay clean.
     {
         sg_engine* e = sg_create(sr);
         sg_set_mode(e, 1); sg_set_carrier(e, 0.1); sg_set_beat(e, 10.0);
@@ -118,17 +118,17 @@ int main() {
         std::vector<float> out; out.reserve(sr * 3);
         std::vector<float> L(block), R(block);
         const int total = sr * 3;
+        const double maxLog = std::log10(sr * 0.5); // dial top = Nyquist
         for (int done = 0; done < total; done += block) {
-            // exponential sweep 0.1 Hz -> 100 kHz across the render
+            // exponential sweep 0.1 Hz -> 24 kHz across the render
             const double t = static_cast<double>(done) / total;
-            sg_set_carrier(e, std::pow(10.0, -1.0 + t * 6.0));
+            sg_set_carrier(e, std::pow(10.0, -1.0 + t * (maxLog + 1.0)));
             sg_render(e, L.data(), R.data(), block);
             for (int i = 0; i < block; ++i) out.push_back(L[i]);
         }
         sg_destroy(e);
-        // Slew allowance tracks the highest frequency that actually sounds
-        // (the guard mutes above ~0.49*sr, so 23.5 kHz is the fastest signal).
-        scanClicks("playground full-range sweep", out, slew(23500.0, 0.7), block);
+        // Slew allowance tracks the fastest signal the sweep actually produces.
+        scanClicks("playground full-range sweep", out, slew(sr * 0.5, 0.7), block);
     }
 
     // --- Voice: steady playback with ambience + tone (the screenshot case)-

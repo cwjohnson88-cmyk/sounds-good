@@ -44,12 +44,13 @@ private:
     // (sampleRate/2). Past that, the naive phase accumulator FOLDS the tone back
     // down: ask for 30 kHz at 48 kHz and you get 18 kHz — a different note than
     // the one the user dialed. So we fade the output out just under Nyquist and
-    // mute above it. The taper band (0.45–0.49 x sr, i.e. 21.6–23.5 kHz at 48 k)
-    // is well above human hearing, so the fade costs nothing audible and avoids
-    // the click a hard cutoff would make while sweeping.
+    // mute at/above it. The taper band (0.48–0.5 x sr, i.e. 23.0–24.0 kHz at
+    // 48 k) is kept narrow so the whole dial — which now stops AT Nyquist — is
+    // live, and it sits far above human hearing, so the fade costs nothing
+    // audible while still avoiding the click a hard cutoff would make on a sweep.
     inline void refreshLimit() {
         const double f = std::fabs(freq_);
-        const double fadeFrom = sampleRate_ * 0.45, fadeTo = sampleRate_ * 0.49;
+        const double fadeFrom = sampleRate_ * 0.48, fadeTo = sampleRate_ * 0.5;
         if (f <= fadeFrom)     limit_ = 1.0f;
         else if (f >= fadeTo)  limit_ = 0.0f;
         else                   limit_ = static_cast<float>((fadeTo - f) / (fadeTo - fadeFrom));

@@ -258,6 +258,13 @@ Tagline: "Enhanced frequency tuning experience."
   fades out 0.45–0.49×sr and mutes above; the Tuner says so in plain language rather
   than pretending. Carrier slider is LOGARITHMIC (linear would bury everything
   audible in the first fraction of travel) + tap-the-number-to-type for exactness.
+  ⚠️ v21 FOLLOW-UP: user said "no point having 100,000 on there if we can't get it up
+  that high" — dial top is now the DEVICE'S NYQUIST (engine.ceilingHz, 24,000 Hz at
+  48 kHz), derived not hardcoded, and the Oscillator taper narrowed 0.45–0.49 → 0.48–
+  0.50 x sr so the whole dial stays live instead of fading from 21.6 kHz. Restored
+  presets are clamped to the ceiling (older saves could hold 100 kHz). Decade ticks
+  are now positioned by real log fraction (_TickRow) — the old evenly-spaced Row only
+  looked right because 0.1→100k happened to be exactly 6 decades.
   Binaural leftFreq floor lowered 20 Hz → 0.1 Hz so sub-audible carriers keep an
   exact beat. AudioCore::setMode now CROSSFADES (12 ms) — the two generators sit at
   independent phases, so a bare swap clicked; it snaps instead of fading before the
