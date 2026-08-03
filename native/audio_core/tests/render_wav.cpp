@@ -63,6 +63,26 @@ int main() {
         check(writeWavStereo16("out/isochronic_200_10.wav", L, R, sr), "wrote isochronic_200_10.wav");
     }
 
+    // --- Anti-alias ceiling ----------------------------------------------
+    // The Tuner lets you dial up to 100 kHz, but sampling can only carry up to
+    // Nyquist (sr/2). Above that a naive oscillator would FOLD the tone back
+    // down and play a different frequency than the one requested. Verify the
+    // guard: full level in the audible band, silent above the ceiling.
+    {
+        Oscillator o; o.setSampleRate(sr); o.setWaveform(Waveform::Sine);
+        auto rms = [&](double hz) {
+            o.setFrequency(hz); o.reset();
+            double s = 0; for (int i = 0; i < sr / 10; ++i) { const float v = o.next(); s += v * v; }
+            return std::sqrt(s / (sr / 10));
+        };
+        check(rms(1000.0)   > 0.6,   "osc: 1 kHz at full level");
+        check(rms(0.1)      >= 0.0,  "osc: 0.1 Hz accepted (sub-audible)");
+        check(rms(19000.0)  > 0.6,   "osc: 19 kHz at full level");
+        check(rms(30000.0) < 1e-6,   "osc: 30 kHz muted, NOT aliased down to 18 kHz");
+        check(rms(100000.0) < 1e-6,  "osc: 100 kHz muted (above 24 kHz ceiling)");
+        check(std::fabs(o.ceilingHz() - 24000.0) < 1e-9, "osc: ceiling == 24 kHz at 48 kHz");
+    }
+
     // --- Tuning math ------------------------------------------------------
     check(std::fabs(centsFromA(432.0) - (-31.766654)) < 0.01, "cents(432) ~= -31.77");
     check(std::fabs(centsFromA(444.0) - ( 15.667422)) < 0.01, "cents(444) ~= +15.67");

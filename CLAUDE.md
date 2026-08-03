@@ -242,6 +242,29 @@ Tagline: "Enhanced frequency tuning experience."
   MediaNotification callbacks retained, CD+G image leak. OPEN PRODUCT DECISION: "Space"
   is gated on Playground/My Music but FREE on Solfeggio/Chakra (tone_player.dart) while
   the upgrade sheet sells it — user must decide gate-or-free.
+- 🎚️ FULL-RANGE TUNER + 432 PROOF (2026-08-03, v20): user asked to (a) prove music
+  really lands on 432 Hz and (b) add flat tones + a 0.1–100,000 Hz dial.
+  (a) tests/tune_verify_test.cpp is the proof: an A-major CHORD (440/554.37/659.25)
+  with a 4 Hz tremolo through the real player, measured by Goertzel peak-scan. Every
+  partial lands within 4 cents of its 432/440 target (432.14 / 545.51 / 648.15) and
+  the tremolo + duration are unchanged — i.e. true time-stretch, not resampling.
+  ⚠️ MEASUREMENT GOTCHA: a Hann Goertzel over 3 s has a ~0.3 Hz bin, so probing one
+  exact frequency reads near-ZERO if the peak is a fraction of a Hz off. Always SCAN
+  for the argmax and report the error in CENTS; the first version of this test
+  "failed" purely from that, not from any audio problem.
+  (b) ⚠️⚠️ NYQUIST IS REAL: at 48 kHz nothing above 24 kHz can be reproduced, and the
+  naive phase accumulator would FOLD a 30 kHz request down to an audible 18 kHz —
+  i.e. silently play a DIFFERENT note than the one dialed. Oscillator (Dsp.h) now
+  fades out 0.45–0.49×sr and mutes above; the Tuner says so in plain language rather
+  than pretending. Carrier slider is LOGARITHMIC (linear would bury everything
+  audible in the first fraction of travel) + tap-the-number-to-type for exactness.
+  Binaural leftFreq floor lowered 20 Hz → 0.1 Hz so sub-audible carriers keep an
+  exact beat. AudioCore::setMode now CROSSFADES (12 ms) — the two generators sit at
+  independent phases, so a bare swap clicked; it snaps instead of fading before the
+  first render (else the opening ms leak the other generator, which broke the
+  "isochronic L == R" invariant). New click_test scenarios cover the mode switch and
+  a 0.1 Hz→100 kHz sweep: 0 clicks. USER-FACING NAME IS "Flat tone" — never
+  "isochronic" (compliance). l10n 614/lang, 0 missing.
 - 🛡️ AUDIO HARDENING vs SKIPS (2026-07-21, v12): user heard skips + "degradation" on
   the Redmi 14C (budget CPU) after v10/v11. VERIFIED FIRST: git log shows ZERO
   FilePlayer/DSP commits since the known-good build and the full native suite (incl.

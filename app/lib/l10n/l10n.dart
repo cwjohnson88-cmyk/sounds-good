@@ -670,6 +670,17 @@ const Map<String, String> _es = {
   'See what\'s included': 'Ver qué incluye',
   'part of the full version': 'parte de la versión completa',
   'Loop: everything': 'Repetir: todo',
+  '0.1 to 100,000': '0.1 a 100,000',
+  'A separate tone in each ear — the difference is the beat. Headphones needed.': 'Un tono distinto en cada oído: la diferencia es el pulso. Requiere auriculares.',
+  'Above human hearing — generated, but you won’t hear it.': 'Por encima de la audición humana: se genera, pero no lo oirás.',
+  'Above this device’s ceiling of {hz} Hz — silent, so it can never play a different tone than the one you dialed.': 'Por encima del límite de este dispositivo, {hz} Hz: silencio, para que nunca suene un tono distinto al que marcaste.',
+  'Audible range.': 'Rango audible.',
+  'Below hearing range — felt as pulses more than heard.': 'Por debajo del rango audible: se percibe como pulsos más que como sonido.',
+  'Flat tone': 'Tono plano',
+  'One steady tone, the same in both ears. Works on speakers.': 'Un tono constante, igual en ambos oídos. Funciona con altavoces.',
+  'Playback tops out at {hz} Hz on this device, and most people hear nothing above about 20,000 Hz.': 'La reproducción llega hasta {hz} Hz en este dispositivo, y la mayoría no oye nada por encima de unos 20,000 Hz.',
+  'Set frequency': 'Definir frecuencia',
+  'Tone type': 'Tipo de tono',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1294,6 +1305,17 @@ const Map<String, String> _ru = {
   'See what\'s included': 'Посмотреть, что входит',
   'part of the full version': 'часть полной версии',
   'Loop: everything': 'Повтор: всё',
+  '0.1 to 100,000': 'от 0.1 до 100 000',
+  'A separate tone in each ear — the difference is the beat. Headphones needed.': 'Отдельный тон в каждом ухе — разница и есть биение. Нужны наушники.',
+  'Above human hearing — generated, but you won’t hear it.': 'Выше порога слуха человека — тон создаётся, но вы его не услышите.',
+  'Above this device’s ceiling of {hz} Hz — silent, so it can never play a different tone than the one you dialed.': 'Выше предела этого устройства — {hz} Гц: тишина, чтобы никогда не прозвучал тон, отличный от заданного.',
+  'Audible range.': 'Слышимый диапазон.',
+  'Below hearing range — felt as pulses more than heard.': 'Ниже слышимого диапазона — воспринимается как импульсы, а не как звук.',
+  'Flat tone': 'Ровный тон',
+  'One steady tone, the same in both ears. Works on speakers.': 'Один ровный тон, одинаковый в обоих ушах. Работает на колонках.',
+  'Playback tops out at {hz} Hz on this device, and most people hear nothing above about 20,000 Hz.': 'На этом устройстве воспроизведение доходит до {hz} Гц, а большинство людей не слышит ничего выше примерно 20 000 Гц.',
+  'Set frequency': 'Задать частоту',
+  'Tone type': 'Тип тона',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1918,4 +1940,15 @@ const Map<String, String> _th = {
   'See what\'s included': 'ดูว่ามีอะไรบ้าง',
   'part of the full version': 'ส่วนหนึ่งของเวอร์ชันเต็ม',
   'Loop: everything': 'วนซ้ำ: ทั้งหมด',
+  '0.1 to 100,000': '0.1 ถึง 100,000',
+  'A separate tone in each ear — the difference is the beat. Headphones needed.': 'เสียงคนละโทนในแต่ละหู — ผลต่างคือจังหวะบีต ต้องใช้หูฟัง',
+  'Above human hearing — generated, but you won’t hear it.': 'สูงกว่าที่หูมนุษย์ได้ยิน — สร้างเสียงจริง แต่คุณจะไม่ได้ยิน',
+  'Above this device’s ceiling of {hz} Hz — silent, so it can never play a different tone than the one you dialed.': 'สูงกว่าเพดานของอุปกรณ์นี้ที่ {hz} Hz — จึงเงียบ เพื่อไม่ให้เล่นโทนอื่นที่ไม่ใช่ค่าที่คุณตั้งไว้',
+  'Audible range.': 'ช่วงที่ได้ยิน',
+  'Below hearing range — felt as pulses more than heard.': 'ต่ำกว่าช่วงที่ได้ยิน — รู้สึกเป็นจังหวะสั่นมากกว่าได้ยินเป็นเสียง',
+  'Flat tone': 'โทนคงที่',
+  'One steady tone, the same in both ears. Works on speakers.': 'โทนเดียวคงที่ เหมือนกันทั้งสองหู ใช้กับลำโพงได้',
+  'Playback tops out at {hz} Hz on this device, and most people hear nothing above about 20,000 Hz.': 'อุปกรณ์นี้เล่นได้สูงสุด {hz} Hz และคนส่วนใหญ่ไม่ได้ยินอะไรที่สูงกว่าประมาณ 20,000 Hz',
+  'Set frequency': 'ตั้งความถี่',
+  'Tone type': 'ประเภทโทนเสียง',
 };

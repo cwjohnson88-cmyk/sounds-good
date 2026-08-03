@@ -86,6 +86,51 @@ int main() {
         scanClicks("playground isochronic", out, slew(200.0, 0.7), block);
     }
 
+    // --- Playground: switching tone type mid-playback must not click ------
+    // The Tuner lets you flip Binaural <-> Flat tone while it's sounding. The
+    // two generators sit at different phases, so a bare swap would step the
+    // waveform. Verify the crossfade covers it.
+    {
+        sg_engine* e = sg_create(sr);
+        sg_set_mode(e, 0); sg_set_carrier(e, 200.0); sg_set_beat(e, 10.0);
+        sg_set_channel_gains(e, 0.5f, 0.5f); sg_set_volume_level(e, 7);
+        std::vector<float> out; out.reserve(sr * 2);
+        std::vector<float> L(block), R(block);
+        for (int done = 0; done < sr * 2; done += block) {
+            if (done == sr / 2)     sg_set_mode(e, 1); // -> flat tone
+            if (done == sr)         sg_set_mode(e, 0); // -> back to binaural
+            if (done == sr * 3 / 2) sg_set_mode(e, 1);
+            sg_render(e, L.data(), R.data(), block);
+            for (int i = 0; i < block; ++i) out.push_back(L[i]);
+        }
+        sg_destroy(e);
+        scanClicks("playground mode switch", out, slew(205.0, 0.7), block);
+    }
+
+    // --- Playground: sweeping the carrier across the full dial ------------
+    // 0.1 Hz -> 100 kHz, including the Nyquist mute. Frequency changes keep the
+    // phase continuous, and the anti-alias guard fades rather than cutting, so
+    // the whole sweep must stay clean.
+    {
+        sg_engine* e = sg_create(sr);
+        sg_set_mode(e, 1); sg_set_carrier(e, 0.1); sg_set_beat(e, 10.0);
+        sg_set_volume_level(e, 7);
+        std::vector<float> out; out.reserve(sr * 3);
+        std::vector<float> L(block), R(block);
+        const int total = sr * 3;
+        for (int done = 0; done < total; done += block) {
+            // exponential sweep 0.1 Hz -> 100 kHz across the render
+            const double t = static_cast<double>(done) / total;
+            sg_set_carrier(e, std::pow(10.0, -1.0 + t * 6.0));
+            sg_render(e, L.data(), R.data(), block);
+            for (int i = 0; i < block; ++i) out.push_back(L[i]);
+        }
+        sg_destroy(e);
+        // Slew allowance tracks the highest frequency that actually sounds
+        // (the guard mutes above ~0.49*sr, so 23.5 kHz is the fastest signal).
+        scanClicks("playground full-range sweep", out, slew(23500.0, 0.7), block);
+    }
+
     // --- Voice: steady playback with ambience + tone (the screenshot case)-
     {
         sg_voice* v = sg_voice_create(sr);

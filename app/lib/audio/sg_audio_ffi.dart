@@ -75,7 +75,16 @@ class SgAudioEngine {
     _setSpace = _lib.lookupFunction<_SetIntC, _SetIntD>('sg_set_space');
     _setSpaceAmount = _lib.lookupFunction<_SetFloatC, _SetFloatD>('sg_set_space_amount');
     _handle = _create(sampleRate);
+    this.sampleRate = sampleRate;
   }
+
+  /// The rate the engine renders at. Sampling can only carry frequencies below
+  /// half of this (Nyquist) — see [ceilingHz].
+  late final double sampleRate;
+
+  /// Highest frequency this engine can actually reproduce. Ask for more and the
+  /// native oscillator mutes rather than folding the tone down to a wrong pitch.
+  double get ceilingHz => sampleRate * 0.5;
 
   final ffi.DynamicLibrary _lib;
   late final _CreateD _create;

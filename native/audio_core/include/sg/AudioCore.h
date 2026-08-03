@@ -17,7 +17,18 @@ public:
     explicit AudioCore(double sampleRate = kDefaultSampleRate);
 
     void setSampleRate(double sr);
-    void setMode(Mode m)            { mode_ = m; }
+    // The Tuner can flip tone type while sounding. The two generators run at
+    // independent phases, so swapping outright would step the waveform and
+    // click; instead we crossfade (see render()). Setting the mode BEFORE any
+    // audio has been rendered is just configuration — snap, so the first block
+    // is purely the requested generator (a fade there would leak the other one
+    // into the opening milliseconds).
+    void setMode(Mode m) {
+        if (m == mode_) return;
+        mode_ = m;
+        const float t = (m == Mode::Isochronic) ? 1.0f : 0.0f;
+        if (rendered_) modeMix_.setTarget(t); else modeMix_.snapTo(t);
+    }
     void setCarrier(double hz);
     void setBeat(double hz);
     void setWaveform(Waveform w);
@@ -55,11 +66,14 @@ private:
     bool                spaceOn_  = false;
     float               spaceAmt_ = 0.5f; // 0..1
     std::vector<float>  spaceMono_;       // scratch for the reverb send
+    std::vector<float>  mixL_, mixR_;     // scratch for the mode crossfade
     SoftLimiter         limiter_;
     SmoothedValue       masterGain_; // smoothed volume + start/stop fade
+    SmoothedValue       modeMix_;    // 0 = binaural, 1 = flat tone
     Mode   mode_         = Mode::Binaural;
     int    volumeLevel_  = 7;
     bool   active_       = true;      // default true so offline render is full-level
+    bool   rendered_     = false;     // any audio produced yet? (see setMode)
 };
 
 } // namespace sg

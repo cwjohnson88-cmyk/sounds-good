@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../audio/sg_audio_ffi.dart';
 import '../../audio/audio_bus.dart';
 import '../../util/num_format.dart';
@@ -24,6 +26,30 @@ String bandFor(double beat) {
   return 'Gamma range (30 Hz+)';
 }
 
+// Full dial-in range for the carrier. The engine accepts anything in here; what
+// a device can actually REPRODUCE is capped by its sample rate (see below).
+const double kMinCarrier = 0.1;
+const double kMaxCarrier = 100000.0;
+
+/// Plain-language note about what the hardware does at [hz]. Deliberately
+/// honest: the dial goes to 100,000 Hz, but sampling can only carry frequencies
+/// below half the sample rate, and ears top out far lower than that. Rather than
+/// silently playing a different (aliased) tone, the engine mutes above the
+/// ceiling — and this line says so.
+///
+/// Returns text already translated. Values are substituted AFTER lookup, since
+/// [tr] keys on the exact English source string (an interpolated one never hits).
+String rangeNoteFor(double hz, double ceilingHz) {
+  if (hz >= ceilingHz) {
+    return tr('Above this device’s ceiling of {hz} Hz — silent, so it can never '
+            'play a different tone than the one you dialed.')
+        .replaceFirst('{hz}', fmtHz(ceilingHz));
+  }
+  if (hz > 20000) return tr('Above human hearing — generated, but you won’t hear it.');
+  if (hz < 20) return tr('Below hearing range — felt as pulses more than heard.');
+  return tr('Audible range.');
+}
+
 class PlaygroundPage extends StatefulWidget {
   const PlaygroundPage({super.key});
   @override
@@ -36,7 +62,9 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
   final _store = PresetStore();
   final _nameController = TextEditingController();
 
-  final SgMode _mode = SgMode.binaural;
+  // binaural = a separate tone in each ear (needs headphones); isochronic = the
+  // engine's steady, un-pulsed single tone, shown to the user as "Flat tone".
+  SgMode _mode = SgMode.binaural;
   double _carrier = 200;
   double _beat = 10;
   SgWaveform _waveform = SgWaveform.sine;
@@ -67,6 +95,7 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
     _store.loadLast().then((p) {
       if (p == null || !mounted) return;
       setState(() {
+        _mode = p.mode;
         _carrier = p.carrier; _beat = p.beat; _waveform = p.waveform;
         _volL = p.volL; _volR = p.volR; _volume = p.volume;
         _space = p.space; _spaceAmount = p.spaceAmount;
@@ -164,8 +193,9 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
         _beat = p.beat;
         _activeBand = key; // stays highlighted; sound changes won't clear it
       } else {
-        // Saved SOUND preset: apply volume/spatial/space (NOT the Hz/band), so it
-        // layers onto whatever starting point is currently playing.
+        // Saved SOUND preset: apply mode + volume/spatial/space (NOT the Hz/band),
+        // so it layers onto whatever starting point is currently playing.
+        _mode = p.mode;
         _waveform = p.waveform;
         _volL = p.volL;
         _volR = p.volR;
@@ -230,33 +260,44 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
       );
     }
     // Readouts computed locally (no per-frame FFI calls into the audio engine).
-    final leftF = (_carrier - _beat / 2).clamp(20.0, double.infinity);
+    // Floor matches the engine's own (Generators.h leftFreq): 0.1 Hz, so the
+    // beat stays exact even when the carrier is dialed down near zero.
+    final leftF = (_carrier - _beat / 2).clamp(kMinCarrier, double.infinity);
     final rightF = _carrier + _beat / 2;
+    final binaural = _mode == SgMode.binaural;
+    final ceiling = _engine?.ceilingHz ?? 24000.0;
+    // In binaural mode the ears sit half a beat either side of the carrier, so
+    // the RIGHT tone is the one that reaches the ceiling first.
+    final topTone = binaural ? rightF : _carrier;
 
     return ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          // Live readouts — the beat is the hero number (spec #8).
+          // Live readouts — the beat is the hero number in binaural (spec #8);
+          // a flat tone has no beat, so the tone itself is the hero.
           Card(
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      _Readout(tr('Left'), '${fmtHz(leftF)} Hz'),
-                      _Readout(tr('Center beat'), '${fmtHz(_beat)} Hz', accent: true),
-                      _Readout(tr('Right'), '${fmtHz(rightF)} Hz'),
-                    ],
-                  ),
+                  if (binaural)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        _Readout(tr('Left'), '${fmtHz(leftF)} Hz'),
+                        _Readout(tr('Center beat'), '${fmtHz(_beat)} Hz', accent: true),
+                        _Readout(tr('Right'), '${fmtHz(rightF)} Hz'),
+                      ],
+                    )
+                  else
+                    _Readout(tr('Tone'), '${fmtHz(_carrier)} Hz', accent: true),
                   Container(
                     margin: const EdgeInsets.only(top: 12, bottom: 10),
                     height: 1,
                     color: Colors.white.withValues(alpha: 0.08),
                   ),
-                  Text(tr(bandFor(_beat)),
+                  Text(binaural ? tr(bandFor(_beat)) : rangeNoteFor(_carrier, ceiling),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 13, color: Colors.white70)),
                 ],
@@ -270,6 +311,31 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
             background: _playing ? const Color(0xFFE5484D) : _accent,
             foreground: _playing ? Colors.white : const Color(0xFF0B0D18),
             onPressed: _togglePlay,
+          ),
+
+          MicroLabel(tr('Tone type')),
+          SelectGrid(
+            columns: 2,
+            cellHeight: 40,
+            children: [
+              SelectCell(
+                label: tr('Binaural'),
+                selected: binaural,
+                onTap: () { setState(() => _mode = SgMode.binaural); _apply(); },
+              ),
+              SelectCell(
+                label: tr('Flat tone'),
+                selected: !binaural,
+                onTap: () { setState(() => _mode = SgMode.isochronic); _apply(); },
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            binaural
+                ? tr('A separate tone in each ear — the difference is the beat. Headphones needed.')
+                : tr('One steady tone, the same in both ears. Works on speakers.'),
+            style: const TextStyle(fontSize: 12, color: Colors.white54),
           ),
 
           MicroLabel(tr('Starting points')),
@@ -290,30 +356,45 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
           Gated(
             locked: !isFull,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _Slider(
-                label: tr('Carrier frequency'), value: _carrier, min: 40, max: 600, suffix: 'Hz',
-                step: 1, // − / + lands on an exact Hz
+              // Full-range carrier: 0.1 Hz to 100,000 Hz on a logarithmic track
+              // (a linear one would squeeze everything audible into the first
+              // fraction of travel), plus tap-to-type for an exact value.
+              _FreqDial(
+                label: tr(binaural ? 'Carrier frequency' : 'Tone frequency'),
+                value: _carrier,
+                ceilingHz: ceiling,
                 onChanged: (v) { _carrier = v; _apply(band: true); },
               ),
-              _Slider(
-                label: tr('Beat rate (L/R difference)'),
-                value: _beat, min: 0.5, max: 45, suffix: 'Hz',
-                step: 0.1, // fine 0.1 Hz steps
-                onChanged: (v) { _beat = v; _apply(band: true); },
-              ),
-              // Channel levels grouped into one card (spec #10).
-              Card(
-                margin: const EdgeInsets.only(top: 12),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    MicroLabel(tr('Channel levels'), top: 0),
-                    _channelRow('L', _volL, (v) { _volL = v; _apply(); }),
-                    const SizedBox(height: 16),
-                    _channelRow('R', _volR, (v) { _volR = v; _apply(); }),
-                  ]),
+              // Only the frequency actually being played can breach the ceiling,
+              // and in binaural that's the right ear — warn on the real value.
+              if (topTone >= ceiling)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(rangeNoteFor(topTone, ceiling),
+                      style: const TextStyle(fontSize: 12, color: Color(0xFFE5A03A))),
                 ),
-              ),
+              if (binaural) ...[
+                _Slider(
+                  label: tr('Beat rate (L/R difference)'),
+                  value: _beat, min: 0.5, max: 45, suffix: 'Hz',
+                  step: 0.1, // fine 0.1 Hz steps
+                  onChanged: (v) { _beat = v; _apply(band: true); },
+                ),
+                // Channel levels grouped into one card (spec #10). Binaural only —
+                // a flat tone is mono, so per-ear levels would do nothing.
+                Card(
+                  margin: const EdgeInsets.only(top: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      MicroLabel(tr('Channel levels'), top: 0),
+                      _channelRow('L', _volL, (v) { _volL = v; _apply(); }),
+                      const SizedBox(height: 16),
+                      _channelRow('R', _volR, (v) { _volR = v; _apply(); }),
+                    ]),
+                  ),
+                ),
+              ],
             ]),
           ),
           VolumeBar(value: _volume, onChanged: (v) { _volume = v; _apply(); }),
@@ -377,7 +458,11 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
 
           const SizedBox(height: 22),
           Text(
-            tr('Binaural tones need stereo headphones — each ear gets its own tone.'),
+            binaural
+                ? tr('Binaural tones need stereo headphones — each ear gets its own tone.')
+                : tr('Playback tops out at {hz} Hz on this device, and most people '
+                        'hear nothing above about 20,000 Hz.')
+                    .replaceFirst('{hz}', fmtHz(ceiling)),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
@@ -409,6 +494,157 @@ class _Readout extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The carrier control: 0.1 Hz to 100,000 Hz, dialable to the decimal.
+///
+/// The track is LOGARITHMIC. On a linear 0.1–100,000 track, everything a person
+/// can hear would live in the first 20% and the musically useful part (100–1000
+/// Hz) in under 1% of the travel — unusable. Log spacing gives every decade the
+/// same width, so 5 Hz is as easy to hit as 5,000 Hz.
+///
+/// For exactness the value itself is a button: tap it and type the frequency.
+/// The − / + keys step by a decade-appropriate amount (0.01 Hz down low, 1,000
+/// Hz up high) so they stay useful across six orders of magnitude.
+class _FreqDial extends StatelessWidget {
+  const _FreqDial({
+    required this.label,
+    required this.value,
+    required this.ceilingHz,
+    required this.onChanged,
+  });
+  final String label;
+  final double value;
+  final double ceilingHz;
+  final ValueChanged<double> onChanged;
+
+  static const double _minLog = -1.0; //  0.1 Hz -> 10^-1
+  static const double _maxLog = 5.0;  //  100 kHz -> 10^5
+
+  static double _toSlider(double hz) =>
+      ((math.log(hz.clamp(kMinCarrier, kMaxCarrier)) / math.ln10) - _minLog) / (_maxLog - _minLog);
+  static double _fromSlider(double t) =>
+      math.pow(10, _minLog + t * (_maxLog - _minLog)).toDouble();
+
+  // Round to a sensible precision for the magnitude, so dragging produces clean
+  // numbers (7.83 Hz, 528 Hz, 40,000 Hz) instead of 527.9994218.
+  static double _tidy(double hz) {
+    if (hz < 10) return double.parse(hz.toStringAsFixed(2));
+    if (hz < 1000) return double.parse(hz.toStringAsFixed(1));
+    return hz.roundToDouble();
+  }
+
+  // One nudge = one small step at the current magnitude.
+  static double _stepFor(double hz) {
+    if (hz < 10) return 0.01;
+    if (hz < 100) return 0.1;
+    if (hz < 1000) return 1;
+    if (hz < 10000) return 10;
+    return 1000;
+  }
+
+  Future<void> _typeValue(BuildContext context) async {
+    final controller = TextEditingController(text: fmtHz(value));
+    final entered = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Set frequency')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+          decoration: InputDecoration(
+            suffixText: 'Hz',
+            helperText: tr('0.1 to 100,000'),
+            border: const OutlineInputBorder(),
+          ),
+          onSubmitted: (t) => Navigator.pop(ctx, double.tryParse(t)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, double.tryParse(controller.text)),
+            child: Text(tr('Set')),
+          ),
+        ],
+      ),
+    );
+    if (entered != null && entered > 0) {
+      onChanged(entered.clamp(kMinCarrier, kMaxCarrier).toDouble());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget nudge(IconData icon, double dir) => IconButton(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          iconSize: 22,
+          color: Colors.white70,
+          icon: Icon(icon),
+          onPressed: () {
+            final s = _stepFor(value);
+            final snapped = (value / s).round() * s;
+            onChanged(_tidy((snapped + dir * s).clamp(kMinCarrier, kMaxCarrier).toDouble()));
+          },
+        );
+    final overCeiling = value >= ceilingHz;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 10),
+          child: Row(children: [
+            Expanded(
+                child: Text(label,
+                    style: const TextStyle(fontSize: 13, color: Colors.white70))),
+            // Tap the number to type an exact frequency.
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _typeValue(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('${fmtHz(value)} Hz',
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: overCeiling ? const Color(0xFFE5A03A) : _accent)),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.edit, size: 13, color: Colors.white38),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        Row(children: [
+          nudge(Icons.remove_circle, -1),
+          Expanded(
+            child: Slider(
+              value: _toSlider(value).clamp(0.0, 1.0),
+              onChanged: (t) => onChanged(_tidy(_fromSlider(t))),
+            ),
+          ),
+          nudge(Icons.add_circle, 1),
+        ]),
+        // Decade marks, so the log spacing is readable rather than mysterious.
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 44),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            _Tick('0.1'), _Tick('10'), _Tick('1k'), _Tick('100k'),
+          ]),
+        ),
+      ],
+    );
+  }
+}
+
+class _Tick extends StatelessWidget {
+  const _Tick(this.label);
+  final String label;
+  @override
+  Widget build(BuildContext context) => Text(label,
+      style: const TextStyle(fontSize: 10, color: Colors.white38));
 }
 
 class _Slider extends StatelessWidget {

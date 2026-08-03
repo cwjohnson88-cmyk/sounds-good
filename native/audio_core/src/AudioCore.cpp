@@ -5,6 +5,8 @@ namespace sg {
 
 AudioCore::AudioCore(double sampleRate) {
     masterGain_.setTimeMs(12.0);
+    modeMix_.setTimeMs(12.0);
+    modeMix_.snapTo(0.0f); // starts on Binaural (see mode_)
     reverb_.setRoomSize(0.7f);
     reverb_.setDamping(0.5f);
     setSampleRate(sampleRate);
@@ -17,6 +19,7 @@ void AudioCore::setSampleRate(double sr) {
     spatial_.setSampleRate(sr);
     reverb_.setSampleRate(sr);
     masterGain_.setSampleRate(sr);
+    modeMix_.setSampleRate(sr);
 }
 
 void AudioCore::setCarrier(double hz) {
@@ -55,8 +58,26 @@ void AudioCore::render(float* outL, float* outR, int frames) {
     std::memset(outL, 0, sizeof(float) * static_cast<size_t>(frames));
     std::memset(outR, 0, sizeof(float) * static_cast<size_t>(frames));
 
-    if (mode_ == Mode::Binaural) binaural_.render(outL, outR, frames);
-    else                         iso_.render(outL, outR, frames);
+    rendered_ = true; // from here on, a mode change is mid-stream -> crossfade
+
+    // Normally only the active generator runs. While the tone type is changing,
+    // render both and crossfade so the switch is inaudible (see setMode).
+    if (modeMix_.settled()) {
+        if (mode_ == Mode::Binaural) binaural_.render(outL, outR, frames);
+        else                         iso_.render(outL, outR, frames);
+    } else {
+        const size_t n = static_cast<size_t>(frames);
+        if (mixL_.size() < n) { mixL_.assign(n, 0.0f); mixR_.assign(n, 0.0f); }
+        std::memset(mixL_.data(), 0, sizeof(float) * n);
+        std::memset(mixR_.data(), 0, sizeof(float) * n);
+        binaural_.render(outL, outR, frames);          // the "0" end of the mix
+        iso_.render(mixL_.data(), mixR_.data(), frames); // the "1" end
+        for (int i = 0; i < frames; ++i) {
+            const float m = modeMix_.next();
+            outL[i] += (mixL_[static_cast<size_t>(i)] - outL[i]) * m;
+            outR[i] += (mixR_[static_cast<size_t>(i)] - outR[i]) * m;
+        }
+    }
 
     // Spatial layer (exact passthrough when disabled), then master + limiter.
     spatial_.process(outL, outR, frames);

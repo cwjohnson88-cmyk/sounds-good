@@ -19,21 +19,42 @@ enum class Waveform { Sine = 0, Triangle = 1, Square = 2, Sawtooth = 3 };
 // ---------------------------------------------------------------------------
 class Oscillator {
 public:
-    void  setSampleRate(double sr) { sampleRate_ = sr; }
-    void  setFrequency(double hz)  { freq_ = hz; }
+    void  setSampleRate(double sr) { sampleRate_ = sr; refreshLimit(); }
+    void  setFrequency(double hz)  { freq_ = hz; refreshLimit(); }
     void  setWaveform(Waveform w)  { wave_ = w; }
     void  reset()                  { phase_ = 0.0; }
     double frequency() const       { return freq_; }
+
+    // Highest frequency this sample rate can actually carry (Nyquist).
+    double ceilingHz() const { return sampleRate_ * 0.5; }
+    // True when the requested frequency is above what the device can reproduce,
+    // so the oscillator is muted rather than emitting an aliased (wrong) tone.
+    bool aboveCeiling() const { return limit_ <= 0.0f; }
 
     inline float next() {
         const double v = shape(phase_);
         phase_ += freq_ / sampleRate_;
         if (phase_ >= 1.0) phase_ -= std::floor(phase_);
         else if (phase_ < 0.0) phase_ -= std::floor(phase_);
-        return static_cast<float>(v);
+        return static_cast<float>(v) * limit_;
     }
 
 private:
+    // Anti-alias guard. Sampling can only represent frequencies below Nyquist
+    // (sampleRate/2). Past that, the naive phase accumulator FOLDS the tone back
+    // down: ask for 30 kHz at 48 kHz and you get 18 kHz — a different note than
+    // the one the user dialed. So we fade the output out just under Nyquist and
+    // mute above it. The taper band (0.45–0.49 x sr, i.e. 21.6–23.5 kHz at 48 k)
+    // is well above human hearing, so the fade costs nothing audible and avoids
+    // the click a hard cutoff would make while sweeping.
+    inline void refreshLimit() {
+        const double f = std::fabs(freq_);
+        const double fadeFrom = sampleRate_ * 0.45, fadeTo = sampleRate_ * 0.49;
+        if (f <= fadeFrom)     limit_ = 1.0f;
+        else if (f >= fadeTo)  limit_ = 0.0f;
+        else                   limit_ = static_cast<float>((fadeTo - f) / (fadeTo - fadeFrom));
+    }
+
     inline double shape(double p) const {
         switch (wave_) {
             case Waveform::Sine:     return std::sin(kTwoPi * p);
@@ -46,6 +67,7 @@ private:
     double   sampleRate_ = kDefaultSampleRate;
     double   freq_       = 440.0;
     double   phase_      = 0.0;
+    float    limit_      = 1.0f; // Nyquist guard gain (see refreshLimit)
     Waveform wave_       = Waveform::Sine;
 };
 
@@ -100,6 +122,10 @@ public:
     void setTarget(float t)       { target_ = t; }
     void snapTo(float v)          { current_ = target_ = v; }
     float target() const          { return target_; }
+    float current() const         { return current_; }
+    // True once the ramp has effectively reached its target, so callers can skip
+    // the extra work a transition needs (e.g. rendering two generators at once).
+    bool  settled(float eps = 1e-4f) const { return std::fabs(target_ - current_) <= eps; }
     inline float next() {
         current_ += (target_ - current_) * coeff_;
         return current_;

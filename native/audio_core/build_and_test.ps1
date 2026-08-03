@@ -24,6 +24,7 @@ $lines = @(
   ('cd /d "' + $build + '"'),
   ('.\render_wav.exe || exit /b 1'),
   ('.\file_player_test.exe || exit /b 1'),
+  ('.\tune_verify_test.exe || exit /b 1'),
   ('.\drift_test.exe || exit /b 1'),
   ('.\voice_test.exe || exit /b 1'),
   ('.\hear_test.exe || exit /b 1'),

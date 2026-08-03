@@ -93,6 +93,12 @@ target_link_libraries(file_player_test PRIVATE sg_audio_core_ffi)
 add_custom_command(TARGET file_player_test PRE_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:file_player_test>/out)
 
+# 432 tuning proof: chord + tremolo through the real player, Goertzel-measured.
+add_executable(tune_verify_test tests/tune_verify_test.cpp)
+target_link_libraries(tune_verify_test PRIVATE sg_audio_core_ffi)
+add_custom_command(TARGET tune_verify_test PRE_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:tune_verify_test>/out)
+
 # Drift test: render each soundscape offline (non-silent) + write demo WAVs.
 add_executable(drift_test tests/drift_test.cpp)
 target_link_libraries(drift_test PRIVATE sg_audio_core_ffi)

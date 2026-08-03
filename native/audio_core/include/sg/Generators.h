@@ -25,7 +25,10 @@ public:
 
     double carrier() const   { return carrier_; }
     double beat() const      { return beat_; }       // == |L - R|
-    double leftFreq() const  { return std::max(20.0, carrier_ - beat_ * 0.5); }
+    // Floor at 0.1 Hz, not 20 Hz: the Tuner can dial carriers down into the
+    // sub-audible range, and clamping the left ear to 20 Hz there would break
+    // the beat (L and R would no longer differ by the requested amount).
+    double leftFreq() const  { return std::max(0.1, carrier_ - beat_ * 0.5); }
     double rightFreq() const { return carrier_ + beat_ * 0.5; }
 
     // Adds this generator's output into outL/outR (does not clear them).
