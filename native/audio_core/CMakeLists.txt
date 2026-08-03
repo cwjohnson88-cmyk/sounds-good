@@ -99,6 +99,10 @@ target_link_libraries(tune_verify_test PRIVATE sg_audio_core_ffi)
 add_custom_command(TARGET tune_verify_test PRE_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:tune_verify_test>/out)
 
+# Same proof on a REAL song (out/real_song.mp3); skips if none is present.
+add_executable(real_music_tune_test tests/real_music_tune_test.cpp)
+target_link_libraries(real_music_tune_test PRIVATE sg_audio_core_ffi)
+
 # Drift test: render each soundscape offline (non-silent) + write demo WAVs.
 add_executable(drift_test tests/drift_test.cpp)
 target_link_libraries(drift_test PRIVATE sg_audio_core_ffi)
