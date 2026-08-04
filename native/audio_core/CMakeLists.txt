@@ -103,6 +103,14 @@ add_custom_command(TARGET tune_verify_test PRE_BUILD
 add_executable(real_music_tune_test tests/real_music_tune_test.cpp)
 target_link_libraries(real_music_tune_test PRIVATE sg_audio_core_ffi)
 
+# Diagnostic: what sample rates can this machine's audio hardware open?
+add_executable(device_probe tests/device_probe.cpp)
+target_include_directories(device_probe PRIVATE ${MINIAUDIO_DIR})
+
+# Composer clips: one track's source placed at several points on the timeline.
+add_executable(clip_test tests/clip_test.cpp)
+target_link_libraries(clip_test PRIVATE sg_audio_core_ffi)
+
 # Drift test: render each soundscape offline (non-silent) + write demo WAVs.
 add_executable(drift_test tests/drift_test.cpp)
 target_link_libraries(drift_test PRIVATE sg_audio_core_ffi)

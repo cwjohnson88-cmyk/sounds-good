@@ -18,6 +18,7 @@ import '../../widgets/brand_footer.dart';
 import '../solfeggio/solfeggio_tone.dart';
 import '../chakra/chakra_tone.dart';
 import 'spatial_stage.dart';
+import 'arrangement.dart';
 import 'composer_scene.dart';
 
 const _accent = Color(0xFF9D7BFF);
@@ -67,6 +68,10 @@ class _Layer {
   // Timeline (shared playhead). stopSec 0 = plays until you stop.
   double startSec = 0, fadeInSec = 0, fadeOutSec = 0, stopSec = 0;
   bool loop = true; // file tracks: loop vs one-shot
+  // Clips: where this track's sound actually appears. A track always has at
+  // least one; the old start/stop fields now just seed the first clip, so the
+  // track detail sheet keeps working while the lane view edits clips directly.
+  List<ClipModel> clips = [];
 }
 
 class ComposerPage extends StatefulWidget {
@@ -94,7 +99,6 @@ class _ComposerPageState extends State<ComposerPage> {
 
   Timer? _orbitTimer;
   double _pos = 0;        // shared playhead (seconds), polled from the engine
-  bool _scrubbing = false;
   double _trackLen = 300; // user-set track length in seconds (default 5 min)
 
   @override
@@ -124,7 +128,7 @@ class _ComposerPageState extends State<ComposerPage> {
     }
     // Follow the shared playhead while playing (unless the user is scrubbing), and
     // STOP at the end of the track instead of running on past the set length.
-    if (_playing && _engine != null && !_scrubbing) {
+    if (_playing && _engine != null) {
       _pos = _engine!.positionSec;
       if (_pos >= _sessionLen) {
         _engine!.stop();
@@ -139,14 +143,128 @@ class _ComposerPageState extends State<ComposerPage> {
   }
 
   // ---- timeline ----
-  void _sched(_Layer l) => _engine?.setLayerSchedule(l.id,
-      start: l.startSec, fadeIn: l.fadeInSec, stop: l.stopSec, fadeOut: l.fadeOutSec);
+  // Keep the single-schedule fields (used by the track detail sheet) and the
+  // clip list in step: editing either one rewrites the engine's clip list, which
+  // is the single source of truth for when a track is heard.
+  void _sched(_Layer l) {
+    if (l.clips.isEmpty) {
+      l.clips = [ClipModel(
+          start: l.startSec,
+          len: l.stopSec > 0 ? (l.stopSec - l.startSec) : 0,
+          fadeIn: l.fadeInSec,
+          fadeOut: l.fadeOutSec)];
+    } else {
+      final c = l.clips.first;
+      c.start = l.startSec;
+      c.len = l.stopSec > 0 ? (l.stopSec - l.startSec) : 0;
+      c.fadeIn = l.fadeInSec;
+      c.fadeOut = l.fadeOutSec;
+    }
+    _pushClips(l);
+  }
+
+  /// Rewrites this track's whole clip list into the engine. Cheap (a handful of
+  /// FFI calls) and avoids having to track index mapping on both sides.
+  void _pushClips(_Layer l) {
+    final e = _engine;
+    if (e == null) return;
+    e.clipClear(l.id);
+    for (final c in l.clips) {
+      e.clipAdd(l.id,
+          start: c.start, len: c.len, srcOffset: c.srcOffset,
+          fadeIn: c.fadeIn, fadeOut: c.fadeOut, gain: c.gain);
+    }
+    // Mirror clip 1 back onto the legacy fields so the detail sheet agrees.
+    if (l.clips.isNotEmpty) {
+      final c = l.clips.first;
+      l.startSec = c.start;
+      l.stopSec = c.len <= 0 ? 0 : c.start + c.len;
+      l.fadeInSec = c.fadeIn;
+      l.fadeOutSec = c.fadeOut;
+    }
+  }
+
+  // ---- arrangement view state ----
+  double _pps = 6;              // zoom: pixels per second
+  (int, int)? _selClip;         // (track index, clip index)
+
+  List<TrackView> get _trackViews => [
+        for (int i = 0; i < _layers.length; i++)
+          TrackView(
+            id: _layers[i].id,
+            name: _layers[i].label,
+            icon: _layers[i].icon,
+            color: laneColorFor(i),
+            clips: _layers[i].clips,
+          ),
+      ];
+
+  void _onClipChanged(int t, int c, ClipModel next, bool done) {
+    if (t < 0 || t >= _layers.length) return;
+    final l = _layers[t];
+    if (c < 0 || c >= l.clips.length) return;
+    setState(() {
+      l.clips[c] = next;
+      _selClip = (t, c);
+    });
+    if (done) _pushClips(l); // push once on release, not on every drag frame
+  }
+
+  /// Tapping empty lane space drops another placement of that track's sound
+  /// there — this is what makes a sound come and go more than once.
+  void _addClipAt(int t, double sec) {
+    if (t < 0 || t >= _layers.length) return;
+    final l = _layers[t];
+    // Don't drop one on top of an existing clip.
+    for (final c in l.clips) {
+      final end = c.len <= 0 ? _sessionLen : c.start + c.len;
+      if (sec >= c.start && sec < end) return;
+    }
+    final len = (_sessionLen / 10).clamp(2.0, 30.0).toDouble();
+    setState(() {
+      l.clips.add(ClipModel(start: sec, len: len, fadeIn: 0.25, fadeOut: 0.5));
+      _selClip = (t, l.clips.length - 1);
+    });
+    _pushClips(l);
+  }
+
+  void _deleteSelectedClip() {
+    final s = _selClip;
+    if (s == null || s.$1 >= _layers.length) return;
+    final l = _layers[s.$1];
+    if (s.$2 >= l.clips.length || l.clips.length <= 1) return; // keep at least one
+    setState(() {
+      l.clips.removeAt(s.$2);
+      _selClip = null;
+    });
+    _pushClips(l);
+  }
+
+  void _duplicateSelectedClip() {
+    final s = _selClip;
+    if (s == null || s.$1 >= _layers.length) return;
+    final l = _layers[s.$1];
+    if (s.$2 >= l.clips.length) return;
+    final src = l.clips[s.$2];
+    final len = src.len <= 0 ? 10.0 : src.len;
+    final copy = src.copy()..start = src.start + len;
+    setState(() {
+      l.clips.add(copy);
+      _selClip = (s.$1, l.clips.length - 1);
+    });
+    _pushClips(l);
+  }
 
   // The track runs for the length the user picked; never shorter than a layer
   // that's scheduled past it.
   double get _sessionLen {
     double m = _trackLen;
     for (final l in _layers) {
+      // A clip can sit past the chosen length — never cut one off.
+      for (final c in l.clips) {
+        final end = c.len <= 0 ? c.start : c.start + c.len;
+        if (end > m) m = end;
+      }
       final end = l.stopSec > 0 ? l.stopSec : l.startSec;
       if (end > m) m = end;
     }
@@ -286,8 +404,13 @@ class _ComposerPageState extends State<ComposerPage> {
   void _add(int id, String label, IconData icon, double level,
       {bool canSpatialize = true, String kind = 'tone', Map<String, dynamic> params = const {}}) {
     if (id <= 0) return;
-    setState(() => _layers.add(_Layer(id, label, icon, level,
-        canSpatialize: canSpatialize, kind: kind, params: params)));
+    final l = _Layer(id, label, icon, level,
+        canSpatialize: canSpatialize, kind: kind, params: params);
+    // A new track starts as one clip running the whole session, so it behaves
+    // exactly like before until you cut it up on the lane.
+    l.clips = [ClipModel(start: 0, len: 0)];
+    setState(() => _layers.add(l));
+    _pushClips(l);
   }
 
   void _remove(_Layer l) {
@@ -351,6 +474,103 @@ class _ComposerPageState extends State<ComposerPage> {
   }
 
   // Height (elevation) for the selected dot — the one thing a top-down map can't show.
+  /// The arrangement: transport, zoom, then the lane grid itself.
+  Widget _arrangementSection() {
+    final compact = MediaQuery.of(context).size.width < 720;
+    final sel = _selClip;
+    final hasSel = sel != null &&
+        sel.$1 < _layers.length &&
+        sel.$2 < _layers[sel.$1].clips.length;
+    // Tall enough to show a useful stack of lanes without eating the whole page.
+    final laneH = compact ? 42.0 : 54.0;
+    final gridH = (_layers.length * laneH).clamp(laneH, compact ? 260.0 : 420.0) + 26;
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text('${_fmtT(_pos)} / ${_fmtT(_sessionLen)}',
+            style: const TextStyle(
+                fontSize: 18, fontWeight: FontWeight.w600, color: _accent)),
+        const Spacer(),
+        IconButton(
+            icon: const Icon(Icons.remove), tooltip: '−1s', onPressed: () => _nudge(-1)),
+        IconButton(
+            icon: const Icon(Icons.add), tooltip: '+1s', onPressed: () => _nudge(1)),
+        IconButton(
+            icon: const Icon(Icons.zoom_out),
+            tooltip: tr('Zoom out'),
+            onPressed: () => setState(() => _pps = (_pps / 1.5).clamp(0.5, 240))),
+        IconButton(
+            icon: const Icon(Icons.zoom_in),
+            tooltip: tr('Zoom in'),
+            onPressed: () => setState(() => _pps = (_pps * 1.5).clamp(0.5, 240))),
+      ]),
+      Text(
+        tr('Tap an empty spot on a track to drop another block of that sound. '
+            'Drag a block to move it, drag its edges to change its length.'),
+        style: const TextStyle(fontSize: 11, color: Colors.white54),
+      ),
+      const SizedBox(height: 8),
+      DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xFF10121C),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0x1AFFFFFF)),
+        ),
+        child: SizedBox(
+          height: gridH,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Arrangement(
+              tracks: _trackViews,
+              sessionLength: _sessionLen,
+              position: _pos,
+              pixelsPerSecond: _pps,
+              compact: compact,
+              selected: _selClip,
+              onClipChanged: _onClipChanged,
+              onClipTap: (t, c) => setState(() {
+                _selClip = (t, c);
+                _selectedId = _layers[t].id;
+              }),
+              onLaneTap: _addClipAt,
+              onTrackTap: (t) => setState(() {
+                _selClip = (t, 0);
+                _selectedId = _layers[t].id;
+              }),
+              onScrub: (s) {
+                final v = s.clamp(0, _sessionLen).toDouble();
+                setState(() => _pos = v);
+                _engine?.seekSec(v);
+              },
+            ),
+          ),
+        ),
+      ),
+      if (hasSel) ...[
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(
+            child: Text(
+              '${_layers[sel.$1].label} · ${_fmtT(_layers[sel.$1].clips[sel.$2].start)}'
+              '${_layers[sel.$1].clips[sel.$2].len <= 0 ? tr(' to the end') : ' – ${_fmtT(_layers[sel.$1].clips[sel.$2].start + _layers[sel.$1].clips[sel.$2].len)}'}',
+              style: const TextStyle(fontSize: 12, color: Colors.white70),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: _duplicateSelectedClip,
+            icon: const Icon(Icons.content_copy, size: 16),
+            label: Text(tr('Duplicate')),
+          ),
+          TextButton.icon(
+            onPressed: _layers[sel.$1].clips.length > 1 ? _deleteSelectedClip : null,
+            icon: const Icon(Icons.delete_outline, size: 16),
+            label: Text(tr('Remove')),
+          ),
+        ]),
+      ],
+    ]);
+  }
+
   Widget _selectedHeightControl() {
     _Layer? sel;
     final id = _selectedId;
@@ -427,6 +647,9 @@ class _ComposerPageState extends State<ComposerPage> {
         'orbit': l.orbit, 'orbitSpeed': l.orbitSpeed,
         'startSec': l.startSec, 'fadeInSec': l.fadeInSec, 'fadeOutSec': l.fadeOutSec,
         'stopSec': l.stopSec, 'loop': l.loop,
+        // Clips are the real timeline now; the fields above stay for scenes
+        // saved before clips existed (and are what those older scenes load from).
+        'clips': [for (final c in l.clips) c.toJson()],
       };
 
   Future<void> _saveScene() async {
@@ -488,8 +711,18 @@ class _ComposerPageState extends State<ComposerPage> {
       ..fadeOutSec = (m['fadeOutSec'] as num?)?.toDouble() ?? 0
       ..stopSec = (m['stopSec'] as num?)?.toDouble() ?? 0
       ..loop = m['loop'] as bool? ?? true;
+    // Scenes saved before clips existed carry only the single schedule — turn it
+    // into one clip so every track has the same shape from here on.
+    final rawClips = m['clips'] as List?;
+    l.clips = (rawClips != null && rawClips.isNotEmpty)
+        ? [for (final c in rawClips) ClipModel.fromJson(Map<String, dynamic>.from(c as Map))]
+        : [ClipModel(
+            start: l.startSec,
+            len: l.stopSec > 0 ? (l.stopSec - l.startSec) : 0,
+            fadeIn: l.fadeInSec,
+            fadeOut: l.fadeOutSec)];
     _layers.add(l);
-    e.setLayerSchedule(l.id, start: l.startSec, fadeIn: l.fadeInSec, stop: l.stopSec, fadeOut: l.fadeOutSec);
+    _pushClips(l);
     if (l.kind == 'file') e.setLayerLoop(l.id, l.loop);
     if (l.spatial) {
       _pushPos(l);
@@ -1007,31 +1240,13 @@ class _ComposerPageState extends State<ComposerPage> {
             ]),
             const Divider(height: 24),
           ],
-          // tracks (multi-track timeline — tap a track to set volume/start/fades/loop)
+          // Per-track detail (volume, 3D placement, loop) — the lane view above
+          // handles WHEN a track plays; these cards handle HOW it sounds.
           for (final l in _layers) _trackCard(l),
         ],
 
         const SizedBox(height: 8),
-        if (_layers.isNotEmpty) ...[
-          // Big time clock + fine ±1s nudge so you can land on an exact second.
-          Row(children: [
-            Text('${_fmtT(_pos)} / ${_fmtT(_sessionLen)}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: _accent)),
-            const Spacer(),
-            IconButton(icon: const Icon(Icons.remove), tooltip: '−1s', onPressed: () => _nudge(-1)),
-            IconButton(icon: const Icon(Icons.add), tooltip: '+1s', onPressed: () => _nudge(1)),
-          ]),
-          // Tick ruler with time gridlines + the playhead marker.
-          _TimelineRuler(pos: _pos, length: _sessionLen),
-          // Drag to scrub anywhere on the timeline.
-          Slider(
-            value: _pos.clamp(0, _sessionLen).toDouble(),
-            max: _sessionLen <= 0 ? 1 : _sessionLen,
-            onChangeStart: (_) => _scrubbing = true,
-            onChanged: (v) => setState(() => _pos = v),
-            onChangeEnd: (v) { _engine?.seekSec(v); _scrubbing = false; },
-          ),
-        ],
+        if (_layers.isNotEmpty) _arrangementSection(),
         PrimaryButton(
           label: _playing ? tr('Stop') : tr('Play track'),
           icon: _playing ? Icons.stop_rounded : Icons.play_arrow_rounded,
@@ -1059,67 +1274,4 @@ class _ComposerPageState extends State<ComposerPage> {
       ],
     );
   }
-}
-
-
-/// A timeline ruler: time gridlines with m:ss labels and the playhead marker,
-/// so you can see exactly where you are and where to drop a sound.
-class _TimelineRuler extends StatelessWidget {
-  const _TimelineRuler({required this.pos, required this.length});
-  final double pos, length;
-  @override
-  Widget build(BuildContext context) =>
-      SizedBox(height: 46, width: double.infinity, child: CustomPaint(painter: _RulerPainter(pos, length)));
-}
-
-class _RulerPainter extends CustomPainter {
-  _RulerPainter(this.pos, this.length);
-  final double pos, length;
-
-  static double _niceInterval(double L) {
-    final raw = L / 6.0;
-    for (final n in const [5, 10, 15, 30, 60, 120, 300, 600, 900]) {
-      if (n >= raw) return n.toDouble();
-    }
-    return 1800;
-  }
-
-  String _fmt(double s) {
-    final mm = s ~/ 60, ss = (s % 60).floor();
-    return '$mm:${ss.toString().padLeft(2, '0')}';
-  }
-
-  @override
-  void paint(Canvas c, Size s) {
-    final w = s.width, base = s.height - 16.0;
-    final L = length <= 0 ? 1.0 : length;
-    c.drawLine(Offset(0, base), Offset(w, base), Paint()..color = Colors.white24..strokeWidth = 1);
-
-    final interval = _niceInterval(L);
-    final minor = interval / 5.0;
-    final faint = Paint()..color = Colors.white12..strokeWidth = 1;
-    for (double t = 0; t <= L + 0.01; t += minor) {
-      final x = (t / L) * w;
-      c.drawLine(Offset(x, base - 5), Offset(x, base), faint);
-    }
-    final major = Paint()..color = Colors.white38..strokeWidth = 1;
-    for (double t = 0; t <= L + 0.01; t += interval) {
-      final x = (t / L) * w;
-      c.drawLine(Offset(x, base - 11), Offset(x, base), major);
-      final tp = TextPainter(
-        text: TextSpan(text: _fmt(t), style: const TextStyle(fontSize: 9, color: Colors.white54)),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final lx = (x - tp.width / 2).clamp(0.0, w - tp.width);
-      tp.paint(c, Offset(lx, base + 2));
-    }
-
-    final px = (pos.clamp(0, L) / L) * w;
-    final ph = Paint()..color = const Color(0xFF9D7BFF)..strokeWidth = 2;
-    c.drawLine(Offset(px, 0), Offset(px, base), ph);
-    c.drawCircle(Offset(px, 5), 5, ph);
-  }
-
-  @override
-  bool shouldRepaint(covariant _RulerPainter old) => old.pos != pos || old.length != length;
 }

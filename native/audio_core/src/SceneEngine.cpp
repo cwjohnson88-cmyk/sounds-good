@@ -132,6 +132,93 @@ float SceneEngine::timelineGain(const Layer& l) const {
     return static_cast<float>(g);
 }
 
+SceneEngine::Layer* SceneEngine::findLayer(int id) {
+    for (auto& l : layers_) if (l.id == id) return &l;
+    return nullptr;
+}
+
+// A clip with len<=0 runs to the end of the session, which is how an "until you
+// stop it" bed is expressed. Otherwise it covers [start, start+len).
+float SceneEngine::clipGain(const Layer& l, int* outIdx) const {
+    if (l.clips.empty()) {                 // no clips -> the single-region schedule
+        if (outIdx) *outIdx = -1;
+        return timelineGain(l);
+    }
+    const double t = sessionSec_;
+    for (size_t i = 0; i < l.clips.size(); ++i) {
+        const Clip& c = l.clips[i];
+        if (t < c.start) continue;
+        const bool open = c.len <= 0.0;
+        if (!open && t >= c.start + c.len) continue;
+        double g = 1.0;
+        const double local = t - c.start;
+        if (c.fadeIn > 0.0 && local < c.fadeIn) g = local / c.fadeIn;
+        if (!open && c.fadeOut > 0.0) {
+            const double end = c.start + c.len;
+            if (t > end - c.fadeOut) {
+                const double go = (end - t) / c.fadeOut;
+                if (go < g) g = go;
+            }
+        }
+        if (g < 0.0) g = 0.0; else if (g > 1.0) g = 1.0;
+        if (outIdx) *outIdx = static_cast<int>(i);
+        return static_cast<float>(g * c.gain);
+    }
+    if (outIdx) *outIdx = -1;
+    return 0.0f;                            // between clips: silent
+}
+
+int SceneEngine::addClip(int layerId, double start, double len, double srcOffset,
+                         double fadeIn, double fadeOut, float gain) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    Layer* l = findLayer(layerId);
+    if (!l) return -1;
+    Clip c;
+    c.start = start < 0 ? 0 : start;
+    c.len = len < 0 ? 0 : len;
+    c.srcOffset = srcOffset < 0 ? 0 : srcOffset;
+    c.fadeIn = fadeIn < 0 ? 0 : fadeIn;
+    c.fadeOut = fadeOut < 0 ? 0 : fadeOut;
+    c.gain = gain < 0 ? 0 : (gain > 1 ? 1 : gain);
+    l->clips.push_back(c);
+    return static_cast<int>(l->clips.size()) - 1;
+}
+
+bool SceneEngine::updateClip(int layerId, int index, double start, double len, double srcOffset,
+                             double fadeIn, double fadeOut, float gain) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    Layer* l = findLayer(layerId);
+    if (!l || index < 0 || index >= static_cast<int>(l->clips.size())) return false;
+    Clip& c = l->clips[static_cast<size_t>(index)];
+    c.start = start < 0 ? 0 : start;
+    c.len = len < 0 ? 0 : len;
+    c.srcOffset = srcOffset < 0 ? 0 : srcOffset;
+    c.fadeIn = fadeIn < 0 ? 0 : fadeIn;
+    c.fadeOut = fadeOut < 0 ? 0 : fadeOut;
+    c.gain = gain < 0 ? 0 : (gain > 1 ? 1 : gain);
+    return true;
+}
+
+bool SceneEngine::removeClip(int layerId, int index) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    Layer* l = findLayer(layerId);
+    if (!l || index < 0 || index >= static_cast<int>(l->clips.size())) return false;
+    l->clips.erase(l->clips.begin() + index);
+    l->activeClip = -1;
+    return true;
+}
+
+void SceneEngine::clearClips(int layerId) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (Layer* l = findLayer(layerId)) { l->clips.clear(); l->activeClip = -1; }
+}
+
+int SceneEngine::clipCount(int layerId) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    Layer* l = findLayer(layerId);
+    return l ? static_cast<int>(l->clips.size()) : 0;
+}
+
 void SceneEngine::setLayerLoop(int id, bool on) {
     std::lock_guard<std::mutex> lk(mtx_);
     for (auto& l : layers_) if (l.id == id) { l.loop = on; return; }
@@ -247,9 +334,16 @@ void SceneEngine::renderBlock(float* L, float* R, int frames) {
         // Timeline: a track is silent before its start and after its stop. Skip it
         // entirely while inactive so file tracks wait at their cue (pos stays put),
         // and drive its gain from the schedule envelope while active.
-        const bool active = !(sessionSec_ < l.tStart || (l.tStop > 0.0 && sessionSec_ >= l.tStop));
-        if (!active) { l.gain.snapTo(0.0f); continue; }
-        l.gain.setTarget(l.level * timelineGain(l));
+        int clipIdx = -1;
+        const float env = clipGain(l, &clipIdx);
+        // Silent when no clip covers the playhead (or the schedule says so). Skip
+        // the whole track so file clips wait at their cue instead of running on.
+        const bool active = l.clips.empty()
+            ? !(sessionSec_ < l.tStart || (l.tStop > 0.0 && sessionSec_ >= l.tStop))
+            : clipIdx >= 0;
+        if (!active) { l.gain.snapTo(0.0f); l.activeClip = -1; continue; }
+        l.activeClip = clipIdx;
+        l.gain.setTarget(l.level * env);
         // Live orbit is driven smoothly from the UI; during an OFFLINE export the
         // UI isn't running, so the engine advances the orbit itself -> it bakes in.
         if (offline_ && sp && l.orbit && l.orbitRate != 0.0) {
@@ -298,6 +392,17 @@ void SceneEngine::renderBlock(float* L, float* R, int frames) {
                 break;
             case File: {
                 const long long n = static_cast<long long>(l.bufL.size());
+                // With clips, the read position is DERIVED from the playhead each
+                // block rather than accumulated: clip offset + how far into the
+                // clip we are. That makes it sample-accurate across seeks and
+                // across jumps between clips, with no running counter to drift.
+                if (l.activeClip >= 0 && l.activeClip < static_cast<int>(l.clips.size())) {
+                    const Clip& c = l.clips[static_cast<size_t>(l.activeClip)];
+                    const double srcSec = c.srcOffset + (sessionSec_ - c.start);
+                    long long p = srcSec <= 0 ? 0 : static_cast<long long>(srcSec * sr_);
+                    if (n > 0) { if (l.loop) p %= n; else if (p > n) p = n; }
+                    l.pos = p;
+                }
                 if (sp) {
                     for (int i = 0; i < frames; ++i) {
                         float sl = 0, sr = 0;
@@ -322,8 +427,10 @@ void SceneEngine::renderBlock(float* L, float* R, int frames) {
                         L[i] += sl * g; R[i] += sr * g;
                     }
                 }
-                l.pos += frames;
-                if (n > 0) { if (l.loop) l.pos %= n; else if (l.pos > n) l.pos = n; }
+                if (l.activeClip < 0) {   // legacy path only — clip mode re-derives it
+                    l.pos += frames;
+                    if (n > 0) { if (l.loop) l.pos %= n; else if (l.pos > n) l.pos = n; }
+                }
                 break;
             }
         }

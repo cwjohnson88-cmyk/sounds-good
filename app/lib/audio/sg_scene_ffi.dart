@@ -40,6 +40,21 @@ typedef _ExportC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Pointer<Utf8>, 
 typedef _ExportD = int Function(ffi.Pointer<ffi.Void>, ffi.Pointer<Utf8>, double, int);
 typedef _SchedC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Double, ffi.Double, ffi.Double, ffi.Double);
 typedef _SchedD = void Function(ffi.Pointer<ffi.Void>, int, double, double, double, double);
+// Clips: (handle, layerId, [index,] start, len, srcOffset, fadeIn, fadeOut, gain)
+typedef _ClipAddC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Double, ffi.Double,
+    ffi.Double, ffi.Double, ffi.Double, ffi.Float);
+typedef _ClipAddD = int Function(ffi.Pointer<ffi.Void>, int, double, double,
+    double, double, double, double);
+typedef _ClipUpdC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Int32, ffi.Double,
+    ffi.Double, ffi.Double, ffi.Double, ffi.Double, ffi.Float);
+typedef _ClipUpdD = int Function(ffi.Pointer<ffi.Void>, int, int, double,
+    double, double, double, double, double);
+typedef _ClipIdxC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Int32, ffi.Int32);
+typedef _ClipIdxD = int Function(ffi.Pointer<ffi.Void>, int, int);
+typedef _ClipLayerC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Int32);
+typedef _ClipLayerD = int Function(ffi.Pointer<ffi.Void>, int);
+typedef _ClipClearC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Int32);
+typedef _ClipClearD = void Function(ffi.Pointer<ffi.Void>, int);
 typedef _GetDblC = ffi.Double Function(ffi.Pointer<ffi.Void>);
 typedef _GetDblD = double Function(ffi.Pointer<ffi.Void>);
 typedef _SeekC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Double);
@@ -67,6 +82,11 @@ class SgSceneEngine {
     _setSpat = _lib.lookupFunction<_SpatC, _SpatD>('sg_scene_set_layer_spatial');
     _setOrbit = _lib.lookupFunction<_OrbitC, _OrbitD>('sg_scene_set_layer_orbit');
     _setSchedule = _lib.lookupFunction<_SchedC, _SchedD>('sg_scene_set_layer_schedule');
+    _clipAdd = _lib.lookupFunction<_ClipAddC, _ClipAddD>('sg_scene_clip_add');
+    _clipUpdate = _lib.lookupFunction<_ClipUpdC, _ClipUpdD>('sg_scene_clip_update');
+    _clipRemove = _lib.lookupFunction<_ClipIdxC, _ClipIdxD>('sg_scene_clip_remove');
+    _clipClear = _lib.lookupFunction<_ClipClearC, _ClipClearD>('sg_scene_clip_clear');
+    _clipCount = _lib.lookupFunction<_ClipLayerC, _ClipLayerD>('sg_scene_clip_count');
     _position = _lib.lookupFunction<_GetDblC, _GetDblD>('sg_scene_position');
     _seek = _lib.lookupFunction<_SeekC, _SeekD>('sg_scene_seek');
     _setLoop = _lib.lookupFunction<_SpatC, _SpatD>('sg_scene_set_layer_loop');
@@ -96,6 +116,11 @@ class SgSceneEngine {
   late final _SpatD _setSpat;
   late final _OrbitD _setOrbit;
   late final _SchedD _setSchedule;
+  late final _ClipAddD _clipAdd;
+  late final _ClipUpdD _clipUpdate;
+  late final _ClipIdxD _clipRemove;
+  late final _ClipClearD _clipClear;
+  late final _ClipLayerD _clipCount;
   late final _GetDblD _position;
   late final _SeekD _seek;
   late final _SpatD _setLoop;
@@ -130,6 +155,25 @@ class SgSceneEngine {
   /// Timeline schedule for a track (shared playhead). stop=0 means "until stopped".
   void setLayerSchedule(int id, {double start = 0, double fadeIn = 0, double stop = 0, double fadeOut = 0}) =>
       _setSchedule(_handle, id, start, fadeIn, stop, fadeOut);
+
+  // ---- Clips ----------------------------------------------------------------
+  // Several placements of one track's source on the timeline. A track with no
+  // clips still obeys setLayerSchedule, so older saved scenes play unchanged.
+  // [len] <= 0 means the clip runs to the end of the session.
+  // [srcOffset] only matters for file tracks: where in the audio the clip starts.
+
+  /// Adds a clip; returns its index on that track (-1 if the track is unknown).
+  int clipAdd(int layerId, {required double start, required double len,
+          double srcOffset = 0, double fadeIn = 0, double fadeOut = 0, double gain = 1.0}) =>
+      _clipAdd(_handle, layerId, start, len, srcOffset, fadeIn, fadeOut, gain);
+
+  bool clipUpdate(int layerId, int index, {required double start, required double len,
+          double srcOffset = 0, double fadeIn = 0, double fadeOut = 0, double gain = 1.0}) =>
+      _clipUpdate(_handle, layerId, index, start, len, srcOffset, fadeIn, fadeOut, gain) == 1;
+
+  bool clipRemove(int layerId, int index) => _clipRemove(_handle, layerId, index) == 1;
+  void clipClear(int layerId) => _clipClear(_handle, layerId);
+  int clipCount(int layerId) => _clipCount(_handle, layerId);
   /// Current shared-playhead position in seconds.
   double get positionSec => _position(_handle);
   void seekSec(double sec) => _seek(_handle, sec);

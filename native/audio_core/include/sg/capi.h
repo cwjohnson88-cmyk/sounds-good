@@ -162,6 +162,15 @@ SG_EXPORT void      sg_scene_set_layer_position(sg_scene* s, int id, double az, 
 SG_EXPORT void      sg_scene_set_layer_spatial(sg_scene* s, int id, int on);
 SG_EXPORT void      sg_scene_set_layer_orbit(sg_scene* s, int id, int on, double revs_per_sec);
 SG_EXPORT void      sg_scene_set_layer_schedule(sg_scene* s, int id, double start, double fade_in, double stop, double fade_out);
+/* Clips: several placements of one track's source on the timeline. A track with
+   no clips falls back to the single schedule above. len<=0 = runs to the end. */
+SG_EXPORT int  sg_scene_clip_add(sg_scene* s, int layer_id, double start, double len,
+                                 double src_offset, double fade_in, double fade_out, float gain);
+SG_EXPORT int  sg_scene_clip_update(sg_scene* s, int layer_id, int index, double start, double len,
+                                    double src_offset, double fade_in, double fade_out, float gain);
+SG_EXPORT int  sg_scene_clip_remove(sg_scene* s, int layer_id, int index);
+SG_EXPORT void sg_scene_clip_clear(sg_scene* s, int layer_id);
+SG_EXPORT int  sg_scene_clip_count(sg_scene* s, int layer_id);
 SG_EXPORT double    sg_scene_position(sg_scene* s);
 SG_EXPORT void      sg_scene_seek(sg_scene* s, double sec);
 SG_EXPORT void      sg_scene_set_layer_loop(sg_scene* s, int id, int on);

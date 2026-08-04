@@ -15,6 +15,19 @@
 
 namespace sg {
 
+// One placement of a track's source on the timeline. A track holds a LIST of
+// these, which is what lets the same sound enter and leave at several different
+// points instead of once. (setLayerSchedule remains as the one-region shorthand;
+// a track with no clips falls back to it, so older scenes keep working.)
+struct Clip {
+    double start     = 0.0;  // session time this clip begins (seconds)
+    double len       = 0.0;  // duration; 0 = runs to the end of the session
+    double srcOffset = 0.0;  // file tracks: where in the source this clip starts
+    double fadeIn    = 0.0;
+    double fadeOut   = 0.0;
+    float  gain      = 1.0f; // per-clip trim, on top of the track level
+};
+
 class SceneEngine {
 public:
     explicit SceneEngine(double sampleRate = kDefaultSampleRate);
@@ -34,7 +47,17 @@ public:
     void setLayerSpatial(int id, bool on);
     void setLayerOrbit(int id, bool on, double revsPerSec); // auto-circle (bakes into export)
     // Timeline schedule for a track (shared playhead). stopSec=0 = until stopped.
+    // Shorthand for a single clip; ignored once the track has real clips.
     void setLayerSchedule(int id, double startSec, double fadeInSec, double stopSec, double fadeOutSec);
+
+    // ---- Clips: multiple placements of one track's source on the timeline ----
+    int  addClip(int layerId, double start, double len, double srcOffset,
+                 double fadeIn, double fadeOut, float gain);   // -> clip index, -1 on failure
+    bool updateClip(int layerId, int index, double start, double len, double srcOffset,
+                    double fadeIn, double fadeOut, float gain);
+    bool removeClip(int layerId, int index);
+    void clearClips(int layerId);
+    int  clipCount(int layerId);
     void setLayerLoop(int id, bool on);   // file tracks: loop vs one-shot
     void removeLayer(int id);
     void clear();
@@ -71,6 +94,8 @@ private:
         // layer in/out over the session clock. tStop=0 means "play until stopped".
         float         level = 0.5f;
         double        tStart = 0.0, tFadeIn = 0.0, tStop = 0.0, tFadeOut = 0.0; // seconds
+        std::vector<Clip> clips;   // when non-empty, these replace the schedule above
+        int           activeClip = -1; // index playing at the current playhead, or -1
         bool          spatial = false; // 3D placement on/off (N/A for Binaural)
         double        az = 0.0, el = 0.0, dist = 1.0; // current position (for orbit)
         bool          orbit = false;   // auto-circle around the head
@@ -82,6 +107,11 @@ private:
     bool decodeFile(const char* path, std::vector<float>& outL, std::vector<float>& outR);
     void ensureTemp(int frames);
     float timelineGain(const Layer& l) const; // envelope from the schedule + session clock
+    // Envelope at the current playhead. With clips, finds the one covering the
+    // playhead and returns its fade envelope; without, falls back to the single
+    // schedule. Writes the active clip index (or -1) to outIdx.
+    float clipGain(const Layer& l, int* outIdx) const;
+    Layer* findLayer(int id); // caller must already hold mtx_
 
     double sr_;
     std::mutex mtx_;

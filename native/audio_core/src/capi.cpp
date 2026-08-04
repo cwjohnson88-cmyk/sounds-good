@@ -183,6 +183,15 @@ void sg_scene_set_layer_position(sg_scene* s, int id, double az, double el, doub
 void sg_scene_set_layer_spatial(sg_scene* s, int id, int on)      { if (s) s->s.setLayerSpatial(id, on != 0); }
 void sg_scene_set_layer_orbit(sg_scene* s, int id, int on, double revs_per_sec) { if (s) s->s.setLayerOrbit(id, on != 0, revs_per_sec); }
 void sg_scene_set_layer_schedule(sg_scene* s, int id, double start, double fade_in, double stop, double fade_out) { if (s) s->s.setLayerSchedule(id, start, fade_in, stop, fade_out); }
+int  sg_scene_clip_add(sg_scene* s, int layer_id, double start, double len, double src_offset, double fade_in, double fade_out, float gain) {
+    return s ? s->s.addClip(layer_id, start, len, src_offset, fade_in, fade_out, gain) : -1;
+}
+int  sg_scene_clip_update(sg_scene* s, int layer_id, int index, double start, double len, double src_offset, double fade_in, double fade_out, float gain) {
+    return (s && s->s.updateClip(layer_id, index, start, len, src_offset, fade_in, fade_out, gain)) ? 1 : 0;
+}
+int  sg_scene_clip_remove(sg_scene* s, int layer_id, int index) { return (s && s->s.removeClip(layer_id, index)) ? 1 : 0; }
+void sg_scene_clip_clear(sg_scene* s, int layer_id) { if (s) s->s.clearClips(layer_id); }
+int  sg_scene_clip_count(sg_scene* s, int layer_id) { return s ? s->s.clipCount(layer_id) : 0; }
 double sg_scene_position(sg_scene* s)                             { return s ? s->s.positionSec() : 0.0; }
 void sg_scene_seek(sg_scene* s, double sec)                       { if (s) s->s.seekSec(sec); }
 void sg_scene_set_layer_loop(sg_scene* s, int id, int on)        { if (s) s->s.setLayerLoop(id, on != 0); }
