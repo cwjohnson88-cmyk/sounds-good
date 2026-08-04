@@ -140,9 +140,11 @@ SceneEngine::Layer* SceneEngine::findLayer(int id) {
 // A clip with len<=0 runs to the end of the session, which is how an "until you
 // stop it" bed is expressed. Otherwise it covers [start, start+len).
 float SceneEngine::clipGain(const Layer& l, int* outIdx) const {
-    if (l.clips.empty()) {                 // no clips -> the single-region schedule
+    if (l.clips.empty()) {
         if (outIdx) *outIdx = -1;
-        return timelineGain(l);
+        // In clip mode an empty lane is genuinely silent. Otherwise fall back to
+        // the single-region schedule (how pre-clip scenes still play).
+        return l.clipMode ? 0.0f : timelineGain(l);
     }
     const double t = sessionSec_;
     for (size_t i = 0; i < l.clips.size(); ++i) {
@@ -206,6 +208,11 @@ bool SceneEngine::removeClip(int layerId, int index) {
     l->clips.erase(l->clips.begin() + index);
     l->activeClip = -1;
     return true;
+}
+
+void SceneEngine::setLayerClipMode(int layerId, bool on) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (Layer* l = findLayer(layerId)) l->clipMode = on;
 }
 
 void SceneEngine::clearClips(int layerId) {
@@ -338,7 +345,7 @@ void SceneEngine::renderBlock(float* L, float* R, int frames) {
         const float env = clipGain(l, &clipIdx);
         // Silent when no clip covers the playhead (or the schedule says so). Skip
         // the whole track so file clips wait at their cue instead of running on.
-        const bool active = l.clips.empty()
+        const bool active = (l.clips.empty() && !l.clipMode)
             ? !(sessionSec_ < l.tStart || (l.tStop > 0.0 && sessionSec_ >= l.tStop))
             : clipIdx >= 0;
         if (!active) { l.gain.snapTo(0.0f); l.activeClip = -1; continue; }

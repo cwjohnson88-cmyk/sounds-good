@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io' show Platform;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -203,6 +204,15 @@ class _ComposerPageState extends State<ComposerPage> {
     if (t < 0 || t >= _layers.length) return;
     final l = _layers[t];
     if (c < 0 || c >= l.clips.length) return;
+    // Keep every block inside the track length — the ruler and the timer agree,
+    // so a block must not be draggable past the end.
+    final maxLen = _sessionLen;
+    if (next.len > 0) {
+      if (next.len > maxLen) next.len = maxLen;
+      if (next.start + next.len > maxLen) next.start = maxLen - next.len;
+    }
+    if (next.start < 0) next.start = 0;
+    if (next.start > maxLen) next.start = maxLen;
     setState(() {
       l.clips[c] = next;
       _selClip = (t, c);
@@ -210,20 +220,34 @@ class _ComposerPageState extends State<ComposerPage> {
     if (done) _pushClips(l); // push once on release, not on every drag frame
   }
 
-  /// Tapping empty lane space drops another placement of that track's sound
-  /// there — this is what makes a sound come and go more than once.
-  void _addClipAt(int t, double sec) {
+  /// Clicking a track's NAME drops another block of that sound onto its line.
+  /// Blocks land at the playhead when that spot is free, otherwise just after
+  /// the last one, so repeated clicks lay out a row instead of stacking up.
+  void _addBlock(int t) {
     if (t < 0 || t >= _layers.length) return;
     final l = _layers[t];
-    // Don't drop one on top of an existing clip.
-    for (final c in l.clips) {
-      final end = c.len <= 0 ? _sessionLen : c.start + c.len;
-      if (sec >= c.start && sec < end) return;
+    final len = (_sessionLen / 12).clamp(2.0, 30.0).toDouble();
+    bool free(double at) {
+      for (final c in l.clips) {
+        final end = c.len <= 0 ? _sessionLen : c.start + c.len;
+        if (at < end && at + len > c.start) return false;
+      }
+      return at + len <= _sessionLen + 0.001;
     }
-    final len = (_sessionLen / 10).clamp(2.0, 30.0).toDouble();
+    double at = _pos;
+    if (!free(at)) {
+      at = 0;
+      for (final c in l.clips) {
+        final end = c.len <= 0 ? _sessionLen : c.start + c.len;
+        if (end > at) at = end;
+      }
+    }
+    if (at + len > _sessionLen) at = (_sessionLen - len).clamp(0.0, _sessionLen);
+    if (!free(at)) return; // the line is full
     setState(() {
-      l.clips.add(ClipModel(start: sec, len: len, fadeIn: 0.25, fadeOut: 0.5));
+      l.clips.add(ClipModel(start: at, len: len, fadeIn: 0.25, fadeOut: 0.5));
       _selClip = (t, l.clips.length - 1);
+      _selectedId = l.id;
     });
     _pushClips(l);
   }
@@ -232,7 +256,7 @@ class _ComposerPageState extends State<ComposerPage> {
     final s = _selClip;
     if (s == null || s.$1 >= _layers.length) return;
     final l = _layers[s.$1];
-    if (s.$2 >= l.clips.length || l.clips.length <= 1) return; // keep at least one
+    if (s.$2 >= l.clips.length) return;
     setState(() {
       l.clips.removeAt(s.$2);
       _selClip = null;
@@ -257,19 +281,9 @@ class _ComposerPageState extends State<ComposerPage> {
 
   // The track runs for the length the user picked; never shorter than a layer
   // that's scheduled past it.
-  double get _sessionLen {
-    double m = _trackLen;
-    for (final l in _layers) {
-      // A clip can sit past the chosen length — never cut one off.
-      for (final c in l.clips) {
-        final end = c.len <= 0 ? c.start : c.start + c.len;
-        if (end > m) m = end;
-      }
-      final end = l.stopSec > 0 ? l.stopSec : l.startSec;
-      if (end > m) m = end;
-    }
-    return m < 5 ? 5 : m;
-  }
+  // The timeline IS the track length you set — nothing stretches it. Blocks are
+  // clamped to fit instead, so the ruler and the timer always agree.
+  double get _sessionLen => _trackLen < 5 ? 5 : _trackLen;
 
   String _fmtT(double s) {
     if (s < 0) s = 0;
@@ -406,9 +420,9 @@ class _ComposerPageState extends State<ComposerPage> {
     if (id <= 0) return;
     final l = _Layer(id, label, icon, level,
         canSpatialize: canSpatialize, kind: kind, params: params);
-    // A new track starts as one clip running the whole session, so it behaves
-    // exactly like before until you cut it up on the lane.
-    l.clips = [ClipModel(start: 0, len: 0)];
+    // A new track's line starts EMPTY. Clicking its name drops a block on it.
+    l.clips = [];
+    _engine?.setClipMode(id, true);
     setState(() => _layers.add(l));
     _pushClips(l);
   }
@@ -474,6 +488,97 @@ class _ComposerPageState extends State<ComposerPage> {
   }
 
   // Height (elevation) for the selected dot — the one thing a top-down map can't show.
+  /// Double-clicking a block opens everything about it: its own timing, fades
+  /// and level, plus the track settings that used to live in the middle of the
+  /// page (volume, loop, 3D placement) — so there is one place to look.
+  void _openClipSheet(int t, int ci) {
+    if (t < 0 || t >= _layers.length) return;
+    final l = _layers[t];
+    if (ci < 0 || ci >= l.clips.length) return;
+    setState(() { _selClip = (t, ci); _selectedId = l.id; });
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF12141F),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+        final c = l.clips[ci];
+        final maxLen = _sessionLen;
+        void apply(VoidCallback change) {
+          setSheet(change);
+          setState(() {});
+          _pushClips(l);
+        }
+        Widget row(String label, double value, double min, double max, String unit,
+                ValueChanged<double> onChanged) =>
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(label,
+                    style: const TextStyle(fontSize: 13, color: Colors.white70))),
+                Text(unit == 's' ? _fmtT(value) : '${(value * 100).round()}%',
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700, color: _accent)),
+              ]),
+              Slider(
+                  value: value.clamp(min, max).toDouble(),
+                  min: min,
+                  max: max,
+                  onChanged: (v) => apply(() => onChanged(v))),
+            ]);
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.72,
+          maxChildSize: 0.94,
+          builder: (ctx, scroll) => ListView(
+            controller: scroll,
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+            children: [
+              Row(children: [
+                Container(width: 12, height: 12,
+                    decoration: BoxDecoration(
+                        color: laneColorFor(t), borderRadius: BorderRadius.circular(3))),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${l.label} · ${tr('block')} ${ci + 1}',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                IconButton(
+                    icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+              ]),
+              const Divider(height: 20),
+              MicroLabel(tr('This block'), top: 0),
+              row(tr('Starts at'), c.start, 0, maxLen, 's', (v) {
+                c.start = v;
+                if (c.len > 0 && c.start + c.len > maxLen) c.start = maxLen - c.len;
+              }),
+              row(tr('Length'), c.len <= 0 ? maxLen - c.start : c.len, 0.5,
+                  math.max(1.0, maxLen - c.start), 's', (v) => c.len = v),
+              row(tr('Fade in'), c.fadeIn, 0, 30, 's', (v) => c.fadeIn = v),
+              row(tr('Fade out'), c.fadeOut, 0, 30, 's', (v) => c.fadeOut = v),
+              row(tr('Block volume'), c.gain, 0, 1, '%', (v) => c.gain = v),
+              const SizedBox(height: 4),
+              Row(children: [
+                TextButton.icon(
+                  onPressed: () { Navigator.pop(ctx); _duplicateSelectedClip(); },
+                  icon: const Icon(Icons.content_copy, size: 16),
+                  label: Text(tr('Duplicate')),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: () { Navigator.pop(ctx); _deleteSelectedClip(); },
+                  icon: const Icon(Icons.delete_outline, size: 16),
+                  label: Text(tr('Remove')),
+                ),
+              ]),
+              const Divider(height: 24),
+              MicroLabel(tr('This whole track'), top: 0),
+              _trackCard(l),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
   /// The arrangement: transport, zoom, then the lane grid itself.
   Widget _arrangementSection() {
     final compact = MediaQuery.of(context).size.width < 720;
@@ -505,8 +610,9 @@ class _ComposerPageState extends State<ComposerPage> {
             onPressed: () => setState(() => _pps = (_pps * 1.5).clamp(0.5, 240))),
       ]),
       Text(
-        tr('Tap an empty spot on a track to drop another block of that sound. '
-            'Drag a block to move it, drag its edges to change its length.'),
+        tr('Click a track name on the left to drop a block on its line. Drag a '
+            'block to move it, drag its edges to resize, double-click it to set '
+            'volume, fades and placement.'),
         style: const TextStyle(fontSize: 11, color: Colors.white54),
       ),
       const SizedBox(height: 8),
@@ -532,11 +638,11 @@ class _ComposerPageState extends State<ComposerPage> {
                 _selClip = (t, c);
                 _selectedId = _layers[t].id;
               }),
-              onLaneTap: _addClipAt,
-              onTrackTap: (t) => setState(() {
-                _selClip = (t, 0);
-                _selectedId = _layers[t].id;
-              }),
+              onClipDoubleTap: _openClipSheet,
+              // Tapping the lane background just focuses the track; adding a
+              // block is a deliberate click on the track's name.
+              onLaneTap: (t, _) => setState(() => _selectedId = _layers[t].id),
+              onTrackTap: _addBlock,
               onScrub: (s) {
                 final v = s.clamp(0, _sessionLen).toDouble();
                 setState(() => _pos = v);
@@ -722,6 +828,7 @@ class _ComposerPageState extends State<ComposerPage> {
             fadeIn: l.fadeInSec,
             fadeOut: l.fadeOutSec)];
     _layers.add(l);
+    e.setClipMode(l.id, true);
     _pushClips(l);
     if (l.kind == 'file') e.setLayerLoop(l.id, l.loop);
     if (l.spatial) {
@@ -1208,7 +1315,10 @@ class _ComposerPageState extends State<ComposerPage> {
             Text(tr('3D STAGE — drag each sound around your head (headphones)'),
                 style: TextStyle(fontSize: 11, letterSpacing: 1.0, color: Colors.white54, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            SpatialStage(
+            // Quarter-size: the stage is a placement tool, not the main event.
+            Center(child: SizedBox(
+              width: MediaQuery.of(context).size.width < 720 ? 190 : 240,
+              child: SpatialStage(
               sources: [for (final l in _spatialLayers) SpatialSource(l.id, l.label, l.azDeg * _d2r, l.dist)],
               selectedId: _selectedId,
               onSelect: (id) => setState(() => _selectedId = id),
@@ -1218,7 +1328,7 @@ class _ComposerPageState extends State<ComposerPage> {
                 setState(() { l.azDeg = az / _d2r; l.dist = dist; });
                 _pushPos(l);
               },
-            ),
+            ))),
             const SizedBox(height: 8),
             if (_spatialLayers.isEmpty)
               Text(tr('Tap the “3D” button on a layer below to place it around your head.'),
@@ -1240,9 +1350,6 @@ class _ComposerPageState extends State<ComposerPage> {
             ]),
             const Divider(height: 24),
           ],
-          // Per-track detail (volume, 3D placement, loop) — the lane view above
-          // handles WHEN a track plays; these cards handle HOW it sounds.
-          for (final l in _layers) _trackCard(l),
         ],
 
         const SizedBox(height: 8),

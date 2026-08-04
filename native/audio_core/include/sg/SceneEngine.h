@@ -58,6 +58,11 @@ public:
     bool removeClip(int layerId, int index);
     void clearClips(int layerId);
     int  clipCount(int layerId);
+    // Clip mode ON means the clip list is the ONLY thing that makes this track
+    // sound: an empty list is silence. OFF (the default) keeps the old
+    // behaviour, where a track with no clips falls back to setLayerSchedule --
+    // which is what scenes saved before clips existed rely on.
+    void setLayerClipMode(int layerId, bool on);
     void setLayerLoop(int id, bool on);   // file tracks: loop vs one-shot
     void removeLayer(int id);
     void clear();
@@ -95,6 +100,7 @@ private:
         float         level = 0.5f;
         double        tStart = 0.0, tFadeIn = 0.0, tStop = 0.0, tFadeOut = 0.0; // seconds
         std::vector<Clip> clips;   // when non-empty, these replace the schedule above
+        bool          clipMode = false; // true = no clips means SILENT, not "use the schedule"
         int           activeClip = -1; // index playing at the current playhead, or -1
         bool          spatial = false; // 3D placement on/off (N/A for Binaural)
         double        az = 0.0, el = 0.0, dist = 1.0; // current position (for orbit)

@@ -89,6 +89,7 @@ class Arrangement extends StatefulWidget {
     this.selected,
     this.onClipChanged,
     this.onClipTap,
+    this.onClipDoubleTap,
     this.onLaneTap,
     this.onScrub,
     this.onTrackTap,
@@ -104,6 +105,8 @@ class Arrangement extends StatefulWidget {
   /// Fired continuously while dragging and once on release.
   final void Function(int trackIndex, int clipIndex, ClipModel clip, bool done)? onClipChanged;
   final void Function(int trackIndex, int clipIndex)? onClipTap;
+  /// Double-tap a block to open everything about it (levels, fades, placement).
+  final void Function(int trackIndex, int clipIndex)? onClipDoubleTap;
   final void Function(int trackIndex, double seconds)? onLaneTap;
   final void Function(double seconds)? onScrub;
   final void Function(int trackIndex)? onTrackTap;
@@ -279,7 +282,9 @@ class _ArrangementState extends State<Arrangement> {
   Widget _header(TrackView t, int i) {
     final sel = widget.selected?.$1 == i;
     return InkWell(
+      // Clicking the name drops another block of this sound onto its line.
       onTap: () => widget.onTrackTap?.call(i),
+      mouseCursor: SystemMouseCursors.click,
       child: Container(
         decoration: BoxDecoration(
           color: sel ? Colors.white.withValues(alpha: 0.06) : null,
@@ -330,6 +335,7 @@ class _ArrangementState extends State<Arrangement> {
           compact: widget.compact,
           pixelsPerSecond: widget.pixelsPerSecond,
           onTap: () => widget.onClipTap?.call(trackIndex, c),
+          onDoubleTap: () => widget.onClipDoubleTap?.call(trackIndex, c),
           onDrag: (dx, edge, done) {
             final next = clip.copy();
             final ds = _secOf(dx);
@@ -384,6 +390,7 @@ class _ClipBox extends StatefulWidget {
     required this.compact,
     required this.pixelsPerSecond,
     required this.onTap,
+    required this.onDoubleTap,
     required this.onDrag,
   });
   final ClipModel clip;
@@ -391,7 +398,7 @@ class _ClipBox extends StatefulWidget {
   final String label;
   final bool selected, open, compact;
   final double pixelsPerSecond;
-  final VoidCallback onTap;
+  final VoidCallback onTap, onDoubleTap;
   final void Function(double dx, _Edge edge, bool done) onDrag;
 
   @override
@@ -421,6 +428,7 @@ class _ClipBoxState extends State<_ClipBox> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTap,
+      onDoubleTap: widget.onDoubleTap,
       onHorizontalDragStart: (_) { _acc = 0; widget.onTap(); },
       onHorizontalDragUpdate: (d) {
         _acc += d.delta.dx;

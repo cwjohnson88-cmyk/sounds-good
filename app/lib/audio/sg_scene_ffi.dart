@@ -87,6 +87,7 @@ class SgSceneEngine {
     _clipRemove = _lib.lookupFunction<_ClipIdxC, _ClipIdxD>('sg_scene_clip_remove');
     _clipClear = _lib.lookupFunction<_ClipClearC, _ClipClearD>('sg_scene_clip_clear');
     _clipCount = _lib.lookupFunction<_ClipLayerC, _ClipLayerD>('sg_scene_clip_count');
+    _clipMode = _lib.lookupFunction<_ClipIdxC, _ClipIdxD>('sg_scene_set_layer_clip_mode');
     _position = _lib.lookupFunction<_GetDblC, _GetDblD>('sg_scene_position');
     _seek = _lib.lookupFunction<_SeekC, _SeekD>('sg_scene_seek');
     _setLoop = _lib.lookupFunction<_SpatC, _SpatD>('sg_scene_set_layer_loop');
@@ -121,6 +122,7 @@ class SgSceneEngine {
   late final _ClipIdxD _clipRemove;
   late final _ClipClearD _clipClear;
   late final _ClipLayerD _clipCount;
+  late final _ClipIdxD _clipMode;
   late final _GetDblD _position;
   late final _SeekD _seek;
   late final _SpatD _setLoop;
@@ -174,6 +176,10 @@ class SgSceneEngine {
   bool clipRemove(int layerId, int index) => _clipRemove(_handle, layerId, index) == 1;
   void clipClear(int layerId) => _clipClear(_handle, layerId);
   int clipCount(int layerId) => _clipCount(_handle, layerId);
+
+  /// With clip mode on, an empty lane is SILENT rather than falling back to the
+  /// old single schedule. The arrangement view turns this on for every track.
+  void setClipMode(int layerId, bool on) => _clipMode(_handle, layerId, on ? 1 : 0);
   /// Current shared-playhead position in seconds.
   double get positionSec => _position(_handle);
   void seekSec(double sec) => _seek(_handle, sec);

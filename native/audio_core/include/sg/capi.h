@@ -171,6 +171,8 @@ SG_EXPORT int  sg_scene_clip_update(sg_scene* s, int layer_id, int index, double
 SG_EXPORT int  sg_scene_clip_remove(sg_scene* s, int layer_id, int index);
 SG_EXPORT void sg_scene_clip_clear(sg_scene* s, int layer_id);
 SG_EXPORT int  sg_scene_clip_count(sg_scene* s, int layer_id);
+/* 1 = an empty clip list means SILENT (the arrangement view's model). */
+SG_EXPORT void sg_scene_set_layer_clip_mode(sg_scene* s, int layer_id, int on);
 SG_EXPORT double    sg_scene_position(sg_scene* s);
 SG_EXPORT void      sg_scene_seek(sg_scene* s, double sec);
 SG_EXPORT void      sg_scene_set_layer_loop(sg_scene* s, int id, int on);
