@@ -664,6 +664,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       added.add(await readTrackWithArt(id, path, name, artDir)); // tags + embedded cover art
     }
     if (added.isEmpty) return;
+    if (!mounted) return;
     setState(() => _library = [..._library, ...added]);
     await _store.save(_library);
     if (mounted) {
@@ -732,6 +733,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
 
   Future<void> _restoreHiddenTrack(MusicTrack t) async {
     if (t.isMediaStore) { _hidden.remove(t.id); await _hiddenStore.save(_hidden); }
+    if (!mounted) return;
     setState(() { if (!_library.any((x) => x.id == t.id)) _library = [..._library, t]; });
     await _store.save(_library);
   }
@@ -795,13 +797,19 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   }
 
   Future<void> _addToPlaylist(MusicPlaylist pl, MusicTrack t) async {
-    if (!pl.trackIds.contains(t.id)) { pl.trackIds.add(t.id); await _plStore.save(_playlists); setState(() {}); }
+    if (!pl.trackIds.contains(t.id)) {
+      pl.trackIds.add(t.id);
+      await _plStore.save(_playlists);
+      if (!mounted) return;
+      setState(() {});
+    }
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${tr('Added to')} ${pl.name}')));
   }
 
   Future<void> _removeFromPlaylist(MusicPlaylist pl, String trackId) async {
     pl.trackIds.remove(trackId);
     await _plStore.save(_playlists);
+    if (!mounted) return;
     setState(() {});
   }
 
@@ -836,6 +844,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                 Navigator.pop(context);
                 for (final t in tracks) { if (!pl.trackIds.contains(t.id)) { pl.trackIds.add(t.id); } }
                 await _plStore.save(_playlists);
+                if (!mounted) return;
                 setState(() {});
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(

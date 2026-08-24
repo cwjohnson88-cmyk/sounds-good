@@ -117,6 +117,7 @@ class _HearPageState extends State<HearPage> {
       _snack(tr('Could not open the microphone.'));
       return;
     }
+    if (!mounted) return;
     setState(() => _running = true);
   }
 

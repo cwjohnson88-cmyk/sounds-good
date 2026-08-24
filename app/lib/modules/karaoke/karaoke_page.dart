@@ -394,6 +394,7 @@ class _KaraokePageState extends State<KaraokePage> {
       return;
     }
     sc.play();
+    if (!mounted) return;
     setState(() { _rec = _KRec.recording; _recElapsed = 0; _pos = 0; });
     _startSceneTicker();
   }
@@ -528,6 +529,7 @@ class _KaraokePageState extends State<KaraokePage> {
     final name = await _promptName(tr('New set list'));
     if (name == null || name.isEmpty) return;
     final l = KaraokePlaylist(id: 'p${DateTime.now().millisecondsSinceEpoch}', name: name);
+    if (!mounted) return;
     setState(() => _playlists = [..._playlists, l]);
     await _store.savePlaylists(_playlists);
   }
@@ -535,6 +537,7 @@ class _KaraokePageState extends State<KaraokePage> {
   Future<void> _renamePlaylist(KaraokePlaylist l) async {
     final name = await _promptName(tr('Rename set list'), initial: l.name);
     if (name == null || name.isEmpty) return;
+    if (!mounted) return;
     setState(() => l.name = name);
     await _store.savePlaylists(_playlists);
   }

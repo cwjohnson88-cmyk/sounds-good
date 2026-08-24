@@ -185,6 +185,7 @@ class _DriftPageState extends State<DriftPage> {
     if (f == null) return;
     if (_engine?.loadFile(f.path) == true) {
       _engine?.fileLevel = _fileLevel;
+      if (!mounted) return;
       setState(() => _fileName = f.name);
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr("Couldn't read that file."))));

@@ -1025,6 +1025,7 @@ class _ComposerPageState extends State<ComposerPage> {
               final f = await openFile(acceptedTypeGroups: const [
                 XTypeGroup(label: 'Audio', extensions: ['mp3', 'wav', 'flac', 'm4a', 'ogg', 'aac'])]);
               if (f == null) return;
+              if (!mounted) return;
               setSheet(() => _palette.add(_PaletteItem(name: f.name, icon: Icons.audiotrack, path: f.path)));
               setState(() {});
             },
@@ -1051,6 +1052,7 @@ class _ComposerPageState extends State<ComposerPage> {
     }
     final e = _engine;
     e?..stop()..clear();
+    if (!mounted) return;
     setState(() {
       _layers.clear();
       _selectedId = null;
