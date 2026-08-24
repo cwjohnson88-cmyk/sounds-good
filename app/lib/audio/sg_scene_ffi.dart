@@ -87,7 +87,10 @@ class SgSceneEngine {
     _clipRemove = _lib.lookupFunction<_ClipIdxC, _ClipIdxD>('sg_scene_clip_remove');
     _clipClear = _lib.lookupFunction<_ClipClearC, _ClipClearD>('sg_scene_clip_clear');
     _clipCount = _lib.lookupFunction<_ClipLayerC, _ClipLayerD>('sg_scene_clip_count');
-    _clipMode = _lib.lookupFunction<_ClipIdxC, _ClipIdxD>('sg_scene_set_layer_clip_mode');
+    // NOTE: the C function is VOID — bind with the void (ptr,int,int) shape
+    // (_SpatC), not the Int32-returning clip typedefs. Declaring a non-void
+    // return on a void native is undefined behavior under dart:ffi.
+    _clipMode = _lib.lookupFunction<_SpatC, _SpatD>('sg_scene_set_layer_clip_mode');
     _position = _lib.lookupFunction<_GetDblC, _GetDblD>('sg_scene_position');
     _seek = _lib.lookupFunction<_SeekC, _SeekD>('sg_scene_seek');
     _setLoop = _lib.lookupFunction<_SpatC, _SpatD>('sg_scene_set_layer_loop');
@@ -122,7 +125,7 @@ class SgSceneEngine {
   late final _ClipIdxD _clipRemove;
   late final _ClipClearD _clipClear;
   late final _ClipLayerD _clipCount;
-  late final _ClipIdxD _clipMode;
+  late final _SpatD _clipMode;
   late final _GetDblD _position;
   late final _SeekD _seek;
   late final _SpatD _setLoop;

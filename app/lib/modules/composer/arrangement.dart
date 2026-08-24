@@ -116,12 +116,18 @@ class Arrangement extends StatefulWidget {
 }
 
 class _ArrangementState extends State<Arrangement> {
-  // One controller drives both the ruler and the lanes so they can never drift
-  // apart while scrolling.
+  // Ruler and lanes each get their OWN controller, mirrored by listener. A
+  // shared ScrollController does NOT link user scrolling between its attached
+  // positions (only programmatic jumpTo moves them all), so sharing one left
+  // the ruler pinned at offset 0 while the lanes scrolled out from under it.
   final _hCtl = ScrollController();
+  final _rulerCtl = ScrollController();
   final _vCtl = ScrollController();
   final _headerVCtl = ScrollController();
   bool _syncing = false;
+  // The clip as it was when the current drag STARTED — all drag math runs from
+  // this frozen base, never from the live (already-moved) clip. See _laneClips.
+  ClipModel? _dragBase;
 
   double get _hw => widget.compact ? 92 : 150;      // header column width
   double get _lane => widget.compact ? 42 : 54;     // lane height
@@ -133,6 +139,9 @@ class _ArrangementState extends State<Arrangement> {
     // Header column and lanes scroll vertically as one.
     _vCtl.addListener(() => _mirror(_vCtl, _headerVCtl));
     _headerVCtl.addListener(() => _mirror(_headerVCtl, _vCtl));
+    // Ruler follows the lanes horizontally (one-way: the ruler itself has
+    // NeverScrollableScrollPhysics, so it never originates a scroll).
+    _hCtl.addListener(() => _mirror(_hCtl, _rulerCtl));
   }
 
   void _mirror(ScrollController from, ScrollController to) {
@@ -146,6 +155,7 @@ class _ArrangementState extends State<Arrangement> {
   @override
   void dispose() {
     _hCtl.dispose();
+    _rulerCtl.dispose();
     _vCtl.dispose();
     _headerVCtl.dispose();
     super.dispose();
@@ -155,11 +165,15 @@ class _ArrangementState extends State<Arrangement> {
   double _xOf(double sec) => sec * widget.pixelsPerSecond;
   double _secOf(double x) => x / widget.pixelsPerSecond;
 
-  /// Snap to a grid that gets finer as you zoom in, so dragging lands on round
+  /// The snap grid gets finer as you zoom in, so dragging lands on round
   /// numbers instead of 4.37 seconds.
-  double _snap(double sec) {
+  double _snapStep() {
     final pps = widget.pixelsPerSecond;
-    final step = pps > 60 ? 0.25 : pps > 25 ? 0.5 : pps > 10 ? 1.0 : pps > 4 ? 5.0 : 10.0;
+    return pps > 60 ? 0.25 : pps > 25 ? 0.5 : pps > 10 ? 1.0 : pps > 4 ? 5.0 : 10.0;
+  }
+
+  double _snap(double sec) {
+    final step = _snapStep();
     final s = (sec / step).round() * step;
     return s < 0 ? 0 : s;
   }
@@ -180,7 +194,7 @@ class _ArrangementState extends State<Arrangement> {
               child: ScrollConfiguration(
                 behavior: const _NoGlow(),
                 child: SingleChildScrollView(
-                  controller: _hCtl,
+                  controller: _rulerCtl,
                   scrollDirection: Axis.horizontal,
                   physics: const NeverScrollableScrollPhysics(),
                   child: GestureDetector(
@@ -336,25 +350,38 @@ class _ArrangementState extends State<Arrangement> {
           pixelsPerSecond: widget.pixelsPerSecond,
           onTap: () => widget.onClipTap?.call(trackIndex, c),
           onDoubleTap: () => widget.onClipDoubleTap?.call(trackIndex, c),
+          onDragStart: () => _dragBase = clip.copy(),
           onDrag: (dx, edge, done) {
-            final next = clip.copy();
+            // All math runs from the clip as it was when the gesture STARTED.
+            // The parent commits each frame (so the block tracks the finger),
+            // which rebuilds this closure around the already-moved clip — using
+            // the live clip here would re-apply the whole accumulated distance
+            // on top of itself every frame and send the block sprinting away.
+            final base = _dragBase ?? clip;
+            final baseEff = base.len <= 0
+                ? math.max(0.0, widget.sessionLength - base.start)
+                : base.len;
+            final next = base.copy();
             final ds = _secOf(dx);
             if (edge == _Edge.body) {
-              next.start = _snap(math.max(0.0, clip.start + ds));
+              next.start = _snap(math.max(0.0, base.start + ds));
             } else if (edge == _Edge.left) {
               // Trimming the front also moves where we read from in the source,
               // so the audio under the clip stays put instead of sliding.
-              final ns = _snap(math.max(0.0, clip.start + ds));
-              final delta = ns - clip.start;
-              if (effLen - delta > 0.05) {
+              final ns = _snap(math.max(0.0, base.start + ds));
+              final delta = ns - base.start;
+              if (baseEff - delta > 0.05) {
                 next.start = ns;
-                next.srcOffset = math.max(0.0, clip.srcOffset + delta);
-                if (clip.len > 0) next.len = clip.len - delta;
+                next.srcOffset = math.max(0.0, base.srcOffset + delta);
+                if (base.len > 0) next.len = base.len - delta;
               }
             } else {
-              final nl = _snap(math.max(0.1, effLen + ds));
-              next.len = nl;
+              // Snap FIRST, then floor to one grid step: snapping a small
+              // positive floor rounds it to 0, and len 0 means "runs to the
+              // end" — a full shrink must never flip the clip to open-ended.
+              next.len = math.max(_snapStep(), _snap(baseEff + ds));
             }
+            if (done) _dragBase = null;
             widget.onClipChanged?.call(trackIndex, c, next, done);
           },
         ),
@@ -391,6 +418,7 @@ class _ClipBox extends StatefulWidget {
     required this.pixelsPerSecond,
     required this.onTap,
     required this.onDoubleTap,
+    required this.onDragStart,
     required this.onDrag,
   });
   final ClipModel clip;
@@ -398,7 +426,7 @@ class _ClipBox extends StatefulWidget {
   final String label;
   final bool selected, open, compact;
   final double pixelsPerSecond;
-  final VoidCallback onTap, onDoubleTap;
+  final VoidCallback onTap, onDoubleTap, onDragStart;
   final void Function(double dx, _Edge edge, bool done) onDrag;
 
   @override
@@ -412,7 +440,7 @@ class _ClipBoxState extends State<_ClipBox> {
         cursor: SystemMouseCursors.resizeLeftRight,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (_) => _acc = 0,
+          onHorizontalDragStart: (_) { _acc = 0; widget.onDragStart(); },
           onHorizontalDragUpdate: (d) {
             _acc += d.delta.dx;
             widget.onDrag(_acc, edge, false);
@@ -429,7 +457,7 @@ class _ClipBoxState extends State<_ClipBox> {
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTap,
       onDoubleTap: widget.onDoubleTap,
-      onHorizontalDragStart: (_) { _acc = 0; widget.onTap(); },
+      onHorizontalDragStart: (_) { _acc = 0; widget.onDragStart(); widget.onTap(); },
       onHorizontalDragUpdate: (d) {
         _acc += d.delta.dx;
         widget.onDrag(_acc, _Edge.body, false);

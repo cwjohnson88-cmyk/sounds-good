@@ -682,6 +682,16 @@ const Map<String, String> _es = {
   'Set frequency': 'Definir frecuencia',
   'Tone type': 'Tipo de tono',
   '0.1 to {hz}': '0.1 a {hz}',
+  ' to the end': ' hasta el final',
+  'Block volume': 'Volumen del bloque',
+  'Click a track name on the left to drop a block on its line. Drag a block to move it, drag its edges to resize, double-click it to set volume, fades and placement.': 'Haz clic en el nombre de una pista a la izquierda para colocar un bloque en su línea. Arrastra un bloque para moverlo, arrastra sus bordes para cambiar el tamaño y haz doble clic para ajustar volumen, fundidos y ubicación.',
+  'Duplicate': 'Duplicar',
+  'Starts at': 'Empieza en',
+  'This block': 'Este bloque',
+  'This whole track': 'Toda esta pista',
+  'Zoom in': 'Acercar',
+  'Zoom out': 'Alejar',
+  'block': 'bloque',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1318,6 +1328,16 @@ const Map<String, String> _ru = {
   'Set frequency': 'Задать частоту',
   'Tone type': 'Тип тона',
   '0.1 to {hz}': 'от 0.1 до {hz}',
+  ' to the end': ' до конца',
+  'Block volume': 'Громкость блока',
+  'Click a track name on the left to drop a block on its line. Drag a block to move it, drag its edges to resize, double-click it to set volume, fades and placement.': 'Нажмите на имя дорожки слева, чтобы поставить блок на её линию. Перетаскивайте блок, тяните его края для изменения длины, двойной щелчок — громкость, фейды и размещение.',
+  'Duplicate': 'Дублировать',
+  'Starts at': 'Начало в',
+  'This block': 'Этот блок',
+  'This whole track': 'Вся дорожка',
+  'Zoom in': 'Приблизить',
+  'Zoom out': 'Отдалить',
+  'block': 'блок',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1954,4 +1974,14 @@ const Map<String, String> _th = {
   'Set frequency': 'ตั้งความถี่',
   'Tone type': 'ประเภทโทนเสียง',
   '0.1 to {hz}': '0.1 ถึง {hz}',
+  ' to the end': ' จนจบ',
+  'Block volume': 'ระดับเสียงของบล็อก',
+  'Click a track name on the left to drop a block on its line. Drag a block to move it, drag its edges to resize, double-click it to set volume, fades and placement.': 'คลิกชื่อแทร็กด้านซ้ายเพื่อวางบล็อกลงบนเส้นของมัน ลากบล็อกเพื่อย้าย ลากขอบเพื่อปรับความยาว ดับเบิลคลิกเพื่อตั้งระดับเสียง เฟด และตำแหน่ง',
+  'Duplicate': 'ทำสำเนา',
+  'Starts at': 'เริ่มที่',
+  'This block': 'บล็อกนี้',
+  'This whole track': 'แทร็กนี้ทั้งหมด',
+  'Zoom in': 'ซูมเข้า',
+  'Zoom out': 'ซูมออก',
+  'block': 'บล็อก',
 };
