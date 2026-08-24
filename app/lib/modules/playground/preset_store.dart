@@ -11,14 +11,21 @@ class PresetStore {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
     if (raw == null || raw.isEmpty) return [];
+    List<dynamic> rows;
     try {
-      final list = jsonDecode(raw) as List<dynamic>;
-      return list
-          .map((e) => SgPreset.fromJson(e as Map<String, dynamic>))
-          .toList();
+      rows = jsonDecode(raw) as List<dynamic>;
     } catch (_) {
       return [];
     }
+    // Per-record: one unreadable preset must not wipe the user's whole saved
+    // set (which the next save would then make permanent).
+    final out = <SgPreset>[];
+    for (final e in rows) {
+      try {
+        out.add(SgPreset.fromJson(e as Map<String, dynamic>));
+      } catch (_) {/* skip corrupt preset */}
+    }
+    return out;
   }
 
   Future<void> save(List<SgPreset> presets) async {

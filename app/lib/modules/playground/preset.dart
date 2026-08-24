@@ -46,12 +46,21 @@ class SgPreset {
         'spaceAmount': spaceAmount,
       };
 
+  /// Reads one persisted enum index safely. A raw `Values[j[k] as int]` throws
+  /// on a missing key and on any index outside the enum — which would be a
+  /// RangeError if the enum ever loses a member, and takes the whole preset
+  /// with it. Fall back to the first member instead.
+  static T _enumAt<T>(List<T> values, Object? raw) {
+    final i = raw is int ? raw : (raw is num ? raw.toInt() : 0);
+    return (i >= 0 && i < values.length) ? values[i] : values.first;
+  }
+
   factory SgPreset.fromJson(Map<String, dynamic> j) => SgPreset(
         name: j['name'] as String,
-        mode: SgMode.values[j['mode'] as int],
+        mode: _enumAt(SgMode.values, j['mode']),
         carrier: (j['carrier'] as num).toDouble(),
         beat: (j['beat'] as num).toDouble(),
-        waveform: SgWaveform.values[j['waveform'] as int],
+        waveform: _enumAt(SgWaveform.values, j['waveform']),
         volL: (j['volL'] as num).toDouble(),
         volR: (j['volR'] as num).toDouble(),
         volume: j['volume'] as int,

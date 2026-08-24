@@ -181,7 +181,9 @@ class MusicPlaylist {
       };
   factory MusicPlaylist.fromJson(Map<String, dynamic> j) => MusicPlaylist(
         id: j['id'] as String, name: j['name'] as String,
-        trackIds: (j['trackIds'] as List<dynamic>).map((e) => e as String).toList(),
+        // Tolerate a missing/!null trackIds rather than throwing: an empty
+        // playlist is recoverable, a lost one is not.
+        trackIds: (j['trackIds'] as List?)?.whereType<String>().toList() ?? <String>[],
         mix: j['mix'] != null ? MixPreset.fromJson((j['mix'] as Map).cast<String, dynamic>()) : null,
       );
 }
@@ -193,12 +195,21 @@ class MusicPlaylistStore {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
     if (raw == null || raw.isEmpty) return [];
+    List<dynamic> rows;
     try {
-      return (jsonDecode(raw) as List<dynamic>)
-          .map((e) => MusicPlaylist.fromJson(e as Map<String, dynamic>)).toList();
+      rows = jsonDecode(raw) as List<dynamic>;
     } catch (_) {
       return [];
     }
+    // Per-record, for the same reason as the library above: one bad playlist
+    // must not take every other playlist with it.
+    final out = <MusicPlaylist>[];
+    for (final e in rows) {
+      try {
+        out.add(MusicPlaylist.fromJson(e as Map<String, dynamic>));
+      } catch (_) {/* skip corrupt row */}
+    }
+    return out;
   }
 
   Future<void> save(List<MusicPlaylist> playlists) async {
@@ -231,16 +242,26 @@ class MusicLibraryStore {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
     if (raw == null || raw.isEmpty) return [];
+    List<dynamic> rows;
     try {
-      return (jsonDecode(raw) as List<dynamic>)
-          .map((e) => MusicTrack.fromJson(e as Map<String, dynamic>))
-          // Drop imported tracks whose files moved; keep MediaStore tracks (no
-          // local path — they resolve through the device library on play).
-          .where((t) => t.isMediaStore || File(t.path).existsSync())
-          .toList();
+      rows = jsonDecode(raw) as List<dynamic>;
     } catch (_) {
-      return [];
+      return []; // the whole blob is unreadable — nothing to salvage
     }
+    // Decode each record on its own. Wrapping the WHOLE list in one try/catch
+    // meant a single malformed row returned [] — and because the page saves the
+    // library back after any edit, that empty list then overwrote the real data
+    // and the user's library was gone for good. Skip the bad row instead.
+    final out = <MusicTrack>[];
+    for (final e in rows) {
+      try {
+        final t = MusicTrack.fromJson(e as Map<String, dynamic>);
+        // Drop imported tracks whose files moved; keep MediaStore tracks (no
+        // local path — they resolve through the device library on play).
+        if (t.isMediaStore || File(t.path).existsSync()) out.add(t);
+      } catch (_) {/* skip corrupt row, keep the rest of the library */}
+    }
+    return out;
   }
 
   Future<void> save(List<MusicTrack> tracks) async {
