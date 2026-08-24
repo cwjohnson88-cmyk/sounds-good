@@ -108,13 +108,23 @@ class _ComposerPageState extends State<ComposerPage> {
     try { _engine = SgSceneEngine(); } catch (e) { _loadError = '$e'; }
     try { _voice = SgVoiceEngine(); } catch (_) {/* recording just won't be available */}
     // ~20 fps tick that advances any auto-orbiting sounds around the head.
-    _orbitTimer = Timer.periodic(const Duration(milliseconds: 50), (_) => _tickOrbit());
+    _startTicker();
     _sceneStore.load().then((s) { if (mounted) setState(() => _scenes = s); });
     Entitlements.instance.addListener(_onEnt);
     LocaleController.instance.addListener(_onEnt);
   }
 
   void _onEnt() { if (mounted) setState(() {}); }
+
+  /// The single ~20 fps ticker. It does three jobs, not one: it animates
+  /// orbiting sounds, it follows the shared playhead, and it stops playback at
+  /// the end of the track. Export has to pause it (see _export), so it must be
+  /// restartable — leaving it dead freezes the playhead and lets playback run
+  /// past the end forever.
+  void _startTicker() {
+    _orbitTimer?.cancel();
+    _orbitTimer = Timer.periodic(const Duration(milliseconds: 50), (_) => _tickOrbit());
+  }
 
   void _tickOrbit() {
     bool moved = false;
@@ -271,12 +281,68 @@ class _ComposerPageState extends State<ComposerPage> {
     if (s.$2 >= l.clips.length) return;
     final src = l.clips[s.$2];
     final len = src.len <= 0 ? 10.0 : src.len;
-    final copy = src.copy()..start = src.start + len;
+    // Place the copy in the first free gap at or after the original, instead of
+    // blindly at start+len: that could land it on top of another block (the
+    // engine plays whichever comes first in the list, so a stacked pair is
+    // silently unreachable) or past the end of the track entirely, where it is
+    // invisible but still scheduled.
+    final at = _firstFreeSlot(l, src.start + len, len);
+    if (at == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('No room on this line for another block.'))));
+      return;
+    }
     setState(() {
-      l.clips.add(copy);
+      l.clips.add(src.copy()..start = at);
       _selClip = (s.$1, l.clips.length - 1);
     });
     _pushClips(l);
+  }
+
+  /// First gap of [len] seconds at or after [from] that no block occupies and
+  /// that fits inside the track. Returns null when the line is full.
+  double? _firstFreeSlot(_Layer l, double from, double len) {
+    bool free(double at) {
+      for (final c in l.clips) {
+        final end = c.len <= 0 ? _sessionLen : c.start + c.len;
+        if (at < end && at + len > c.start) return false;
+      }
+      return true;
+    }
+    // Candidates: the requested spot, then the end of each existing block.
+    final spots = <double>[from, for (final c in l.clips) (c.len <= 0 ? _sessionLen : c.start + c.len)]
+      ..sort();
+    for (final at in spots) {
+      if (at < 0) continue;
+      if (at + len > _sessionLen + 0.001) continue;
+      if (free(at)) return at;
+    }
+    return null;
+  }
+
+  /// Re-fit every block inside the current track length.
+  ///
+  /// Without this, shortening the track strands blocks past the new end: they
+  /// vanish from the lane (the timeline is exactly _trackLen wide) but stay
+  /// scheduled in the engine and get written into saved scenes. Nothing is
+  /// deleted here — blocks are slid and trimmed so they stay reachable.
+  void _refitClipsToLength() {
+    final maxLen = _sessionLen;
+    for (final l in _layers) {
+      var changed = false;
+      for (final c in l.clips) {
+        final s0 = c.start, l0 = c.len;
+        if (c.len > 0) {
+          if (c.len > maxLen) c.len = maxLen;
+          if (c.start + c.len > maxLen) c.start = maxLen - c.len;
+        } else if (c.start > maxLen - 1) {
+          c.start = math.max(0.0, maxLen - 1); // open-ended: keep a grabbable edge
+        }
+        if (c.start < 0) c.start = 0;
+        if (c.start != s0 || c.len != l0) changed = true;
+      }
+      if (changed) _pushClips(l);
+    }
   }
 
   // The track runs for the length the user picked; never shorter than a layer
@@ -301,6 +367,17 @@ class _ComposerPageState extends State<ComposerPage> {
   bool get _isPresetLen => const [60, 120, 300, 600, 1200, 1800, 3600].contains(_trackLen.round());
 
   // Type an exact track length (minutes + seconds).
+  /// The one way the track length changes. Both the preset chips and the typed
+  /// dialog go through here so the refit can never be forgotten on one path.
+  void _setTrackLength(double len) {
+    setState(() => _trackLen = len.clamp(5, 36000).toDouble());
+    _refitClipsToLength();
+    if (_pos > _sessionLen) {
+      _pos = _sessionLen;
+      _engine?.seekSec(_pos);
+    }
+  }
+
   void _editTrackLength() {
     final total = _trackLen.round();
     final minC = TextEditingController(text: '${total ~/ 60}');
@@ -321,7 +398,7 @@ class _ComposerPageState extends State<ComposerPage> {
           final s = int.tryParse(secC.text.trim()) ?? 0;
           final len = (m * 60 + s).clamp(5, 36000).toDouble();
           Navigator.pop(context);
-          setState(() => _trackLen = len);
+          _setTrackLength(len);
         }, child: Text(tr('Set'))),
       ],
     ));
@@ -735,14 +812,24 @@ class _ComposerPageState extends State<ComposerPage> {
     _orbitTimer?.cancel();
     _orbitTimer = null;
     final e = _engine;
-    if (e == null) return;
-    await runExportFlow(context,
-        defaultName: 'My meditation',
-        // Length is already set on the timeline — render exactly that, no length picker.
-        fixedSeconds: _sessionLen,
-        sheetTitle: tr('Save your track'),
-        sheetSubtitle: tr('Renders your track to an MP3 you can keep, share, or sell.'),
-        export: (path, secs, br) => e.exportMp3Async(path, secs, bitrateKbps: br));
+    if (e == null) {
+      _startTicker(); // nothing to export, but the ticker must not stay dead
+      return;
+    }
+    try {
+      await runExportFlow(context,
+          defaultName: 'My meditation',
+          // Length is already set on the timeline — render exactly that, no length picker.
+          fixedSeconds: _sessionLen,
+          sheetTitle: tr('Save your track'),
+          sheetSubtitle: tr('Renders your track to an MP3 you can keep, share, or sell.'),
+          export: (path, secs, br) => e.exportMp3Async(path, secs, bitrateKbps: br));
+    } finally {
+      // ALWAYS bring the ticker back — on success, on cancel, and on failure.
+      // It owns the playhead and the stop-at-end-of-track check, so leaving it
+      // cancelled froze the playhead and let playback run past the end.
+      if (mounted) _startTicker();
+    }
     if (mounted) setState(() => _playing = false); // export stops playback
   }
 
@@ -1282,7 +1369,7 @@ class _ComposerPageState extends State<ComposerPage> {
             SelectCell(
               label: '$m ${tr('min')}',
               selected: _trackLen.round() == m * 60,
-              onTap: () => setState(() => _trackLen = (m * 60).toDouble()),
+              onTap: () => _setTrackLength((m * 60).toDouble()),
             ),
           SelectCell(
             label: _isPresetLen ? tr('Custom') : _fmtT(_trackLen),

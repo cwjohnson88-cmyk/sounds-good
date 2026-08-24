@@ -692,6 +692,7 @@ const Map<String, String> _es = {
   'Zoom in': 'Acercar',
   'Zoom out': 'Alejar',
   'block': 'bloque',
+  'No room on this line for another block.': 'No hay espacio en esta línea para otro bloque.',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1338,6 +1339,7 @@ const Map<String, String> _ru = {
   'Zoom in': 'Приблизить',
   'Zoom out': 'Отдалить',
   'block': 'блок',
+  'No room on this line for another block.': 'На этой дорожке нет места для ещё одного блока.',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1984,4 +1986,5 @@ const Map<String, String> _th = {
   'Zoom in': 'ซูมเข้า',
   'Zoom out': 'ซูมออก',
   'block': 'บล็อก',
+  'No room on this line for another block.': 'ไม่มีพื้นที่บนเส้นนี้สำหรับบล็อกเพิ่มอีก',
 };
