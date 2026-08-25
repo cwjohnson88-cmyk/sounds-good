@@ -54,11 +54,14 @@ object MediaController {
         if (session != null) return
         val s = MediaSession(ctx.applicationContext, "SoundsGood")
         s.setCallback(object : MediaSession.Callback() {
-            override fun onPlay() = dispatch("play")
-            override fun onPause() = dispatch("pause")
-            override fun onSkipToNext() = dispatch("next")
-            override fun onSkipToPrevious() = dispatch("prev")
-            override fun onStop() = dispatch("stop")
+            // Block bodies, not expression bodies: dispatch() returns Boolean now
+            // and Callback declares these as Unit. The lock-screen controls route
+            // through here, so an inferred return type would silently break them.
+            override fun onPlay() { dispatch("play") }
+            override fun onPause() { dispatch("pause") }
+            override fun onSkipToNext() { dispatch("next") }
+            override fun onSkipToPrevious() { dispatch("prev") }
+            override fun onStop() { dispatch("stop") }
             override fun onSeekTo(pos: Long) {
                 val ch = actionChannel ?: return
                 main.post { ch.invokeMethod("seek", pos) }
@@ -77,9 +80,20 @@ object MediaController {
         createChannel(ctx)
     }
 
-    fun dispatch(action: String) {
-        val ch = actionChannel ?: return
+    /**
+     * Forward a transport press to Dart.
+     *
+     * Returns FALSE when there is no live Dart side to receive it — the Flutter
+     * engine was torn down (app swiped out of Recents) while the native audio
+     * singleton kept playing. Callers must treat that as "the UI is gone" and
+     * tear down, because a notification whose buttons silently do nothing, and
+     * which is setOngoing() so it cannot even be swiped away, leaves the user
+     * with music they have no way to stop.
+     */
+    fun dispatch(action: String): Boolean {
+        val ch = actionChannel ?: return false
         main.post { ch.invokeMethod("action", action) }
+        return true
     }
 
     private fun createChannel(ctx: Context) {
@@ -195,12 +209,21 @@ class MediaService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         MediaController.ensure(this)
-        when (intent?.action) {
-            "PLAY" -> MediaController.dispatch("play")
-            "PAUSE" -> MediaController.dispatch("pause")
-            "NEXT" -> MediaController.dispatch("next")
-            "PREV" -> MediaController.dispatch("prev")
-            "STOP" -> MediaController.dispatch("stop")
+        val transport = intent?.action in setOf("PLAY", "PAUSE", "NEXT", "PREV", "STOP")
+        if (transport) {
+            val delivered = when (intent?.action) {
+                "PLAY" -> MediaController.dispatch("play")
+                "PAUSE" -> MediaController.dispatch("pause")
+                "NEXT" -> MediaController.dispatch("next")
+                "PREV" -> MediaController.dispatch("prev")
+                else -> MediaController.dispatch("stop")
+            }
+            // Nobody received it: the Flutter engine is gone but this service and
+            // the native audio singleton are still alive. Every button on this
+            // notification is dead and the notification itself is ongoing, so the
+            // user cannot stop the music from anywhere. Tear the whole thing down
+            // instead of leaving them stranded.
+            if (!delivered) { teardownOrphaned(); return START_NOT_STICKY }
         }
         if (intent?.action == "HIDE") {
             // We were started via startForegroundService(), so the 5-second
@@ -225,6 +248,22 @@ class MediaService : Service() {
         }
         if (!MediaController.playing) stopForegroundCompat(false)
         return START_NOT_STICKY
+    }
+
+    /**
+     * The UI died while audio kept playing. There is no Dart left to pause the
+     * native player, and nothing in this process can reach it from Kotlin, so
+     * ending the process is the only way to actually silence it. Clear the
+     * notification and the session first so nothing is left behind.
+     */
+    private fun teardownOrphaned() {
+        // Discharge the startForegroundService() obligation before going away,
+        // or the system kills us with ForegroundServiceDidNotStartInTimeException.
+        try { startForeground(MediaController.NOTIF_ID, MediaController.buildNotification(this)) } catch (t: Throwable) {}
+        MediaController.playing = false
+        stopForegroundCompat(true)
+        stopSelf()
+        android.os.Process.killProcess(android.os.Process.myPid())
     }
 
     @Suppress("DEPRECATION")

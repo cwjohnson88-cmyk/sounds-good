@@ -1,6 +1,7 @@
 package com.soundsgood.sounds_good
 
 import android.content.ContentUris
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -70,7 +71,47 @@ class MainActivity : FlutterActivity() {
         io.shutdown()
         ioPlay.shutdown()
         ioArt.shutdown()
+
+        // Drop the bridge back to Dart. It points at THIS engine's messenger, and
+        // holding a dangling reference makes MediaController.dispatch() look like
+        // it succeeded when in fact nothing receives the press.
+        MediaController.actionChannel = null
+
+        // isFinishing distinguishes the two cases that both land here:
+        //  - RECREATION (isFinishing false): the documented case the audio
+        //    singleton exists for. Leave everything running; configureFlutterEngine
+        //    will hand MediaController a fresh channel.
+        //  - DISMISSAL (isFinishing true): the user swiped the app away. The engine
+        //    is gone for good, so nothing — not the app, not the notification's own
+        //    buttons — can reach the native player any more. Leaving it playing
+        //    strands the user with music they cannot stop and an ongoing
+        //    notification they cannot even swipe away, so stop cleanly instead.
+        val dismissed = isFinishing
         super.onDestroy()
+        if (dismissed) shutdownEverything()
+    }
+
+    /**
+     * Full stop after the user dismissed the app.
+     *
+     * Done here rather than by messaging MediaService, for two reasons: the
+     * service's HIDE action only removes the NOTIFICATION and would leave the
+     * music playing invisibly, which is worse than the bug; and Android 12+
+     * forbids starting a foreground service from the background, which is
+     * exactly the state we are in while finishing.
+     *
+     * Ending the process is what actually silences the player: it lives in the
+     * native library behind Dart's FFI, so with the engine gone there is no way
+     * to reach it from Kotlin.
+     */
+    private fun shutdownEverything() {
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(MediaController.NOTIF_ID)
+        } catch (t: Throwable) { /* going away regardless */ }
+        try { stopService(Intent(this, MediaService::class.java)) } catch (t: Throwable) {}
+        MediaController.playing = false
+        android.os.Process.killProcess(android.os.Process.myPid())
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
