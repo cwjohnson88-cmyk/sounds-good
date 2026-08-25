@@ -146,6 +146,37 @@ int main() {
         sg_scene_destroy(n);
     }
 
+    // --- An export must OPEN with the fade, not a burst ---------------------
+    // beginOffline() reset position/oscillator/HRTF but not the gain smoother,
+    // so it still held the level from the last live playback and spent ~20 ms
+    // ramping DOWN to the fade-in — every export started with a blast.
+    {
+        sg_scene* n = sg_scene_create(sr);
+        const int id5 = sg_scene_add_tone(n, 440.0, 0.8f);
+        sg_scene_set_layer_clip_mode(n, id5, 1);
+        sg_scene_clip_add(n, id5, 0.0, 5.0, 0.0, 2.0, 0.0, 1.0f); // 2 s fade-in
+        // Play it live for a moment so the gain smoother sits at full level.
+        std::vector<float> w(sr / 2), x(sr / 2);
+        sg_scene_seek(n, 3.0);                    // past the fade, full level
+        sg_scene_render_offline(n, w.data(), x.data(), sr / 2);
+
+        sg_scene_begin_offline(n);                // now export from the top
+        const int m = static_cast<int>(1.0 * sr);
+        std::vector<float> a(m), b(m);
+        for (int done = 0; done < m; ) {
+            const int f = std::min(1024, m - done);
+            sg_scene_render_offline(n, a.data() + done, b.data() + done, f);
+            done += f;
+        }
+        // 2 s fade-in means the first 100 ms must be near silent, and in any
+        // case far quieter than the steady level.
+        double peak = 0;
+        for (int i = 0; i < sr / 10; ++i) peak = std::max(peak, std::fabs((double)a[i]));
+        std::printf("    export opening peak in first 100 ms: %.4f\n", peak);
+        check(peak < 0.08, "export opens with the fade, not a full-level burst");
+        sg_scene_destroy(n);
+    }
+
     std::printf(failures ? "\n%d CHECK(S) FAILED\n" : "\nALL CLIP CHECKS PASSED\n", failures);
     return failures ? 1 : 0;
 }

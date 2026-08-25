@@ -235,6 +235,12 @@ void SceneEngine::stageAdd(double start, double len, double srcOffset,
 }
 
 void SceneEngine::commitStaged(int layerId) {
+    // clipGain returns the FIRST clip in LIST order covering the playhead, so
+    // list order decides which of two overlapping clips is heard. Sorting by
+    // start time makes that deterministic (the earlier clip wins) instead of
+    // depending on the order the UI happened to add them in.
+    std::sort(staging_.begin(), staging_.end(),
+              [](const Clip& a, const Clip& b) { return a.start < b.start; });
     std::lock_guard<std::mutex> lk(mtx_);
     if (Layer* l = findLayer(layerId)) {
         l->clips = staging_;   // single swap: the callback sees old OR new, never half
@@ -367,7 +373,16 @@ void SceneEngine::beginOffline() {
     master_.snapTo(volumeGain(volumeLevel_));
     reverb_.reset();
     sessionSec_ = 0.0; // export plays the timeline from the top
-    for (auto& l : layers_) { l.pos = 0; l.osc.reset(); l.hrtf.reset(); }
+    for (auto& l : layers_) {
+        l.pos = 0; l.osc.reset(); l.hrtf.reset(); l.wasActive = false;
+        // Snap each layer's gain to what the envelope says AT t=0. Without this
+        // the SmoothedValue still held the level from the last live playback and
+        // spent ~20 ms ramping down to the fade-in — so every export opened with
+        // a burst at full level instead of the fade the user drew.
+        int idx = -1;
+        l.gain.snapTo(l.level * clipGain(l, &idx));
+        l.activeClip = idx;
+    }
 }
 
 void SceneEngine::renderBlock(float* L, float* R, int frames) {
@@ -388,7 +403,17 @@ void SceneEngine::renderBlock(float* L, float* R, int frames) {
         const bool active = (l.clips.empty() && !l.clipMode)
             ? !(sessionSec_ < l.tStart || (l.tStop > 0.0 && sessionSec_ >= l.tStop))
             : clipIdx >= 0;
-        if (!active) { l.gain.snapTo(0.0f); l.activeClip = -1; continue; }
+        if (!active) {
+            // Reset the 3D placer ON THE TRANSITION out of a clip. Skipping the
+            // layer means its HRTF never runs, so its overlap-add FIFO keeps the
+            // tail of the clip that just ended (~20 ms) and replays it at the
+            // head of the NEXT clip — audible on every 3D-placed track.
+            if (l.wasActive) { l.hrtf.reset(); l.wasActive = false; }
+            l.gain.snapTo(0.0f);
+            l.activeClip = -1;
+            continue;
+        }
+        l.wasActive = true;
         l.activeClip = clipIdx;
         l.gain.setTarget(l.level * env);
         // Live orbit is driven smoothly from the UI; during an OFFLINE export the

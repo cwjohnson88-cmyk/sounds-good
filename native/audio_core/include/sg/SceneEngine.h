@@ -119,6 +119,7 @@ private:
         std::vector<Clip> clips;   // when non-empty, these replace the schedule above
         bool          clipMode = false; // true = no clips means SILENT, not "use the schedule"
         int           activeClip = -1; // index playing at the current playhead, or -1
+        bool          wasActive = false; // sounded last block? (drives the HRTF reset)
         bool          spatial = false; // 3D placement on/off (N/A for Binaural)
         double        az = 0.0, el = 0.0, dist = 1.0; // current position (for orbit)
         bool          orbit = false;   // auto-circle around the head

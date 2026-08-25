@@ -231,6 +231,16 @@ class _ComposerPageState extends State<ComposerPage> {
     }
     if (next.start < 0) next.start = 0;
     if (next.start > maxLen) next.start = maxLen;
+    // Refuse a move/resize that would bury another block. The engine plays the
+    // first clip covering the playhead, so an overlapped block is drawn on the
+    // lane but never heard — the block simply stays where it was instead.
+    final nEnd = next.len <= 0 ? maxLen : next.start + next.len;
+    for (int o = 0; o < l.clips.length; o++) {
+      if (o == c) continue;
+      final other = l.clips[o];
+      final oEnd = other.len <= 0 ? maxLen : other.start + other.len;
+      if (next.start < oEnd && nEnd > other.start) return; // would overlap
+    }
     setState(() {
       l.clips[c] = next;
       _selClip = (t, c);

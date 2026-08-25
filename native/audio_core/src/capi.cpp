@@ -198,6 +198,7 @@ void sg_scene_clips_stage_add(sg_scene* s, double start, double len, double src_
     if (s) s->s.stageAdd(start, len, src_offset, fade_in, fade_out, gain);
 }
 void sg_scene_clips_stage_commit(sg_scene* s, int layer_id) { if (s) s->s.commitStaged(layer_id); }
+void sg_scene_begin_offline(sg_scene* s) { if (s) s->s.beginOffline(); }
 double sg_scene_position(sg_scene* s)                             { return s ? s->s.positionSec() : 0.0; }
 void sg_scene_seek(sg_scene* s, double sec)                       { if (s) s->s.seekSec(sec); }
 void sg_scene_set_layer_loop(sg_scene* s, int id, int on)        { if (s) s->s.setLayerLoop(id, on != 0); }

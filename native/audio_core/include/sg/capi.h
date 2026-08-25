@@ -179,6 +179,9 @@ SG_EXPORT void sg_scene_clips_stage_begin(sg_scene* s);
 SG_EXPORT void sg_scene_clips_stage_add(sg_scene* s, double start, double len,
                                         double src_offset, double fade_in, double fade_out, float gain);
 SG_EXPORT void sg_scene_clips_stage_commit(sg_scene* s, int layer_id);
+/* Reset the scene for an offline render (what export does internally): playhead
+   to 0, effects cleared, each layer's gain snapped to the envelope at t=0. */
+SG_EXPORT void sg_scene_begin_offline(sg_scene* s);
 SG_EXPORT double    sg_scene_position(sg_scene* s);
 SG_EXPORT void      sg_scene_seek(sg_scene* s, double sec);
 SG_EXPORT void      sg_scene_set_layer_loop(sg_scene* s, int id, int on);
