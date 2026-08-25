@@ -378,19 +378,31 @@ bool FilePlayer::loadFile(const char* path) {
     std::vector<float> L, R;
     long long n = 0;
     if (!decodeFile(path, gen, loadGen_, L, R, n)) return false;
-    std::lock_guard<std::mutex> lk(mtx_);
-    curPath_ = path;            // so a later tuning change can re-render this file too
-    bufL_ = std::move(L);
-    bufR_ = std::move(R);
-    total_ = n;
-    renderedLo_ = 0;
-    rendered_ = n;
-    rendering_.store(false);
-    playhead_ = 0;
-    loaded_ = true;
-    eq_.reset();
-    reverb_.reset();
-    eightD_.reset();
+    bool needsRetune;
+    {
+        std::lock_guard<std::mutex> lk(mtx_);
+        curPath_ = path;            // so a later tuning change can re-render this file too
+        bufL_ = std::move(L);
+        bufR_ = std::move(R);
+        total_ = n;
+        renderedLo_ = 0;
+        rendered_ = n;
+        rendering_.store(false);
+        playhead_ = 0;
+        loaded_ = true;
+        eq_.reset();
+        reverb_.reset();
+        eightD_.reset();
+        needsRetune = std::fabs(currentFactor() - 1.0) > 1e-4;
+    }
+    // The buffer we just decoded is at its ORIGINAL pitch, so a tuning that is
+    // already in effect has to be applied here. Callers cannot be relied on to
+    // re-assert it: setTuning() deliberately early-outs when the value is
+    // unchanged, and tuningA_ lives on the process-wide singleton — so loading a
+    // second track at the same tuning would silently leave it at 440 while the
+    // UI still showed "432 · Corrected". The async paths (spawnLoad,
+    // preloadNext) already capture currentFactor(); this makes all three agree.
+    if (needsRetune) spawnRetuneInPlace();
     return true;
 }
 

@@ -130,6 +130,40 @@ int main() {
     std::printf("  duration: %.3fs -> %.3fs %s\n", srcDur, outDur, durOk ? "PASS" : "FAIL");
     if (!durOk) pass = false;
 
+    // ---- A SECOND track loaded at the same tuning must also be retuned -------
+    // setTuning() early-outs when the value is unchanged, and tuningA_ lives on
+    // the process-wide singleton. So loading another file and re-asserting the
+    // same tuning used to leave it at its original pitch while the UI still
+    // claimed "432 · Corrected". This is the sync load path (Pocket Karaoke's).
+    {
+        sg_music* m2 = sg_music_create(sr);
+        sg_music_set_tuning(m2, 432.0);              // already 432 from above
+        if (!sg_music_load(m2, "out/tune_src_440.wav")) {
+            std::printf("  FAIL: reload for the second-track check\n");
+            pass = false;
+        } else {
+            sg_music_set_tuning(m2, 432.0);          // caller re-asserts: a no-op
+            for (int i = 0; i < 100 && sg_music_is_rendering(m2); ++i)
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            std::vector<float> L2(n), R2(n);
+            for (int done = 0; done < n; ) {
+                const int f = std::min(1024, n - done);
+                sg_music_render_offline(m2, L2.data() + done, R2.data() + done, f);
+                done += f;
+            }
+            double bf = 0, bm = 0;
+            for (double f = 425.0; f <= 445.0; f += 0.05) {
+                const double mg = goertzel(L2, a, b, f, sr);
+                if (mg > bm) { bm = mg; bf = f; }
+            }
+            const bool ok2 = std::fabs(bf - 432.0) <= 1.5;
+            std::printf("  second track at the same tuning: %.2f Hz (must be 432, not 440) %s\n",
+                        bf, ok2 ? "PASS" : "FAIL");
+            if (!ok2) pass = false;
+        }
+    }
+
     std::printf(pass ? "\ntune_verify_test PASS — every partial retuned to 432, tempo unchanged\n"
                      : "\ntune_verify_test FAILED\n");
     return pass ? 0 : 1;

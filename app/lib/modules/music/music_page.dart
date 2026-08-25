@@ -466,7 +466,19 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   }
 
   late final VoidCallback _busStop = _stopForBus;
-  void _stopForBus() { _engine?.pause(); if (mounted) setState(() => _playing = false); _syncMedia(); }
+  // True once another module (Karaoke, Sleep, a tone page) has taken the SHARED
+  // sg_music player. The engine then holds their audio, or nothing at all, so a
+  // later Play must RELOAD our track rather than call play() on whatever is
+  // loaded — otherwise the karaoke backing track comes out while the cover art,
+  // title and seek bar all still show the music track.
+  bool _lostEngine = false;
+
+  void _stopForBus() {
+    _lostEngine = true;
+    _engine?.pause();
+    if (mounted) setState(() => _playing = false);
+    _syncMedia();
+  }
 
   Future<void> _playIndex(int i) async {
     final e = _engine;
@@ -516,6 +528,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     // Decode happens on a native thread; the previous track keeps playing until
     // the new one is ready, so there's no freeze and no silent gap. _tick picks
     // up the real duration once it's loaded.
+    _lostEngine = false; // we own the shared player again, holding OUR track
     e.loadAndPlayAsync(path);
     _saveNowPlaying();
     _prefetchNeighbors(i); // pre-cache next AND previous so skip both ways is instant
@@ -552,6 +565,9 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     // seek bar, disables Pause and stops the queue ever advancing.
     if (_playing) { _pause(); return; }
     if (_current < 0) { if (_library.isNotEmpty) _playQueue(List.of(_library), 0); return; }
+    // Another module took the shared player since we last played — reload our
+    // track instead of playing theirs. _playIndex claims the bus itself.
+    if (_lostEngine) { _lostEngine = false; _playIndex(_current); return; }
     AudioBus.instance.claim(_busStop);
     e.play();
     setState(() => _playing = true);

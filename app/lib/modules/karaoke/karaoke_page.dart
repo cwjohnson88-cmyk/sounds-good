@@ -53,6 +53,10 @@ class _KaraokePageState extends State<KaraokePage> {
   List<KaraokeSong> _library = [];
   List<KaraokePlaylist> _playlists = [];
   KaraokeSong? _current;
+  // True once another module has taken the SHARED sg_music player away from us.
+  // The engine then holds someone else's track, so pressing Sing must reload
+  // this song instead of calling play() on whatever happens to be loaded.
+  bool _lostEngine = false;
   bool _importing = false;
 
   // library browse state
@@ -129,6 +133,9 @@ class _KaraokePageState extends State<KaraokePage> {
   }
 
   void _stopForBus() {
+    // Another module took the shared player, so it no longer holds OUR song.
+    // Resuming must reload rather than calling play() blind — see _togglePlay.
+    _lostEngine = true;
     _engine?.pause();
     _ticker?.cancel();
     _sceneTicker?.cancel();
@@ -262,6 +269,11 @@ class _KaraokePageState extends State<KaraokePage> {
 
   void _closeSong() {
     _engine?.pause();
+    // Drop the karaoke backing track out of the SHARED player. Leaving it loaded
+    // meant that pressing play in My Music afterwards played the karaoke track
+    // while the cover art, title and seek bar all showed the music track.
+    _engine?.silenceNow();
+    _lostEngine = false;
     _ticker?.cancel();
     _sceneTicker?.cancel();
     _voice?.stopRecord();
@@ -286,6 +298,16 @@ class _KaraokePageState extends State<KaraokePage> {
       _ticker?.cancel();
       setState(() => _playing = false);
     } else {
+      // If another module took the shared player since we last played, it is
+      // holding THEIR track — calling play() would sing along to the wrong song
+      // with our lyrics scrolling. Reload this song first.
+      if (_lostEngine) {
+        final s = _current!;
+        _lostEngine = false;
+        _openSong(s, viaList: _activeList, listIndex: _listIndex)
+            .then((ok) { if (ok && mounted) _togglePlay(); });
+        return;
+      }
       AudioBus.instance.claim(_busStop);
       e.play();
       _startTicker();
