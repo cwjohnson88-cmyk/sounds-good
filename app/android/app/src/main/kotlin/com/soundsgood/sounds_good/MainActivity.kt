@@ -57,6 +57,22 @@ class MainActivity : FlutterActivity() {
         volumeControlStream = AudioManager.STREAM_MUSIC
     }
 
+    // The three worker pools below are owned by THIS activity, and on Android the
+    // Flutter activity is routinely torn down and recreated while the process
+    // (and the audio singleton) live on. Their core threads never time out, so
+    // without this every recreation stranded five idle threads AND pinned the
+    // dead activity alive through the pool that referenced it.
+    //
+    // shutdown(), not shutdownNow(): queued work is allowed to finish rather
+    // than being interrupted mid file-copy, which would leave a method-channel
+    // result hanging forever on the Dart side.
+    override fun onDestroy() {
+        io.shutdown()
+        ioPlay.shutdown()
+        ioArt.shutdown()
+        super.onDestroy()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager

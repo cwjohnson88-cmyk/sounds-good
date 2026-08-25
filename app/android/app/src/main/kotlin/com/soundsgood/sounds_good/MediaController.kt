@@ -32,6 +32,9 @@ import io.flutter.plugin.common.MethodChannel
 object MediaController {
     const val CHANNEL_ID = "sg_playback"
     const val NOTIF_ID = 1001
+    // Longest edge we ever decode cover art to. Lock screens and notifications
+    // never show more than this, and it keeps one bitmap well under a megabyte.
+    private const val ART_MAX_PX = 512
 
     var session: MediaSession? = null
     var actionChannel: MethodChannel? = null   // bridge back to Dart
@@ -92,10 +95,28 @@ object MediaController {
         }
     }
 
+    // Lock-screen / notification art. Two things matter here:
+    //  1. DOWNSCALE. decodeFile() with no options decodes at full resolution —
+    //     a 3000x3000 cover is ~36 MB as ARGB_8888, which is an instant crash on
+    //     a low-RAM phone at the moment the track changes. Nothing on a lock
+    //     screen needs more than ~512 px.
+    //  2. Catch Throwable, not Exception. OutOfMemoryError is an Error, so it
+    //     went straight through the old `catch (e: Exception)` guard.
     private fun loadArt() {
         if (artPath == artLoadedPath) return
         artLoadedPath = artPath
-        art = try { artPath?.let { BitmapFactory.decodeFile(it) } } catch (e: Exception) { null }
+        val path = artPath
+        if (path == null) { art = null; return }
+        art = try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            var sample = 1
+            val longest = maxOf(bounds.outWidth, bounds.outHeight)
+            while (longest / sample > ART_MAX_PX) sample *= 2
+            BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+        } catch (t: Throwable) {
+            null // includes OutOfMemoryError — never crash over cover art
+        }
     }
 
     fun applyToSession() {
@@ -193,7 +214,15 @@ class MediaService : Service() {
         }
         try {
             startForeground(MediaController.NOTIF_ID, MediaController.buildNotification(this))
-        } catch (e: Exception) { /* never crash the app over the notification */ }
+        } catch (t: Throwable) {
+            // We were started via startForegroundService(), so the system gives
+            // us ~5 s to call startForeground() or it kills us with
+            // ForegroundServiceDidNotStartInTimeException. Swallowing the
+            // failure and carrying on left that obligation unmet. Going away
+            // discharges it — no notification is far better than an ANR.
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!MediaController.playing) stopForegroundCompat(false)
         return START_NOT_STICKY
     }
