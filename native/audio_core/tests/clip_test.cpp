@@ -99,6 +99,53 @@ int main() {
     check(rmsAt(L, 5.0, sr) < 1e-4, "legacy schedule still stops at its stop time");
 
     sg_scene_destroy(s);
+
+    // --- A NEGATIVE length must not become the "runs to the end" sentinel ----
+    // len == 0 deliberately means open-ended. Clamping a negative len to 0 made
+    // an inverted range (stop before start) play FOREVER instead of not at all.
+    {
+        sg_scene* n = sg_scene_create(sr);
+        const int id3 = sg_scene_add_tone(n, 440.0, 0.8f);
+        sg_scene_set_layer_clip_mode(n, id3, 1);
+        sg_scene_clip_add(n, id3, 1.0, -5.0, 0.0, 0.0, 0.0, 1.0f); // inverted
+        const int m = static_cast<int>(4.0 * sr);
+        std::vector<float> a(m), b(m);
+        sg_scene_seek(n, 0.0);
+        for (int done = 0; done < m; ) {
+            const int f = std::min(1024, m - done);
+            sg_scene_render_offline(n, a.data() + done, b.data() + done, f);
+            done += f;
+        }
+        check(rmsAt(a, 2.0, sr) < 1e-4, "negative length does NOT play to the end of the session");
+        sg_scene_destroy(n);
+    }
+
+    // --- Staged commit replaces a lane atomically ---------------------------
+    {
+        sg_scene* n = sg_scene_create(sr);
+        const int id4 = sg_scene_add_tone(n, 440.0, 0.8f);
+        sg_scene_set_layer_clip_mode(n, id4, 1);
+        sg_scene_clip_add(n, id4, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0f); // old lane
+        sg_scene_clips_stage_begin(n);
+        sg_scene_clips_stage_add(n, 2.0, 1.0, 0.0, 0.0, 0.0, 1.0f);
+        sg_scene_clips_stage_add(n, 4.0, 1.0, 0.0, 0.0, 0.0, 1.0f);
+        sg_scene_clips_stage_commit(n, id4);
+        check(sg_scene_clip_count(n, id4) == 2, "staged commit replaced the lane wholesale");
+
+        const int m = static_cast<int>(6.0 * sr);
+        std::vector<float> a(m), b(m);
+        sg_scene_seek(n, 0.0);
+        for (int done = 0; done < m; ) {
+            const int f = std::min(1024, m - done);
+            sg_scene_render_offline(n, a.data() + done, b.data() + done, f);
+            done += f;
+        }
+        check(rmsAt(a, 0.0, sr) < 1e-4, "the replaced clip is gone");
+        check(rmsAt(a, 2.0, sr) > 0.05, "staged clip 1 plays");
+        check(rmsAt(a, 4.0, sr) > 0.05, "staged clip 2 plays");
+        sg_scene_destroy(n);
+    }
+
     std::printf(failures ? "\n%d CHECK(S) FAILED\n" : "\nALL CLIP CHECKS PASSED\n", failures);
     return failures ? 1 : 0;
 }

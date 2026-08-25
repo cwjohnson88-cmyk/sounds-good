@@ -19,6 +19,11 @@ namespace sg {
 // these, which is what lets the same sound enter and leave at several different
 // points instead of once. (setLayerSchedule remains as the one-region shorthand;
 // a track with no clips falls back to it, so older scenes keep working.)
+// A negative clip length is a caller error (an inverted start/stop). It must not
+// become 0, because 0 is the "runs to the end" sentinel — it collapses to this
+// instead: finite, and far too short to hear.
+constexpr double kMinClipLen = 0.001;
+
 struct Clip {
     double start     = 0.0;  // session time this clip begins (seconds)
     double len       = 0.0;  // duration; 0 = runs to the end of the session
@@ -58,6 +63,18 @@ public:
     bool removeClip(int layerId, int index);
     void clearClips(int layerId);
     int  clipCount(int layerId);
+
+    // Atomic whole-lane replacement. Rewriting a lane as clear() + N addClip()
+    // takes the lock N+1 separate times, so the audio callback can land in the
+    // middle and render a lane that is momentarily EMPTY — an audible dropout
+    // whenever the UI rewrites clips during playback (e.g. dragging a fade
+    // slider). Build the new list with stageBegin/stageAdd, then commitStaged
+    // swaps it in under ONE lock, so the callback only ever sees the old list
+    // or the new one.
+    void stageBegin();
+    void stageAdd(double start, double len, double srcOffset,
+                  double fadeIn, double fadeOut, float gain);
+    void commitStaged(int layerId);
     // Clip mode ON means the clip list is the ONLY thing that makes this track
     // sound: an empty list is silence. OFF (the default) keeps the old
     // behaviour, where a track with no clips falls back to setLayerSchedule --
@@ -112,6 +129,7 @@ private:
 
     bool decodeFile(const char* path, std::vector<float>& outL, std::vector<float>& outR);
     void ensureTemp(int frames);
+    void  seekLocked(double sec);             // caller already holds mtx_
     float timelineGain(const Layer& l) const; // envelope from the schedule + session clock
     // Envelope at the current playhead. With clips, finds the one covering the
     // playhead and returns its fade envelope; without, falls back to the single
@@ -135,6 +153,7 @@ private:
     void* device_ = nullptr;
 
     std::vector<float> tmpL_, tmpR_, tmpM_, revSend_, cbL_, cbR_;
+    std::vector<Clip>  staging_; // built lock-free by the UI, swapped in by commitStaged
 };
 
 } // namespace sg

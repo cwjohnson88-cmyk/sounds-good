@@ -173,6 +173,12 @@ SG_EXPORT void sg_scene_clip_clear(sg_scene* s, int layer_id);
 SG_EXPORT int  sg_scene_clip_count(sg_scene* s, int layer_id);
 /* 1 = an empty clip list means SILENT (the arrangement view's model). */
 SG_EXPORT void sg_scene_set_layer_clip_mode(sg_scene* s, int layer_id, int on);
+/* Atomic whole-lane rewrite: stage_begin, N x stage_add, stage_commit. Replaces
+   clear + N adds, which let the audio callback see a momentarily EMPTY lane. */
+SG_EXPORT void sg_scene_clips_stage_begin(sg_scene* s);
+SG_EXPORT void sg_scene_clips_stage_add(sg_scene* s, double start, double len,
+                                        double src_offset, double fade_in, double fade_out, float gain);
+SG_EXPORT void sg_scene_clips_stage_commit(sg_scene* s, int layer_id);
 SG_EXPORT double    sg_scene_position(sg_scene* s);
 SG_EXPORT void      sg_scene_seek(sg_scene* s, double sec);
 SG_EXPORT void      sg_scene_set_layer_loop(sg_scene* s, int id, int on);

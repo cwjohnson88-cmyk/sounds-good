@@ -55,6 +55,10 @@ typedef _ClipLayerC = ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Int32);
 typedef _ClipLayerD = int Function(ffi.Pointer<ffi.Void>, int);
 typedef _ClipClearC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Int32);
 typedef _ClipClearD = void Function(ffi.Pointer<ffi.Void>, int);
+typedef _StageAddC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Double, ffi.Double,
+    ffi.Double, ffi.Double, ffi.Double, ffi.Float);
+typedef _StageAddD = void Function(ffi.Pointer<ffi.Void>, double, double,
+    double, double, double, double);
 typedef _GetDblC = ffi.Double Function(ffi.Pointer<ffi.Void>);
 typedef _GetDblD = double Function(ffi.Pointer<ffi.Void>);
 typedef _SeekC = ffi.Void Function(ffi.Pointer<ffi.Void>, ffi.Double);
@@ -91,6 +95,9 @@ class SgSceneEngine {
     // (_SpatC), not the Int32-returning clip typedefs. Declaring a non-void
     // return on a void native is undefined behavior under dart:ffi.
     _clipMode = _lib.lookupFunction<_SpatC, _SpatD>('sg_scene_set_layer_clip_mode');
+    _stageBegin = _lib.lookupFunction<_VoidC, _VoidD>('sg_scene_clips_stage_begin');
+    _stageAdd = _lib.lookupFunction<_StageAddC, _StageAddD>('sg_scene_clips_stage_add');
+    _stageCommit = _lib.lookupFunction<_IdC, _IdD>('sg_scene_clips_stage_commit');
     _position = _lib.lookupFunction<_GetDblC, _GetDblD>('sg_scene_position');
     _seek = _lib.lookupFunction<_SeekC, _SeekD>('sg_scene_seek');
     _setLoop = _lib.lookupFunction<_SpatC, _SpatD>('sg_scene_set_layer_loop');
@@ -126,6 +133,9 @@ class SgSceneEngine {
   late final _ClipClearD _clipClear;
   late final _ClipLayerD _clipCount;
   late final _SpatD _clipMode;
+  late final _VoidD _stageBegin;
+  late final _StageAddD _stageAdd;
+  late final _IdD _stageCommit;
   late final _GetDblD _position;
   late final _SeekD _seek;
   late final _SpatD _setLoop;
@@ -183,6 +193,17 @@ class SgSceneEngine {
   /// With clip mode on, an empty lane is SILENT rather than falling back to the
   /// old single schedule. The arrangement view turns this on for every track.
   void setClipMode(int layerId, bool on) => _clipMode(_handle, layerId, on ? 1 : 0);
+
+  // ---- Atomic whole-lane clip rewrite ----------------------------------------
+  // Rewriting a lane as clipClear + N clipAdd takes the engine lock N+1 times,
+  // so the audio callback can land mid-rewrite and render a lane that is
+  // momentarily EMPTY — an audible dropout while editing during playback. Stage
+  // the new list, then commit it in one locked swap.
+  void clipsStageBegin() => _stageBegin(_handle);
+  void clipsStageAdd({required double start, required double len, double srcOffset = 0,
+          double fadeIn = 0, double fadeOut = 0, double gain = 1.0}) =>
+      _stageAdd(_handle, start, len, srcOffset, fadeIn, fadeOut, gain);
+  void clipsStageCommit(int layerId) => _stageCommit(_handle, layerId);
   /// Current shared-playhead position in seconds.
   double get positionSec => _position(_handle);
   void seekSec(double sec) => _seek(_handle, sec);

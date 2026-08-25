@@ -167,7 +167,10 @@ class _ComposerPageState extends State<ComposerPage> {
     } else {
       final c = l.clips.first;
       c.start = l.startSec;
-      c.len = l.stopSec > 0 ? (l.stopSec - l.startSec) : 0;
+      // A stop at or before the start is an inverted range. Do NOT let it become
+      // a negative length: the engine's 0 means "runs to the end", so an
+      // inverted range would play forever instead of not at all.
+      c.len = (l.stopSec > l.startSec) ? (l.stopSec - l.startSec) : 0;
       c.fadeIn = l.fadeInSec;
       c.fadeOut = l.fadeOutSec;
     }
@@ -179,12 +182,17 @@ class _ComposerPageState extends State<ComposerPage> {
   void _pushClips(_Layer l) {
     final e = _engine;
     if (e == null) return;
-    e.clipClear(l.id);
+    // Stage the whole lane, then commit it in ONE locked swap. The old
+    // clear-then-add-N took the engine lock N+1 times, so the audio callback
+    // could land mid-rewrite and render this lane momentarily EMPTY — an
+    // audible dropout every time a slider moved during playback.
+    e.clipsStageBegin();
     for (final c in l.clips) {
-      e.clipAdd(l.id,
+      e.clipsStageAdd(
           start: c.start, len: c.len, srcOffset: c.srcOffset,
           fadeIn: c.fadeIn, fadeOut: c.fadeOut, gain: c.gain);
     }
+    e.clipsStageCommit(l.id);
     // Mirror clip 1 back onto the legacy fields so the detail sheet agrees.
     if (l.clips.isNotEmpty) {
       final c = l.clips.first;

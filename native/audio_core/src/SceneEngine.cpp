@@ -177,7 +177,11 @@ int SceneEngine::addClip(int layerId, double start, double len, double srcOffset
     if (!l) return -1;
     Clip c;
     c.start = start < 0 ? 0 : start;
-    c.len = len < 0 ? 0 : len;
+    // len == 0 is the deliberate "runs to the end of the session" sentinel, so a
+    // NEGATIVE len must not be clamped to 0 — an inverted range (stop before
+    // start) would then play forever instead of not at all. Collapse it to a
+    // finite, inaudible sliver instead.
+    c.len = len < 0 ? kMinClipLen : len;
     c.srcOffset = srcOffset < 0 ? 0 : srcOffset;
     c.fadeIn = fadeIn < 0 ? 0 : fadeIn;
     c.fadeOut = fadeOut < 0 ? 0 : fadeOut;
@@ -193,7 +197,11 @@ bool SceneEngine::updateClip(int layerId, int index, double start, double len, d
     if (!l || index < 0 || index >= static_cast<int>(l->clips.size())) return false;
     Clip& c = l->clips[static_cast<size_t>(index)];
     c.start = start < 0 ? 0 : start;
-    c.len = len < 0 ? 0 : len;
+    // len == 0 is the deliberate "runs to the end of the session" sentinel, so a
+    // NEGATIVE len must not be clamped to 0 — an inverted range (stop before
+    // start) would then play forever instead of not at all. Collapse it to a
+    // finite, inaudible sliver instead.
+    c.len = len < 0 ? kMinClipLen : len;
     c.srcOffset = srcOffset < 0 ? 0 : srcOffset;
     c.fadeIn = fadeIn < 0 ? 0 : fadeIn;
     c.fadeOut = fadeOut < 0 ? 0 : fadeOut;
@@ -208,6 +216,31 @@ bool SceneEngine::removeClip(int layerId, int index) {
     l->clips.erase(l->clips.begin() + index);
     l->activeClip = -1;
     return true;
+}
+
+void SceneEngine::stageBegin() {
+    staging_.clear(); // UI thread only; the audio callback never reads staging_
+}
+
+void SceneEngine::stageAdd(double start, double len, double srcOffset,
+                           double fadeIn, double fadeOut, float gain) {
+    Clip c;
+    c.start = start < 0 ? 0 : start;
+    c.len = len < 0 ? kMinClipLen : len;
+    c.srcOffset = srcOffset < 0 ? 0 : srcOffset;
+    c.fadeIn = fadeIn < 0 ? 0 : fadeIn;
+    c.fadeOut = fadeOut < 0 ? 0 : fadeOut;
+    c.gain = gain < 0 ? 0 : (gain > 1 ? 1 : gain);
+    staging_.push_back(c);
+}
+
+void SceneEngine::commitStaged(int layerId) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (Layer* l = findLayer(layerId)) {
+        l->clips = staging_;   // single swap: the callback sees old OR new, never half
+        l->activeClip = -1;    // re-derived on the next block
+    }
+    staging_.clear();
 }
 
 void SceneEngine::setLayerClipMode(int layerId, bool on) {
@@ -236,8 +269,10 @@ double SceneEngine::positionSec() {
     return sessionSec_;
 }
 
-void SceneEngine::seekSec(double sec) {
-    std::lock_guard<std::mutex> lk(mtx_);
+// Caller must already hold mtx_. Split out so start() can re-derive file
+// positions for the CURRENT playhead without taking the (non-recursive) lock a
+// second time.
+void SceneEngine::seekLocked(double sec) {
     sessionSec_ = sec < 0 ? 0 : sec;
     for (auto& l : layers_) {
         if (l.type == File) {
@@ -248,6 +283,11 @@ void SceneEngine::seekSec(double sec) {
             l.pos = p;
         }
     }
+}
+
+void SceneEngine::seekSec(double sec) {
+    std::lock_guard<std::mutex> lk(mtx_);
+    seekLocked(sec);
 }
 
 void SceneEngine::setLayerPosition(int id, double azimuth, double elevation, double distance) {
@@ -484,7 +524,12 @@ bool SceneEngine::start() {
     auto* dev = new ma_device();
     if (ma_device_init(nullptr, &cfg, dev) != MA_SUCCESS) { delete dev; return false; }
     { std::lock_guard<std::mutex> lk(mtx_); master_.setTimeMs(12.0); master_.snapTo(0.0f); master_.setTarget(volumeGain(volumeLevel_));
-      sessionSec_ = 0.0; for (auto& l : layers_) l.pos = 0; } // play the timeline from the top
+      // RESUME from wherever the playhead is, don't rewind to 0. This used to
+      // force sessionSec_ = 0, which made it impossible to audition a section:
+      // scrub to 2:30, press Play, and it snapped back to the top. The UI is
+      // responsible for seeking to 0 when it wants a restart (it already does
+      // that at end-of-track).
+      seekLocked(sessionSec_); }
     if (ma_device_start(dev) != MA_SUCCESS) { ma_device_uninit(dev); delete dev; return false; }
     device_ = dev;
     playing_ = true;

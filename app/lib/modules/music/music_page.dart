@@ -543,7 +543,14 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   void _togglePlay() {
     final e = _engine;
     if (e == null) return;
-    if (_playing) { e.pause(); AudioBus.instance.release(_busStop); setState(() => _playing = false); _syncMedia(); return; }
+    // Delegate rather than inline the pause: _pause() does the identical engine
+    // pause + bus release + setState + _syncMedia AND bumps _playGen. This was
+    // the ONE stop path in the file that skipped the generation bump, so an
+    // in-flight _playIndex parked on the MediaStore file copy passed its
+    // `gen != _playGen` guard and started the track it had been told to abandon
+    // — engine playing while Dart's _playing stayed false, which freezes the
+    // seek bar, disables Pause and stops the queue ever advancing.
+    if (_playing) { _pause(); return; }
     if (_current < 0) { if (_library.isNotEmpty) _playQueue(List.of(_library), 0); return; }
     AudioBus.instance.claim(_busStop);
     e.play();
