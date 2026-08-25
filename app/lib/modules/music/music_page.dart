@@ -381,13 +381,31 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       if (_globalMix != null) { _applyingPlaylistMix = true; _applyMixPreset(_globalMix!, 'global'); _applyingPlaylistMix = false; }
     }
     _playIndex(index);
+    // "Loop: everything" is a property of the MODE, not of one press of the loop
+    // button. Setting a new queue (tapping a song in another album) used to
+    // leave the mode lit while the queue was just that album, so it silently
+    // behaved as "Loop: album". Re-expand so the mode keeps its meaning.
+    if (_loop == 3) _expandQueueToCollection();
   }
 
   // Discrete transport (in addition to the per-row tap-to-toggle).
+  // THE single resume path. _togglePlay delegates here so the two can never
+  // drift apart again (they already had: only one of them handled a stolen
+  // engine, and neither handled a finished queue).
   void _play() {
     final e = _engine;
     if (e == null || _playing) return;
     if (_current < 0) { _playAll(); return; }
+    // Another module took the shared player — reload our track rather than
+    // playing theirs. _playIndex claims the bus itself.
+    if (_lostEngine) { _lostEngine = false; _playIndex(_current); return; }
+    // The queue ran to the end: the engine is parked AT the end of the last
+    // track, so play() would resume there, immediately re-trigger end-of-track
+    // and stop again — Play looked like a dead button. Rewind first.
+    if (_duration > 0.5 && e.position >= _duration - 0.25) {
+      e.seek(0);
+      _posN.value = 0;
+    }
     AudioBus.instance.claim(_busStop);
     e.play();
     setState(() => _playing = true);
@@ -532,6 +550,13 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     e.loadAndPlayAsync(path);
     _saveNowPlaying();
     _prefetchNeighbors(i); // pre-cache next AND previous so skip both ways is instant
+    // Drop the NATIVE preload too, not just our index. It still holds a fully
+    // rendered buffer from the previous queue's next track, so if this track
+    // reaches its end before the preload re-arms, the engine gaplessly swaps in
+    // a song from the OLD queue while the card, art and notification all still
+    // show this one. (_expandQueueToCollection already did both; this path only
+    // reset the index.)
+    e.clearPreload();
     _preloadedIndex = -1;  // _tick pre-renders the next track partway through this one
   }
 
@@ -564,14 +589,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     // — engine playing while Dart's _playing stayed false, which freezes the
     // seek bar, disables Pause and stops the queue ever advancing.
     if (_playing) { _pause(); return; }
-    if (_current < 0) { if (_library.isNotEmpty) _playQueue(List.of(_library), 0); return; }
-    // Another module took the shared player since we last played — reload our
-    // track instead of playing theirs. _playIndex claims the bus itself.
-    if (_lostEngine) { _lostEngine = false; _playIndex(_current); return; }
-    AudioBus.instance.claim(_busStop);
-    e.play();
-    setState(() => _playing = true);
-    _syncMedia();
+    _play(); // single resume path: stolen-engine and end-of-queue handling live there
   }
 
   // Manual skip-forward: wraps past the last track back to the first. Uses the
