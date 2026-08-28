@@ -31,6 +31,7 @@ $lines = @(
   ('.\hear_test.exe || exit /b 1'),
   ('.\scene_test.exe || exit /b 1'),
   ('.\clip_test.exe || exit /b 1'),
+  ('.\mem_stress_test.exe || exit /b 1'),
   ('.\spatial3d_test.exe || exit /b 1'),
   ('.\click_test.exe || exit /b 1')
 )

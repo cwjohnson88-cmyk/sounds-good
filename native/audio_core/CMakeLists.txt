@@ -111,6 +111,15 @@ target_include_directories(device_probe PRIVATE ${MINIAUDIO_DIR})
 add_executable(clip_test tests/clip_test.cpp)
 target_link_libraries(clip_test PRIVATE sg_audio_core_ffi)
 
+# Memory stress: rapid retunes must not stack decode workers into an OOM.
+add_executable(mem_stress_test tests/mem_stress_test.cpp)
+target_link_libraries(mem_stress_test PRIVATE sg_audio_core_ffi)
+if(WIN32)
+    target_link_libraries(mem_stress_test PRIVATE psapi)
+endif()
+add_custom_command(TARGET mem_stress_test PRE_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:mem_stress_test>/out)
+
 # Drift test: render each soundscape offline (non-silent) + write demo WAVs.
 add_executable(drift_test tests/drift_test.cpp)
 target_link_libraries(drift_test PRIVATE sg_audio_core_ffi)

@@ -1748,7 +1748,9 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
             _label(tr('EQ presets')),
             Wrap(spacing: 8, runSpacing: 4, children: [
               for (final p in kBuiltInEqPresets)
-                ChoiceChip(label: Text(p.name), selected: _eqMatches(p.gains),
+                // tr() the DISPLAY only; p.name stays the English lookup/persistence
+                // key (used in the selection key below and in _eqMatches / saved mixes).
+                ChoiceChip(label: Text(tr(p.name)), selected: _eqMatches(p.gains),
                     onSelected: (_) => _applyEqPreset(p.gains, 'b:${p.name}')),
             ]),
 

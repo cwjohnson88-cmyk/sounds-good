@@ -74,8 +74,9 @@ double FilePlayer::currentFactor() const {
 
 // Offline pitch shift of a whole buffer using a local stretch instance (so it
 // never races the audio thread). Skips the shifter's latency so the start lines up.
-void FilePlayer::renderPitchOffline(const std::vector<float>& iL, const std::vector<float>& iR,
-                                    std::vector<float>& oL, std::vector<float>& oR, double factor) {
+bool FilePlayer::renderPitchOffline(const std::vector<float>& iL, const std::vector<float>& iR,
+                                    std::vector<float>& oL, std::vector<float>& oR, double factor,
+                                    int gen, std::atomic<int>* genRef) {
     const long long N = static_cast<long long>(iL.size());
     oL.assign(static_cast<size_t>(N), 0.0f);
     oR.assign(static_cast<size_t>(N), 0.0f);
@@ -88,6 +89,14 @@ void FilePlayer::renderPitchOffline(const std::vector<float>& iL, const std::vec
     long long inPos = 0, produced = 0, written = 0;
     const long long guard = N + lat + 8LL * chunk;
     while (written < N && produced < guard) {
+        // Superseded (user skipped, retuned again, changed track)? Stop now and
+        // hand back the ~174 MB immediately rather than grinding through the
+        // remaining seconds of a render nobody will use.
+        if (genRef && gen != genRef->load()) {
+            std::vector<float>().swap(oL);
+            std::vector<float>().swap(oR);
+            return false;
+        }
         for (int k = 0; k < chunk; ++k) {
             const long long idx = inPos + k;
             if (idx < N) { inL[k] = iL[static_cast<size_t>(idx)]; inR[k] = iR[static_cast<size_t>(idx)]; }
@@ -117,6 +126,7 @@ void FilePlayer::renderPitchOffline(const std::vector<float>& iL, const std::vec
         oL[static_cast<size_t>(i)] *= g;            oR[static_cast<size_t>(i)] *= g;
         oL[static_cast<size_t>(N - 1 - i)] *= g;    oR[static_cast<size_t>(N - 1 - i)] *= g;
     }
+    return true;
 }
 
 // Decode (and, if retuning, pitch-render) on a background thread, then swap in.
@@ -144,7 +154,7 @@ void FilePlayer::spawnLoad(const std::string& path, bool preservePos) {
             if (!decodeFile(p.c_str(), gen, loadGen_, dL, dR, n)) return;
             std::vector<float> L, R;
             if (std::fabs(factor - 1.0) < 1e-4) { L = std::move(dL); R = std::move(dR); }
-            else { renderPitchOffline(dL, dR, L, R, factor); if (gen != loadGen_.load()) return; }
+            else { if (!renderPitchOffline(dL, dR, L, R, factor, gen, &loadGen_)) return; }
             bool startNeeded = false;
             {
                 std::lock_guard<std::mutex> lk(mtx_);
@@ -409,6 +419,13 @@ bool FilePlayer::loadFile(const char* path) {
 void FilePlayer::silenceNow() {
     std::lock_guard<std::mutex> lk(mtx_);
     loaded_ = false; playhead_ = 0; total_ = 0; renderedLo_ = 0; rendered_ = 0; rendering_.store(false);
+    // Actually RELEASE the ~87 MB per channel, don't just leave it allocated.
+    // loaded_ is now false and the callback reads bufL_ only under this same lock
+    // while loaded_ is true, so freeing here is safe. swap-with-empty because
+    // std::vector::clear() keeps capacity — the whole point is to give the RAM
+    // back when another module takes over the shared player.
+    std::vector<float>().swap(bufL_);
+    std::vector<float>().swap(bufR_);
 }
 
 void FilePlayer::loadAsyncAndPlay(const char* path) {
@@ -421,7 +438,13 @@ void FilePlayer::clearPreload() {
     ++nextGen_;
     std::lock_guard<std::mutex> lk(mtx_);
     nextReady_.store(false);
-    nextL_.clear(); nextR_.clear(); nextTotal_ = 0;
+    // Release the preloaded track's ~87 MB per channel instead of clear()ing it
+    // (which keeps capacity). This is called on every track change and every
+    // module switch, so a retained preload buffer is dead weight the rest of the
+    // time.
+    std::vector<float>().swap(nextL_);
+    std::vector<float>().swap(nextR_);
+    nextTotal_ = 0;
 }
 
 void FilePlayer::preloadNext(const char* path) {
@@ -440,7 +463,7 @@ void FilePlayer::preloadNext(const char* path) {
         if (!decodeFile(p.c_str(), g, nextGen_, dL, dR, n)) return;
         std::vector<float> L, R;
         if (std::fabs(factor - 1.0) < 1e-4) { L = std::move(dL); R = std::move(dR); }
-        else { renderPitchOffline(dL, dR, L, R, factor); if (g != nextGen_.load()) return; }
+        else { if (!renderPitchOffline(dL, dR, L, R, factor, g, &nextGen_)) return; }
         std::lock_guard<std::mutex> lk(mtx_);
         if (g != nextGen_.load()) return;
         nextL_ = std::move(L); nextR_ = std::move(R);

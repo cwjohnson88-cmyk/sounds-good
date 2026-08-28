@@ -693,6 +693,16 @@ const Map<String, String> _es = {
   'Zoom out': 'Alejar',
   'block': 'bloque',
   'No room on this line for another block.': 'No hay espacio en esta línea para otro bloque.',
+  'Flat': 'Plano',
+  'Bass': 'Graves',
+  'Rock': 'Rock',
+  'Vocal': 'Voz',
+  'Warm': 'Cálido',
+  'Country': 'Country',
+  'Hip hop': 'Hip hop',
+  'Reggae': 'Reggae',
+  'Classical': 'Clásica',
+  'Dubstep': 'Dubstep',
 };
 
 /// Russian translations keyed by the exact English source string.
@@ -1340,6 +1350,16 @@ const Map<String, String> _ru = {
   'Zoom out': 'Отдалить',
   'block': 'блок',
   'No room on this line for another block.': 'На этой дорожке нет места для ещё одного блока.',
+  'Flat': 'Ровный',
+  'Bass': 'Бас',
+  'Rock': 'Рок',
+  'Vocal': 'Вокал',
+  'Warm': 'Тёплый',
+  'Country': 'Кантри',
+  'Hip hop': 'Хип-хоп',
+  'Reggae': 'Регги',
+  'Classical': 'Классика',
+  'Dubstep': 'Дабстеп',
 };
 
 /// Thai translations keyed by the exact English source string.
@@ -1987,4 +2007,14 @@ const Map<String, String> _th = {
   'Zoom out': 'ซูมออก',
   'block': 'บล็อก',
   'No room on this line for another block.': 'ไม่มีพื้นที่บนเส้นนี้สำหรับบล็อกเพิ่มอีก',
+  'Flat': 'แบน',
+  'Bass': 'เบส',
+  'Rock': 'ร็อก',
+  'Vocal': 'เสียงร้อง',
+  'Warm': 'อุ่น',
+  'Country': 'คันทรี',
+  'Hip hop': 'ฮิปฮอป',
+  'Reggae': 'เร็กเก้',
+  'Classical': 'คลาสสิก',
+  'Dubstep': 'ดับสเต็ป',
 };

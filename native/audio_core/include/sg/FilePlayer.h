@@ -71,8 +71,14 @@ private:
                     std::vector<float>& outL, std::vector<float>& outR, long long& frames);
     // Apply the pitch (tuning) shift to a whole buffer OFFLINE — done on the load
     // thread so realtime playback carries zero pitch-shifter cost (no stutter).
-    void renderPitchOffline(const std::vector<float>& inL, const std::vector<float>& inR,
-                            std::vector<float>& outL, std::vector<float>& outR, double factor);
+    // Offline pitch-shift. Optionally cancellable: if genRef is given and its
+    // value moves away from gen mid-render, it bails and RELEASES its output
+    // buffers immediately, so a superseded worker stops holding ~174 MB within a
+    // chunk instead of for the whole multi-second render. Returns true if it ran
+    // to completion, false if it was cancelled.
+    bool renderPitchOffline(const std::vector<float>& inL, const std::vector<float>& inR,
+                            std::vector<float>& outL, std::vector<float>& outR, double factor,
+                            int gen = 0, std::atomic<int>* genRef = nullptr);
     double currentFactor() const;        // tuning -> transpose factor (1.0 = no shift)
     void   spawnLoad(const std::string& path, bool preservePos); // decode (+pitch) -> swap, on a thread
     // Re-pitch the CURRENT buffer in place, starting at the live playhead so a
