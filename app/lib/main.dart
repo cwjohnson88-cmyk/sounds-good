@@ -35,6 +35,20 @@ Future<void> _logCrash(String where, Object error, StackTrace? stack) async {
 void main() {
   runZonedGuarded(() {
     WidgetsFlutterBinding.ensureInitialized();
+
+    // Cap the album-art image cache. Flutter's default is 1000 images / 100 MB,
+    // which — stacked on top of the ~140 MB of native audio decode buffers on a
+    // budget phone — pushed total process memory past the limit after 20-30 min
+    // of listening (each new track's cover art is a fresh cache entry that only
+    // grows the cache), and the next allocation threw java.lang.OutOfMemoryError.
+    // Device evidence: ApplicationExitInfo reason=5 APP CRASH(NATIVE) with abort
+    // message java.lang.OutOfMemoryError; meminfo showed a tiny Java heap but a
+    // large, session-growing footprint. 24 MB is plenty for thumbnails + one
+    // now-playing cover and leaves headroom for the audio engine.
+    PaintingBinding.instance.imageCache
+      ..maximumSizeBytes = 24 * 1024 * 1024
+      ..maximumSize = 200;
+
     // Fixed upright: the app never rotates, even when the phone does (user
     // call). Fire-and-forget — it applies before the first frame regardless.
     if (Platform.isAndroid || Platform.isIOS) {

@@ -259,6 +259,22 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   }
 
   @override
+  void didHaveMemoryPressure() {
+    // The OS is low on RAM and about to start killing apps. Give back what we
+    // safely can BEFORE it force-kills us: the gapless preload holds a fully
+    // decoded next track (~87 MB per channel), which is pure convenience — drop
+    // it, and also trim the album-art image cache. The current track keeps
+    // playing untouched; the preload simply re-arms later, or the next track
+    // loads normally with a tiny gap. This is the cheap insurance against the
+    // java.lang.OutOfMemoryError seen in ApplicationExitInfo during long
+    // background sessions on budget phones.
+    _engine?.clearPreload();
+    _preloadedIndex = -1;
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     // Static callbacks hold this State alive; clear them so a notification
