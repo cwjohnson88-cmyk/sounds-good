@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Keeps the CPU alive for the audio thread while the screen is off, so
+         background playback isn't deferred by Doze (held only while playing). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <application
         android:label="Sounds Great"
         android:name="${applicationName}"

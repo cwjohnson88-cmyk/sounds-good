@@ -50,6 +50,28 @@ object MediaController {
     private var artLoadedPath: String? = null
     private val main = Handler(Looper.getMainLooper())
 
+    // Held ONLY while audio is actually playing, so the CPU keeps feeding the
+    // audio thread once the screen goes off. Reference counting is off so
+    // acquire/release are idempotent; setPlaying(false) and teardown always
+    // release it, so it can't leak and drain the battery.
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+    fun setWakeLock(ctx: Context, on: Boolean) {
+        try {
+            if (on) {
+                if (wakeLock == null) {
+                    val pm = ctx.applicationContext.getSystemService(Context.POWER_SERVICE)
+                        as android.os.PowerManager
+                    wakeLock = pm.newWakeLock(
+                        android.os.PowerManager.PARTIAL_WAKE_LOCK, "SoundsGood:playback")
+                    wakeLock?.setReferenceCounted(false)
+                }
+                if (wakeLock?.isHeld != true) wakeLock?.acquire(3 * 60 * 60 * 1000L) // 3h safety cap
+            } else {
+                if (wakeLock?.isHeld == true) wakeLock?.release()
+            }
+        } catch (t: Throwable) { /* wake lock is best-effort — never crash over it */ }
+    }
+
     fun ensure(ctx: Context) {
         if (session != null) return
         val s = MediaSession(ctx.applicationContext, "SoundsGood")
@@ -207,6 +229,23 @@ object MediaController {
 class MediaService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // Start as a TYPED media-playback foreground service. On Android 10+ the type
+    // must be given explicitly (the 3-arg overload); the old 2-arg call left the
+    // service without a declared type at runtime, so the platform did not grant
+    // it media-playback foreground status and the process was trimmed as an
+    // ordinary cached app — which is exactly what ApplicationExitInfo showed
+    // (reason=13 TOO MANY CACHED PROCS, importance=400) after ~20-30 min of
+    // background listening.
+    private fun startFg() {
+        val n = MediaController.buildNotification(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(MediaController.NOTIF_ID, n,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        } else {
+            startForeground(MediaController.NOTIF_ID, n)
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         MediaController.ensure(this)
         val transport = intent?.action in setOf("PLAY", "PAUSE", "NEXT", "PREV", "STOP")
@@ -230,22 +269,26 @@ class MediaService : Service() {
             // startForeground() obligation applies even when hiding — call it
             // once, then tear down, or the system throws
             // ForegroundServiceDidNotStartInTimeException.
-            try { startForeground(MediaController.NOTIF_ID, MediaController.buildNotification(this)) } catch (e: Exception) {}
+            try { startFg() } catch (e: Exception) {}
+            MediaController.setWakeLock(this, false)
             stopForegroundCompat(true)
             stopSelf()
             return START_NOT_STICKY
         }
         try {
-            startForeground(MediaController.NOTIF_ID, MediaController.buildNotification(this))
+            startFg()
         } catch (t: Throwable) {
             // We were started via startForegroundService(), so the system gives
             // us ~5 s to call startForeground() or it kills us with
             // ForegroundServiceDidNotStartInTimeException. Swallowing the
             // failure and carrying on left that obligation unmet. Going away
             // discharges it — no notification is far better than an ANR.
+            MediaController.setWakeLock(this, false)
             stopSelf()
             return START_NOT_STICKY
         }
+        // Hold the CPU while playing, release it (and the FGS) when paused.
+        MediaController.setWakeLock(this, MediaController.playing)
         if (!MediaController.playing) stopForegroundCompat(false)
         return START_NOT_STICKY
     }
@@ -259,8 +302,9 @@ class MediaService : Service() {
     private fun teardownOrphaned() {
         // Discharge the startForegroundService() obligation before going away,
         // or the system kills us with ForegroundServiceDidNotStartInTimeException.
-        try { startForeground(MediaController.NOTIF_ID, MediaController.buildNotification(this)) } catch (t: Throwable) {}
+        try { startFg() } catch (t: Throwable) {}
         MediaController.playing = false
+        MediaController.setWakeLock(this, false)
         stopForegroundCompat(true)
         stopSelf()
         android.os.Process.killProcess(android.os.Process.myPid())
