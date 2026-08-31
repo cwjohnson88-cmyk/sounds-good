@@ -1,6 +1,7 @@
-# Sounds Good
+# Sounds Great
 
-Sounds Good is a cross-platform (iOS + Android) sound and frequency app.
+Sounds Great is a cross-platform (iOS + Android + Windows) sound and frequency app.
+(Older notes below may still say "Sounds Good" — that was the working name. Play listing and user-facing name are **Sounds Great**. Package id stays `com.soundsgood.sounds_good` so Play updates keep working.)
 Tagline: "Enhanced frequency tuning experience."
 
 ## 7-fix batch (2026-06-17) — My Music + Sleep + page persistence
