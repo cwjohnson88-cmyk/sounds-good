@@ -15,6 +15,10 @@
     <!-- Keeps the CPU alive for the audio thread while the screen is off, so
          background playback isn't deferred by Doze (held only while playing). -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- License activation (Lemon Squeezy) and the buy-page / Equalizer APO
+         links. Flutter only puts INTERNET on debug/profile, so a release APK
+         could not reach the network. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Sounds Great"
         android:name="${applicationName}"
@@ -64,6 +68,11 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Android 11+ will not open https links (buy page, Equalizer APO) without this. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>
